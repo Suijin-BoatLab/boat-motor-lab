@@ -2370,7 +2370,7 @@ async function renderRaceFrameInfo({race,venue,date,panel}){
   const ranked=[];
   groups.forEach(rows=>{
    const valid=rows.filter(x=>x.actual_st!==null&&x.actual_st!==undefined&&x.actual_st!==''&&!x.actual_st_is_f&&Number.isFinite(Number(x.actual_st))).sort((a,b)=>Number(a.actual_st)-Number(b.actual_st));
-   let previousSt:number|null=null;
+   let previousSt=null;
    let previousRank=0;
    valid.forEach((x,i)=>{
     const currentSt=Number(x.actual_st);
