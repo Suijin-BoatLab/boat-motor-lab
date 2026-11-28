@@ -2334,7 +2334,7 @@ async function renderRaceFrameInfo({race,venue,date,panel}){
    const filters=chunk.map(k=>'and(race_date.eq.'+k.date+',venue_code.eq.'+k.venue+',race_no.eq.'+k.race+')').join(',');
    let offset=0,batch=[];
    do{
-    const {data,error}=await cloudClient.from('historical_racer_entries').select('race_date,venue_code,race_no,racer_registration_no,actual_st,actual_st_is_f').or(filters).range(offset,offset+999);
+    const {data,error}=await cloudClient.from('historical_racer_entries').select('race_date,venue_code,race_no,racer_registration_no,actual_course,actual_st,actual_st_is_f,grade_number').or(filters).range(offset,offset+999);
     if(error)throw error;
     batch=data||[];all.push(...batch);offset+=batch.length;
    }while(batch.length===1000);
