@@ -2754,7 +2754,7 @@ function renderRaceResultsSummary(rows,date,venue){
   const comboHtml=tri?'<span class="combo">'+nums.map(x=>'<span class="boat-number boat-'+x+'">'+x+'</span>').join('<span>－</span>')+'</span>':'<span class="pending">—</span>';
   return '<tr><td>'+n+'R</td><td>'+comboHtml+'</td><td>'+(tri?safe(amount):'<span class="pending">—</span>')+'</td><td>'+(tri?popularity:'<span class="pending">—</span>')+'</td><td><button class="result-open" type="button" data-open-result="'+n+'">結果</button></td></tr>';
  }).join('');
- host.innerHTML='<div class="race-results-summary"><table><thead><tr><th>レース</th><th>3連単</th><th>払戻金</th><th>人気順</th><th>結果</th></tr></thead><tbody>'+cells+'</tbody></table><p class="race-results-note">'+safe(date)+'｜'+safe(venue)+'　結果が公開・保存されると自動で反映します。未確定のレースは「—」で表示します。</p></div>';
+ host.innerHTML='<div class="race-results-summary"><table><thead><tr><th>レース</th><th>3連単</th><th>払戻金</th><th>人気順</th><th>結果</th></tr></thead><tbody>'+cells+'</tbody></table><p class="race-results-note">'+safe(date)+'｜'+safe(venue)+'　結果が公開・保存されると自動で反映します。未確定のレースは「—」で表示します。</p><p class="race-results-note">人気順データ提供：<a href="https://boatrace-db.jp/" target="_blank" rel="noopener">艇愛ボートレースDB</a></p></div>';
  host.querySelectorAll('[data-open-result]').forEach(btn=>btn.onclick=()=>{
   $('raceResultsTab').classList.remove('active');$('raceListTab').classList.add('active');host.classList.add('hidden');$('racecardList').classList.remove('hidden');
   const detail=$('racecardList').querySelector('[data-result-race="'+btn.dataset.openResult+'"]');if(detail)detail.click();
