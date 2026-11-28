@@ -2449,6 +2449,28 @@ async function loadRacecardSeriesHistory({date,venue,races,dayNo}){
  });
  document.querySelectorAll('[id^="racecardSeriesStatus-"]').forEach(x=>x.textContent='取得できた過去 '+byDay.size+'日分の結果を表示しています。結果未公開のレースは「—」です。');
 }
+const venueEventDayCache=new Map();
+async function getVenueEventDays(centerDate,venue){
+ const venueNo=String(venueCodes[venue]),base=new Date(centerDate+'T12:00:00'),dates=[];
+ for(let offset=-6;offset<=6;offset++){
+  const d=new Date(base);d.setDate(d.getDate()+offset);dates.push(d.toLocaleDateString('sv-SE'));
+ }
+ const results=await Promise.all(dates.map(async day=>{
+  const key=venueNo+'|'+day;
+  if(venueEventDayCache.has(key))return venueEventDayCache.get(key);
+  try{
+   const compact=day.replaceAll('-','');
+   const response=await fetch('https://boatraceopenapi.github.io/api/v1/'+day.slice(0,4)+'/'+compact+'.json',{cache:'force-cache'});
+   if(!response.ok){venueEventDayCache.set(key,null);return null;}
+   const payload=await response.json(),races=payload?.programs?.stadiums?.[venueNo]?.races;
+   if(!races||!Object.keys(races).length){venueEventDayCache.set(key,null);return null;}
+   const first=Object.values(races).find(x=>x&&typeof x==='object')||{};
+   const item={date:day,dayNumber:Number(first.day_number)||null,title:first.title||first.subtitle||''};
+   venueEventDayCache.set(key,item);return item;
+  }catch(error){console.warn('開催日候補を取得できませんでした:',day,error);return null;}
+ }));
+ return results.filter(Boolean).sort((a,b)=>a.date.localeCompare(b.date));
+}
 async function renderVenueRaceCards(){
  const venue=homeVenue,date=$('homeDate').value,rs=homePayload?.programs?.stadiums?.[String(venueCodes[venue])]?.races||{};
  // Match each entrant to the saved racer profile by registration number so birthplace
@@ -2471,8 +2493,14 @@ async function renderVenueRaceCards(){
   }catch(error){console.warn('選手マスターの出身地を取得できませんでした:',error);}
  }
  $('racecardVenueTitle').textContent=venue;
- $('racecardDaySelect').innerHTML='<option value="'+date+'">'+escapeRaceText(date)+' 開催</option>';
  const firstRace=rs[String(Object.keys(rs).sort((a,b)=>Number(a)-Number(b))[0])]||{};
+ const eventDays=await getVenueEventDays(date,venue);
+ const dayItems=eventDays.length?eventDays:[{date,dayNumber:Number(firstRace.day_number)||null,title:firstRace.title||firstRace.subtitle||''}];
+ $('racecardDaySelect').innerHTML=dayItems.map(item=>{
+  const d=new Date(item.date+'T12:00:00'),weekday=['日','月','火','水','木','金','土'][d.getDay()];
+  const label=(d.getMonth()+1)+'月'+d.getDate()+'日（'+weekday+'）'+(item.dayNumber?' '+item.dayNumber+'日目':'');
+  return '<option value="'+item.date+'" '+(item.date===date?'selected':'')+'>'+escapeRaceText(label)+'</option>';
+ }).join('');
  $('racecardGrade').textContent=escapeRaceText(firstRace.grade||firstRace.race_grade||'一般');
  $('racecardEventTitle').textContent=escapeRaceText(firstRace.title||firstRace.subtitle||'開催情報');
  $('racecardDaySelect').onchange=()=>{ $('homeDate').value=$('racecardDaySelect').value; $('homeDateLabel').textContent=$('homeDate').value;loadSchedule(); };
