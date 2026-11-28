@@ -2305,6 +2305,15 @@ async function renderRaceFrameInfo({race,venue,date,panel}){
  const makeByReg=()=>new Map(regs.map(reg=>[reg,records.filter(x=>x.racer_registration_no===reg).sort((a,b)=>String(b.race_date).localeCompare(String(a.race_date))||Number(b.race_no)-Number(a.race_no))]));
  let byReg=makeByReg(),gradeBackfillDone=records.length>0&&records.every(x=>x.grade_number!==null&&x.grade_number!==undefined);
  let mainPeriod='recent10',entryMode='frame',method='all',lowerPeriod='recent10';
+ let appliedEntryOrder=[1,2,3,4,5,6],draftEntryOrder=[1,2,3,4,5,6];
+ const hasEntryChange=()=>appliedEntryOrder.some((lane,i)=>lane!==i+1);
+ const courseForRacer=r=>appliedEntryOrder.indexOf(Number(r.lane))+1;
+ const buildEntryControl=()=>{
+  const changed=hasEntryChange(),unique=new Set(draftEntryOrder).size===6;
+  const opts=lane=>[1,2,3,4,5,6].map(n=>'<option value="'+n+'" '+(n===lane?'selected':'')+'>'+n+'号艇</option>').join('');
+  return '<div class="frame-info-section" style="margin-bottom:16px;padding:14px;border:1px solid #dfe3e8;border-radius:12px;background:var(--panel,#fff)"><h3 class="frame-info-title">進入コース変更</h3><p class="small muted">左から1コース〜6コースに入る艇を選択。変更すると枠別勝率・スタート順位・決まり手率をまとめて再集計します。</p><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">'+draftEntryOrder.map((lane,i)=>'<label class="small" style="display:block"> '+(i+1)+'コース<select data-entry-order="'+i+'" class="frame-info-select" style="display:block;width:100%;margin-top:4px">'+opts(lane)+'</select></label>').join('')+'</div><div style="display:flex;gap:8px;margin-top:12px"><button type="button" class="btn primary" id="applyEntryOrder" '+(!unique?'disabled':'')+'>進入変更を適用</button><button type="button" class="btn secondary" id="resetEntryOrder">枠なりに戻す</button></div><p class="small muted" style="margin-top:8px">'+(unique?(changed?'進入変更を適用中':'現在は枠なり'):'同じ艇が重複しています。6艇を1回ずつ選んでください。')+'</p></div>';
+ };
+
  const periods=[['recent10','直近10走'],['six','直近6ヶ月'],['local','当地'],['term','今期'],['general','一般戦']];
  const unavailableMain=[['grade','SG/G1〜3']];
  const lowerPeriods=[['recent10','直近10走*'],['year','直近1年'],['local','当地'],['general','一般戦']];
@@ -2314,9 +2323,10 @@ async function renderRaceFrameInfo({race,venue,date,panel}){
   const n=valid.length,first=valid.filter(x=>Number(x.finish_rank)===1).length,second=valid.filter(x=>Number(x.finish_rank)===2).length,third=valid.filter(x=>Number(x.finish_rank)===3).length;
   return {n,first,second,third,top2:first+second,top3:first+second+third,firstRate:n?first/n*100:null,secondRate:n?second/n*100:null,thirdRate:n?third/n*100:null,top2Rate:n?(first+second)/n*100:null,top3Rate:n?(first+second+third)/n*100:null};
  };
- const periodItems=(reg,lane,period,mode,methodFilter='all')=>{
+ const periodItems=(reg,lane,period,mode,methodFilter='all',targetCourse=null)=>{
   let arr=(byReg.get(reg)||[]).filter(x=>Number(x.finish_rank)>=1&&Number(x.finish_rank)<=6);
-  if(mode==='frame')arr=arr.filter(x=>Number(x.actual_course)===lane);
+  if(hasEntryChange())arr=arr.filter(x=>Number(x.actual_course)===targetCourse);
+  else if(mode==='frame')arr=arr.filter(x=>Number(x.actual_course)===lane);
   if(period==='recent10')arr=arr.slice(0,10);
   else if(period==='six')arr=arr.filter(x=>x.race_date>=sixFrom);
   else if(period==='local')arr=arr.filter(x=>Number(x.venue_code)===Number(venueCodes[venue]));
@@ -2328,7 +2338,7 @@ async function renderRaceFrameInfo({race,venue,date,panel}){
  };
  const rateText=v=>v===null?'—':v.toFixed(1)+'%';
  const buildMain=()=>{
-  const rows=racers.map(r=>({r,s:stats(periodItems(r.reg,r.lane,mainPeriod,entryMode))}));
+  const rows=racers.map(r=>({r,s:stats(periodItems(r.reg,r.lane,mainPeriod,entryMode,'all',courseForRacer(r))),course:courseForRacer(r)})).sort((a,b)=>a.course-b.course);
   const fields=['top3Rate','firstRate','secondRate','thirdRate'];
   const best={};
   fields.forEach(k=>{const vals=rows.map(x=>x.s[k]).filter(v=>v!==null).sort((a,b)=>b-a);best[k]=[...new Set(vals)].slice(0,2);});
@@ -2386,12 +2396,13 @@ async function renderRaceFrameInfo({race,venue,date,panel}){
  const buildStartRank=()=>{
   const rows=racers.map(r=>{
    let arr=startRankRecords.filter(x=>x.racer_registration_no===r.reg&&inPeriod(x,startPeriod));
-   if(entryMode==='frame')arr=arr.filter(x=>Number(x.actual_course)===r.lane);
+   if(hasEntryChange())arr=arr.filter(x=>Number(x.actual_course)===courseForRacer(r));
+   else if(entryMode==='frame')arr=arr.filter(x=>Number(x.actual_course)===r.lane);
    arr.sort((a,b)=>String(b.race_date).localeCompare(String(a.race_date))||Number(b.race_no)-Number(a.race_no));
    if(startPeriod==='recent10')arr=arr.slice(0,10);
    const sts=arr.map(x=>Number(x.actual_st)).filter(Number.isFinite),ranks=arr.map(x=>Number(x.start_rank)).filter(Number.isFinite);
-   return {r,n:sts.length,avg:sts.length?sts.reduce((a,b)=>a+b,0)/sts.length:null,rankN:ranks.length,avgRank:ranks.length?ranks.reduce((a,b)=>a+b,0)/ranks.length:null};
-  });
+   return {r,course:courseForRacer(r),n:sts.length,avg:sts.length?sts.reduce((a,b)=>a+b,0)/sts.length:null,rankN:ranks.length,avgRank:ranks.length?ranks.reduce((a,b)=>a+b,0)/ranks.length:null};
+  }).sort((a,b)=>a.course-b.course);
   const bestAvg=rows.map(x=>x.avg).filter(x=>x!==null).sort((a,b)=>a-b);
   const bestRank=rows.map(x=>x.avgRank).filter(x=>x!==null).sort((a,b)=>a-b);
   const fmt=(v,d=2)=>v===null?'—':v.toFixed(d);
@@ -2405,15 +2416,16 @@ async function renderRaceFrameInfo({race,venue,date,panel}){
  const decisionPeriods=[['six','直近6ヶ月'],['year','直近1年']];
  const buildDecisionRates=()=>{
   const rows=racers.map(r=>{
-   const arr=periodItems(r.reg,r.lane,methodPeriod,entryMode);
+   const course=courseForRacer(r);
+   const arr=periodItems(r.reg,r.lane,methodPeriod,entryMode,'all',course);
    const n=arr.length, count=fn=>arr.filter(fn).length;
-   const values=r.lane===1
+   const values=course===1
     ?[count(x=>x.decision_method==='逃げ'&&Number(x.finish_rank)===1),count(x=>x.decision_method==='差し'&&Number(x.finish_rank)!==1),count(x=>x.decision_method==='まくり'&&Number(x.finish_rank)!==1),count(x=>x.decision_method==='まくり差し'&&Number(x.finish_rank)!==1)]
     :[count(x=>x.decision_method==='逃げ'),count(x=>x.decision_method==='差し'&&Number(x.finish_rank)===1),count(x=>x.decision_method==='まくり'&&Number(x.finish_rank)===1),count(x=>x.decision_method==='まくり差し'&&Number(x.finish_rank)===1)];
-   return {r,n,values};
-  });
+   return {r,course,n,values};
+  }).sort((a,b)=>a.course-b.course);
   const table=(items,labels)=>'<div class="frame-info-table-wrap"><table class="frame-info-table"><thead><tr><th>枠</th><th>レーサー</th>'+labels.map(x=>'<th>'+x+'</th>').join('')+'<th>出走回数</th></tr></thead><tbody>'+items.map(({r,n,values})=>'<tr><td><span class="lane l'+r.lane+'">'+r.lane+'</span></td><td class="frame-info-racer">'+esc(r.name)+'<br><span class="small muted">'+esc(r.reg)+'</span></td>'+values.map(v=>'<td>'+(n?(v/n*100).toFixed(1)+'%':'—')+'<br><span class="small muted">('+v+'回)</span></td>').join('')+'<td>'+n+'回</td></tr>').join('')+'</tbody></table></div>';
-  return '<div class="frame-info-section"><h3 class="frame-info-title">決まり手率</h3><div class="frame-info-filters" id="frameDecisionFilters">'+decisionPeriods.map(([v,t])=>'<button type="button" class="frame-info-chip '+(v===methodPeriod?'active':'')+'" data-decision-period="'+v+'">'+t+'</button>').join('')+'</div>'+table(rows.filter(x=>x.r.lane===1),['逃げ','差され','まくられ','まくり差され'])+table(rows.filter(x=>x.r.lane!==1),['逃し','差し','まくり','まくり差し'])+'<p class="frame-info-note">1枠は逃げ成功と差され・まくられ・まくり差され、2〜6枠は逃しと差し・まくり・まくり差しの成功を、対象出走回数に対する割合で表示。履歴DBに保存された決まり手データの範囲で集計。</p></div>';
+  return '<div class="frame-info-section"><h3 class="frame-info-title">決まり手率</h3><div class="frame-info-filters" id="frameDecisionFilters">'+decisionPeriods.map(([v,t])=>'<button type="button" class="frame-info-chip '+(v===methodPeriod?'active':'')+'" data-decision-period="'+v+'">'+t+'</button>').join('')+'</div>'+table(rows.filter(x=>x.course===1),['逃げ','差され','まくられ','まくり差され'])+table(rows.filter(x=>x.course!==1),['逃し','差し','まくり','まくり差し'])+'<p class="frame-info-note">1枠は逃げ成功と差され・まくられ・まくり差され、2〜6枠は逃しと差し・まくり・まくり差しの成功を、対象出走回数に対する割合で表示。履歴DBに保存された決まり手データの範囲で集計。</p></div>';
  };
  const ensureGradeHistory=async()=>{
   if(gradeBackfillDone)return true;
@@ -2437,11 +2449,15 @@ async function renderRaceFrameInfo({race,venue,date,panel}){
   }
  };
  const render=()=>{
-  panel.innerHTML=buildMain()+buildStartRank()+buildDecisionRates();
+  panel.innerHTML=buildEntryControl()+buildMain()+buildStartRank()+buildDecisionRates();
   panel.querySelectorAll('[data-main-period]').forEach(btn=>btn.onclick=async()=>{mainPeriod=btn.dataset.mainPeriod;if(mainPeriod==='general'&&!await ensureGradeHistory())return;render();});
   panel.querySelectorAll('[data-start-period]').forEach(btn=>btn.onclick=async()=>{startPeriod=btn.dataset.startPeriod;if(['general','grade'].includes(startPeriod)&&!await ensureGradeHistory())return;render();});
   panel.querySelectorAll('[data-decision-period]').forEach(btn=>btn.onclick=async()=>{methodPeriod=btn.dataset.decisionPeriod;if(methodPeriod==='general'&&!await ensureGradeHistory())return;render();});
   const select=panel.querySelector('#frameEntryMode');if(select){select.value=entryMode;select.onchange=()=>{entryMode=select.value;render();};}
+  panel.querySelectorAll('[data-entry-order]').forEach(select=>select.onchange=()=>{draftEntryOrder[Number(select.dataset.entryOrder)]=Number(select.value);const apply=panel.querySelector('#applyEntryOrder');if(apply)apply.disabled=new Set(draftEntryOrder).size!==6;});
+  const applyEntry=panel.querySelector('#applyEntryOrder');if(applyEntry)applyEntry.onclick=()=>{if(new Set(draftEntryOrder).size!==6)return;appliedEntryOrder=[...draftEntryOrder];entryMode='frame';render();};
+  const resetEntry=panel.querySelector('#resetEntryOrder');if(resetEntry)resetEntry.onclick=()=>{appliedEntryOrder=[1,2,3,4,5,6];draftEntryOrder=[1,2,3,4,5,6];entryMode='frame';render();};
+
  };
  render();
 }
