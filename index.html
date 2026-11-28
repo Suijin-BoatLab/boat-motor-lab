@@ -2356,7 +2356,15 @@ async function renderRaceFrameInfo({race,venue,date,panel}){
   const ranked=[];
   groups.forEach(rows=>{
    const valid=rows.filter(x=>x.actual_st!==null&&x.actual_st!==undefined&&x.actual_st!==''&&!x.actual_st_is_f&&Number.isFinite(Number(x.actual_st))).sort((a,b)=>Number(a.actual_st)-Number(b.actual_st));
-   valid.forEach((x,i)=>ranked.push({...x,start_rank:i+1}));
+   let previousSt:number|null=null;
+   let previousRank=0;
+   valid.forEach((x,i)=>{
+    const currentSt=Number(x.actual_st);
+    // 同一レース内で同じSTは同順位（競技順位方式）。次順位は同着人数分だけ繰り下げる。
+    if(previousSt===null||currentSt!==previousSt)previousRank=i+1;
+    ranked.push({...x,start_rank:previousRank});
+    previousSt=currentSt;
+   });
   });
   startRankRecords=ranked;
  };
@@ -2386,7 +2394,7 @@ async function renderRaceFrameInfo({race,venue,date,panel}){
    const rCls=avgRank!==null&&avgRank===bestRank[0]?'racecard-rank-first':'';
    return '<tr><td><span class="lane l'+r.lane+'">'+r.lane+'</span></td><td class="frame-info-racer">'+esc(r.name)+'<br><span class="small muted">'+esc(r.reg)+'</span></td><td><span class="'+aCls+'">'+fmt(avg)+'</span><br><span class="small muted">('+n+'走)</span></td><td><span class="'+rCls+'">'+fmt(avgRank,1)+'位</span><br><span class="small muted">('+rankN+'走)</span></td></tr>';
   }).join('');
-  return '<div class="frame-info-section"><h3 class="frame-info-title">枠別スタート順位</h3><div class="frame-info-filters" id="frameStartFilters">'+startPeriods.map(([v,t])=>'<button type="button" class="frame-info-chip '+(startPeriod===v?'active':'')+'" data-start-period="'+v+'">'+t+'</button>').join('')+'</div><div class="frame-info-table-wrap"><table class="frame-info-table"><thead><tr><th>枠</th><th>レーサー</th><th>平均ST</th><th>平均ST順位</th></tr></thead><tbody>'+body+'</tbody></table></div><p class="frame-info-note">平均STはFを除いた実際のスタートタイミング。平均ST順位は同一レースの出走艇内でST順を算出し、対象期間の平均を表示。枠番どおりでは実進入コースが現在の枠番と一致する成績を集計。</p></div>';
+  return '<div class="frame-info-section"><h3 class="frame-info-title">枠別スタート順位</h3><div class="frame-info-filters" id="frameStartFilters">'+startPeriods.map(([v,t])=>'<button type="button" class="frame-info-chip '+(startPeriod===v?'active':'')+'" data-start-period="'+v+'">'+t+'</button>').join('')+'</div><div class="frame-info-table-wrap"><table class="frame-info-table"><thead><tr><th>枠</th><th>レーサー</th><th>平均ST</th><th>平均ST順位</th></tr></thead><tbody>'+body+'</tbody></table></div><p class="frame-info-note">平均STはFを除いた実際のスタートタイミング。平均ST順位は同一レース内で同タイムを同順位として算出し、対象期間の平均を表示。枠番どおりでは実進入コースが現在の枠番と一致する成績を集計。</p></div>';
  };
  const decisionPeriods=[['six','直近6ヶ月'],['year','直近1年']];
  const buildDecisionRates=()=>{
