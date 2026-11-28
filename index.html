@@ -2339,12 +2339,14 @@ async function renderRaceFrameInfo({race,venue,date,panel}){
  const loadStartRankHistory=async()=>{
   const keys=[...new Map(records.map(x=>[x.race_date+'|'+x.venue_code+'|'+x.race_no,{date:x.race_date,venue:x.venue_code,race:x.race_no}])).values()];
   const all=[];
-  for(let i=0;i<keys.length;i+=35){
-   const chunk=keys.slice(i,i+35);
+  // Keep each OR filter short and pagination deterministic; large OR expressions
+  // can silently omit race rows on mobile/PostgREST requests.
+  for(let i=0;i<keys.length;i+=10){
+   const chunk=keys.slice(i,i+10);
    const filters=chunk.map(k=>'and(race_date.eq.'+k.date+',venue_code.eq.'+k.venue+',race_no.eq.'+k.race+')').join(',');
    let offset=0,batch=[];
    do{
-    const {data,error}=await cloudClient.from('historical_racer_entries').select('race_date,venue_code,race_no,racer_registration_no,actual_course,actual_st,actual_st_is_f,grade_number').or(filters).range(offset,offset+999);
+    const {data,error}=await cloudClient.from('historical_racer_entries').select('race_date,venue_code,race_no,racer_registration_no,actual_course,actual_st,actual_st_is_f,grade_number').or(filters).order('race_date',{ascending:true}).order('venue_code',{ascending:true}).order('race_no',{ascending:true}).order('racer_registration_no',{ascending:true}).range(offset,offset+999);
     if(error)throw error;
     batch=data||[];all.push(...batch);offset+=batch.length;
    }while(batch.length===1000);
