@@ -2285,7 +2285,7 @@ async function renderRaceFrameInfo({race,venue,date,panel}){
  const racers=Object.entries(race?.racers||{}).map(([key,p])=>({
   lane:Number(p?.entry_number||key),name:p?.name||'—',reg:String(p?.number||p?.racer_registration_no||'').replace(/\D/g,'')
  })).filter(x=>x.lane>=1&&x.lane<=6&&/^\d{4}$/.test(x.reg)).sort((a,b)=>a.lane-b.lane);
- if(!cloudClient||!cloudUser){panel.innerHTML='<p class="frame-info-loading">選手履歴を読み込むにはログインが必要です。</p>';return;}
+ const guestPreview=!cloudClient||!cloudUser;
  if(!racers.length){panel.innerHTML='<p class="frame-info-loading">出走選手の登録番号を取得できません。</p>';return;}
  panel.innerHTML='<p class="frame-info-loading">選手ごとの過去成績を取得しています…</p>';
  const base=new Date(date+'T12:00:00'),yearStart=new Date(base);yearStart.setFullYear(yearStart.getFullYear()-1);
@@ -2301,7 +2301,23 @@ async function renderRaceFrameInfo({race,venue,date,panel}){
  const regs=racers.map(x=>x.reg);
  const loadHistory=async()=>{const out=[];let offset=0,batch=[];do{const {data,error}=await cloudClient.from('historical_racer_entries').select('race_date,venue_code,race_no,actual_course,finish_rank,decision_method,racer_registration_no,grade_number').in('racer_registration_no',regs).gte('race_date','2026-01-01').lte('race_date',date).order('race_date',{ascending:false}).order('race_no',{ascending:false}).range(offset,offset+999);if(error)throw error;batch=data||[];out.push(...batch);offset+=batch.length;}while(batch.length===1000);return out;};
  let records=[];
- try{records=await loadHistory();}catch(error){console.warn('枠別情報の履歴取得に失敗:',error);panel.innerHTML='<p class="frame-info-loading">過去成績を取得できませんでした。時間をおいて再読み込みしてください。</p>';return;}
+ if(guestPreview){
+  // 開発版の未ログイン確認用。実データには接続せず、画面上でも検証用と明示する。
+  const baseDate=new Date(date+'T12:00:00');
+  for(let raceIndex=0;raceIndex<24;raceIndex++){
+   const raceDate=new Date(baseDate);raceDate.setDate(raceDate.getDate()-raceIndex*7);
+   const raceDateText=raceDate.toLocaleDateString('sv-SE');
+   racers.forEach((r,boatIndex)=>{
+    const course=((boatIndex+raceIndex)%6)+1;
+    const finish=((boatIndex*2+raceIndex)%6)+1;
+    const methods=course===1?['逃げ','差し','まくり']:['差し','まくり','まくり差し','逃げ'];
+    const actualSt=Number((0.11+(((boatIndex+raceIndex)%5)*0.01)).toFixed(2));
+    records.push({race_date:raceDateText,venue_code:Number(venueCodes[venue])||1,race_no:(raceIndex%12)+1,actual_course:course,finish_rank:finish,decision_method:methods[(boatIndex+raceIndex)%methods.length],racer_registration_no:r.reg,grade_number:5,actual_st:actualSt,actual_st_is_f:false});
+   });
+  }
+ }else{
+  try{records=await loadHistory();}catch(error){console.warn('枠別情報の履歴取得に失敗:',error);panel.innerHTML='<p class="frame-info-loading">過去成績を取得できませんでした。時間をおいて再読み込みしてください。</p>';return;}
+ }
  const makeByReg=()=>new Map(regs.map(reg=>[reg,records.filter(x=>x.racer_registration_no===reg).sort((a,b)=>String(b.race_date).localeCompare(String(a.race_date))||Number(b.race_no)-Number(a.race_no))]));
  let byReg=makeByReg(),gradeBackfillDone=records.length>0&&records.every(x=>x.grade_number!==null&&x.grade_number!==undefined);
  let mainPeriod='recent10',entryMode='frame',method='all',lowerPeriod='recent10';
@@ -2382,7 +2398,10 @@ async function renderRaceFrameInfo({race,venue,date,panel}){
   });
   startRankRecords=ranked;
  };
- try{await loadStartRankHistory();}catch(error){console.warn('枠別スタート順位の取得に失敗:',error);}
+ if(guestPreview){
+  const groups=new Map();records.forEach(x=>{const key=x.race_date+'|'+x.venue_code+'|'+x.race_no;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(x);});
+  groups.forEach(rows=>{const valid=rows.filter(x=>Number.isFinite(Number(x.actual_st))&&!x.actual_st_is_f).sort((a,b)=>Number(a.actual_st)-Number(b.actual_st));let prev=null,rank=0;valid.forEach((x,i)=>{if(prev===null||Number(x.actual_st)!==prev)rank=i+1;startRankRecords.push({...x,start_rank:rank});prev=Number(x.actual_st);});});
+ }else{try{await loadStartRankHistory();}catch(error){console.warn('枠別スタート順位の取得に失敗:',error);}}
  const inPeriod=(x,period)=>{
   if(period==='three')return x.race_date>=threeFrom;
   if(period==='one')return x.race_date>=oneFrom;
@@ -2449,7 +2468,7 @@ async function renderRaceFrameInfo({race,venue,date,panel}){
   }
  };
  const render=()=>{
-  panel.innerHTML=buildEntryControl()+buildMain()+buildStartRank()+buildDecisionRates();
+  panel.innerHTML=(guestPreview?'<div class="frame-info-note" style="margin-bottom:12px;padding:10px;border:1px dashed #d59b35;border-radius:8px">開発版・ゲスト検証モード：以下は動作確認用のサンプル履歴です。実際の選手成績ではありません。</div>':'')+buildEntryControl()+buildMain()+buildStartRank()+buildDecisionRates();
   panel.querySelectorAll('[data-main-period]').forEach(btn=>btn.onclick=async()=>{mainPeriod=btn.dataset.mainPeriod;if(mainPeriod==='general'&&!await ensureGradeHistory())return;render();});
   panel.querySelectorAll('[data-start-period]').forEach(btn=>btn.onclick=async()=>{startPeriod=btn.dataset.startPeriod;if(['general','grade'].includes(startPeriod)&&!await ensureGradeHistory())return;render();});
   panel.querySelectorAll('[data-decision-period]').forEach(btn=>btn.onclick=async()=>{methodPeriod=btn.dataset.decisionPeriod;if(methodPeriod==='general'&&!await ensureGradeHistory())return;render();});
