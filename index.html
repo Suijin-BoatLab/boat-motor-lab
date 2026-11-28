@@ -2292,6 +2292,10 @@ async function renderRaceFrameInfo({race,venue,date,panel}){
  const yearFrom=yearStart.toLocaleDateString('sv-SE');
  const sixStart=new Date(base);sixStart.setMonth(sixStart.getMonth()-6);
  const sixFrom=sixStart.toLocaleDateString('sv-SE');
+ const threeStart=new Date(base);threeStart.setMonth(threeStart.getMonth()-3);
+ const threeFrom=threeStart.toLocaleDateString('sv-SE');
+ const oneStart=new Date(base);oneStart.setMonth(oneStart.getMonth()-1);
+ const oneFrom=oneStart.toLocaleDateString('sv-SE');
  const month=base.getMonth()+1,year=base.getFullYear();
  const termFrom=month>=11?year+'-11-01':month<=4?(year-1)+'-11-01':year+'-05-01';
  const regs=racers.map(x=>x.reg);
@@ -2335,7 +2339,7 @@ async function renderRaceFrameInfo({race,venue,date,panel}){
  let startPeriod='recent10';
  let methodPeriod='six';
  let startRankRecords=[];
- const startPeriods=[['recent10','直近10走'],['six','直近6ヶ月'],['local','当地'],['term','今期'],['grade','SG/G1〜3'],['general','一般戦']];
+ const startPeriods=[['recent10','直近10走'],['three','直近3ヶ月'],['one','直近1ヶ月'],['six','直近6ヶ月'],['local','当地'],['term','今期'],['grade','SG/G1〜3'],['general','一般戦']];
  const loadStartRankHistory=async()=>{
   const keys=[...new Map(records.map(x=>[x.race_date+'|'+x.venue_code+'|'+x.race_no,{date:x.race_date,venue:x.venue_code,race:x.race_no}])).values()];
   const all=[];
@@ -2370,6 +2374,8 @@ async function renderRaceFrameInfo({race,venue,date,panel}){
  };
  try{await loadStartRankHistory();}catch(error){console.warn('枠別スタート順位の取得に失敗:',error);}
  const inPeriod=(x,period)=>{
+  if(period==='three')return x.race_date>=threeFrom;
+  if(period==='one')return x.race_date>=oneFrom;
   if(period==='six')return x.race_date>=sixFrom;
   if(period==='local')return Number(x.venue_code)===Number(venueCodes[venue]);
   if(period==='term')return x.race_date>=termFrom;
