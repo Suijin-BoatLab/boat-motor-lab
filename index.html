@@ -2454,7 +2454,7 @@ async function renderRaceFrameInfo({race,venue,date,panel}){
   panel.querySelectorAll('[data-start-period]').forEach(btn=>btn.onclick=async()=>{startPeriod=btn.dataset.startPeriod;if(['general','grade'].includes(startPeriod)&&!await ensureGradeHistory())return;render();});
   panel.querySelectorAll('[data-decision-period]').forEach(btn=>btn.onclick=async()=>{methodPeriod=btn.dataset.decisionPeriod;if(methodPeriod==='general'&&!await ensureGradeHistory())return;render();});
   const select=panel.querySelector('#frameEntryMode');if(select){select.value=entryMode;select.onchange=()=>{entryMode=select.value;render();};}
-  panel.querySelectorAll('[data-entry-order]').forEach(select=>select.onchange=()=>{draftEntryOrder[Number(select.dataset.entryOrder)]=Number(select.value);const apply=panel.querySelector('#applyEntryOrder');if(apply)apply.disabled=new Set(draftEntryOrder).size!==6;});
+  panel.querySelectorAll('[data-entry-order]').forEach(select=>select.onchange=()=>{draftEntryOrder[Number(select.dataset.entryOrder)]=Number(select.value);render();});
   const applyEntry=panel.querySelector('#applyEntryOrder');if(applyEntry)applyEntry.onclick=()=>{if(new Set(draftEntryOrder).size!==6)return;appliedEntryOrder=[...draftEntryOrder];entryMode='frame';render();};
   const resetEntry=panel.querySelector('#resetEntryOrder');if(resetEntry)resetEntry.onclick=()=>{appliedEntryOrder=[1,2,3,4,5,6];draftEntryOrder=[1,2,3,4,5,6];entryMode='frame';render();};
 
