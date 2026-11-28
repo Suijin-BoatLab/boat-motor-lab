@@ -56,3 +56,32 @@
 - Supabaseのテーブル、データ、RLSポリシー、RPC、Edge Functionの変更
 - 既存データのコピー、移動、削除
 - PRのマージ、本番デプロイ、課金サービス接続
+
+
+## 実装棚卸しの追加結果（2026-11-29、読み取り専用）
+
+### フロントエンド
+- `index.html` は Supabase JS をブラウザから直接利用し、メールのマジックリンク認証を行う。
+- ブラウザから直接参照しているテーブル：`historical_motor_daily`、`historical_motor_entries`、`historical_racer_entries`、`original_exhibition_collection_checks`、`race_entries`、`race_payout_results`、`race_prediction_backtest_runs`、`race_records`、`racer_f_incidents`、`racer_f_incidents_enriched`、`racer_f_period_summary`、`racer_incident_source_snapshots`、`racer_master`、`racer_shobugake_source_snapshots`、`venue_equipment_generations`、`venue_original_exhibition_capabilities`。
+- 多くの個人・履歴クエリは `cloudUser.id` による絞り込みを行う。会員共有化の際は、全クエリを一律に user_id 条件から外すのではなく、共有データ専用APIへ切り替える必要がある。
+- フロントから呼び出すEdge Function：`analyze-race-motors`、`backfill-race-grade-history`、`backfill-racer-f-history`、`collect-original-exhibition`、`get-motor-history`、`import-motor-history-range`、`import-racer-history-csv`、`import-racer-history-db`、`run-prediction-backtest`、`sync-kyoteibiyori-shobugake-data`、`sync-race-results`、`sync-racer-profiles`。
+
+### Edge Function
+- 現在のプロジェクトには複数のACTIVEなEdge Functionがある。
+- 利用者向け分析・履歴取得の主要関数（例：`analyze-race-motors`、`get-motor-history`、`import-motor-history-range`、`run-prediction-backtest`、`sync-race-results`、`collect-original-exhibition`）は、関数設定でJWT検証が有効で、コード内でも利用者トークンを検証する実装を確認した。
+- 一方、JWT検証が無効の関数も存在する。調査した自動収集・バックフィル系の一部は `x-cron-token` と Vault 内の秘密値を照合していた。JWT検証無効だけで直ちに未認証アクセス可能と断定せず、各関数の内部認証と呼び出し元を個別に確認する。
+- 管理・収集関数と会員向け関数は、将来の運用上も明確に分離し、会員向けAPIから管理操作を呼べないようにする。
+
+### 重要な追加確認：SECURITY DEFINER RPC
+- `public.get_racer_course_decision_method_stats_6m_pre_race(date, text[])` は `SECURITY DEFINER` で定義され、`search_path=public` が設定されている。
+- この関数は `historical_racer_entries` を読み、指定された登録番号配列について、対象日より前6か月の実進入コース別集計（出走数・決まり手数・率）を返す。
+- 関数の EXECUTE 権限は `PUBLIC`、`anon`、`authenticated`、`service_role` に付与されていることを確認した。
+- 関数定義には `auth.uid()` や契約プランの検証が見当たらず、履歴テーブルのRLSとは別経路で集計結果を取得できる可能性がある。これを直ちに脆弱性と断定はしないが、販売開始前の優先確認事項とする。
+- 次の安全な対応：このRPCの呼び出し箇所・実際の返却可能範囲を確認し、代替実装を準備したうえで、検証環境で anon 実行拒否・authenticated 実行許可をテストする。本番の EXECUTE 権限はまだ変更しない。
+
+### 次の実装前チェック
+1. 全ての SECURITY DEFINER 関数について、呼び出し権限・認証確認・返却データを一覧化する。
+2. JWT検証無効のEdge Functionについて、内部トークン検証と呼び出し元を照合する。
+3. 共有履歴の読み取りはサーバー側の会員権限チェックを経由させる設計にし、現行のユーザー所有データへの直接クエリを維持する。
+4. 課金サービス接続前に、会員プラン情報の信頼できる保存場所と更新元（Webhook等）を決める。
+5. 上記確認が終わるまで、本番RLS・RPC権限・Edge Function設定・データ行は変更しない。
