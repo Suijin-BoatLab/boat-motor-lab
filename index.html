@@ -3284,7 +3284,7 @@ async function renderVenueRaceCards(){
   }
   const labels={odds:'オッズ',preview:'直前情報',series:'今節成績'};
   const card=$('racecard-'+n);if(!card)return;
-  let box=kind==='odds'?$('raceOddsPanel-'+n):card.querySelector('.race-menu-notice[data-menu-kind="'+kind+'"]');
+  let box=kind==='odds'?$('raceOddsPanel-'+n):kind==='series'?$('raceSeriesPanel-'+n):card.querySelector('.race-menu-notice[data-menu-kind="'+kind+'"]');
   if(!box){box=document.createElement('div');box.className='race-menu-notice';box.dataset.menuKind=kind;box.classList.add('hidden');card.appendChild(box);}
   if(kind==='preview'){
    const opening=box.classList.contains('hidden');box.classList.toggle('hidden',!opening);
@@ -3870,9 +3870,15 @@ async function renderVenueRaceCards(){
    }
    if(!box.dataset.oddsInitialized){box.dataset.oddsInitialized='true';}
   }else if(kind==='series'){
+   if(!box)return;
    const opening=box.classList.contains('hidden');box.classList.toggle('hidden',!opening);
    b.setAttribute('aria-expanded',String(opening));b.classList.toggle('active',opening);
-   if(opening)box.textContent='今節成績は、次の段階でデータ接続します。';
+   if(!opening)return;
+   if(box.dataset.loaded==='true')return;
+   const firstDayRace=Object.values(rs).find(x=>x?.day_number);
+   const dayNo=Math.max(1,Math.min(6,Number(firstDayRace?.day_number||1)));
+   await renderRaceSeasonStats({date,venue:homeVenue,races:rs,dayNo,raceNo:n,panel:box});
+   box.dataset.loaded='true';
   }
  });
  // DB補完中に先に開かれていたオッズ画面は、完成版カードへ差し替えた後に取得処理を再開する。
@@ -3902,17 +3908,6 @@ async function renderVenueRaceCards(){
  $('racecardList').querySelectorAll('[data-finfo-race]').forEach(b=>b.onclick=()=>{const n=Number(b.dataset.finfoRace),race=rs[String(n)]||{};const panel=$('raceFInfoPanel-'+n);panel.classList.remove('hidden');loadRaceFInfo({date,venue:homeVenue,raceNo:n,racers:race.racers||{},panel});});
  const firstDayRace=Object.values(rs).find(x=>x?.day_number);
  const seriesDayNo=Math.max(1,Math.min(6,Number(firstDayRace?.day_number||1)));
- $('racecardList').querySelectorAll('[data-race-menu="series"]').forEach(button=>button.onclick=async event=>{
-  event.stopPropagation();
-  const n=Number(button.dataset.raceNo),panel=$('raceSeriesPanel-'+n);
-  if(!panel)return;
-  const opening=panel.classList.contains('hidden');
-  panel.classList.toggle('hidden',!opening);
-  button.setAttribute('aria-expanded',String(opening));button.classList.toggle('active',opening);
-  if(!opening||panel.dataset.loaded==='true')return;
-  await renderRaceSeasonStats({date,venue,races:rs,dayNo:seriesDayNo,raceNo:n,panel});
-  panel.dataset.loaded='true';
- });
 
  loadRacecardSeriesHistory({date,venue,races:rs,dayNo:seriesDayNo});
  loadSavedRaceResultsForVenue(date,venue);
