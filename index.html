@@ -2952,7 +2952,13 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
  };
  const number=v=>{
   if(v===null||v===undefined||v==='')return null;
-  if(typeof v==='string'&&/^[FL欠]/i.test(v.trim()))return null;
+  if(typeof v==='string'){
+   const s=v.trim();
+   if(/^[FL欠失]/i.test(s))return null;
+   const m=s.match(/^[-+]?\\d+(?:\\.\\d+)?/);
+   if(!m)return null;
+   const n=Number(m[0]);return Number.isFinite(n)?n:null;
+  }
   const n=Number(v);return Number.isFinite(n)?n:null;
  };
  for(const day of days){
@@ -2973,12 +2979,13 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
    for(const [lane,rr] of resultRows){
     const base=entrants[lane]||{},reg=String(base.number||rr?.number||'').replace(/\D/g,'');
     if(!/^\d{4}$/.test(reg))continue;
-    const place=number(rr?.place_number);
-    if(place===null||!Number.isInteger(place)||place<1)continue;
+    const rawPlace=rr?.place_number;
+    if(rawPlace===null||rawPlace===undefined||rawPlace==='')continue;
+    const place=number(rawPlace);
     const row=ensure(reg,base.name||rr?.name);
-    // 失格・F・L・欠場等（place_number 7以上）は0点だが、結果に記録された出走として分母に含める。
+    // F・L・失格等で着順が数値化できない場合も、結果行がある出走として分母に含める。
     row.starts++;
-    if(place<=6){
+    if(place!==null&&Number.isInteger(place)&&place>=1&&place<=6){
      row.points+=racePoints[place]||0;
      if(place===1)row.first++;
      if(place<=2)row.top2++;
