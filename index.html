@@ -2924,6 +2924,7 @@ async function renderVenueRaceCards(){
     oddsRefresh.disabled=true;
     try{
      const endpoint=SUPABASE_URL+'/functions/v1/get-race-odds?date='+encodeURIComponent(dateKey)+'&venue='+encodeURIComponent(venueCode)+'&race='+encodeURIComponent(String(n));
+     window.__BOAT_MOTOR_LAB_ODDS_ENDPOINT__=endpoint;window.__BOAT_MOTOR_LAB_SUPABASE_KEY__=SUPABASE_PUBLISHABLE_KEY;
      const response=await fetch(endpoint,{method:'GET',cache:'no-store',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Accept:'application/json'}});
      const payload=await response.json().catch(()=>({}));
      if(!response.ok||!payload.success)throw new Error(payload.error||('取得エラー '+response.status));
@@ -3456,7 +3457,6 @@ loadSchedule();
    b.addEventListener("click",async()=>{
     const next=b.dataset.oddsType;if(!next)return;
     type=next;betBar.querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===b));
-    if(type==="3t"){host.innerHTML=original;rows=get3tRows(panel);shownRows=rows;applyView();return;}
     await loadType(type);
    });
   });
@@ -3481,6 +3481,11 @@ loadSchedule();
    }catch(e){host.innerHTML='<p class="home-sub">オッズを取得できませんでした：'+esc(e.message||e)+'</p>';}
   }
   function drawPayload(t,data){
+   if(t==="3t"){
+    host.innerHTML=original;
+    host.querySelectorAll(".race-odds-value[data-combo]").forEach(cell=>{const [a,b,c]=cell.dataset.combo.split("-");const v=data.odds?.trifecta?.[a]?.[b]?.[c];cell.textContent=v==null?"—":String(v);});
+    rows=get3tRows(panel);shownRows=rows;applyView();return;
+   }
    const mapped=rowsFromPayload(t,data);
    if(Array.isArray(mapped)&&mapped.length&&mapped[0]?.rows){
     rows=mapped.flatMap(g=>g.rows.map(r=>({...r,group:g.label})));
@@ -3527,7 +3532,7 @@ loadSchedule();
    if(mapped.length&&mapped[0]?.rows)host.innerHTML=mapped.map(g=>'<h3 style="margin:12px 0 6px">'+esc(g.label)+'</h3>'+tableHtml(g.rows,"normal")).join("");
    else host.innerHTML=tableHtml(mapped,"normal");
   }
-  if(refresh)refresh.addEventListener("click",()=>{if(type==="3t"){location.reload();}else loadType(type,true);});
+  if(refresh)refresh.addEventListener("click",(ev)=>{ev.stopImmediatePropagation();loadType(type,true);});
   // Expose the exact same endpoint configuration already used by the existing app odds loader.
   const existing=panel.querySelector(".race-odds-value");
   const raceId=panel.closest("article[id^='racecard-']")?.id?.replace("racecard-","");
