@@ -3244,7 +3244,7 @@ async function renderVenueRaceCards(){
     const courseNum=Number(courseRaw);
     const row=(Number.isFinite(courseNum)&&courseNum>=1&&courseNum<=6)?courseNum:lane;
     const raw=pr.start_timing;
-    const numeric=Number(String(raw??'').replace(/[ＦF]/g,'').trim());
+    const numeric=Number(String(raw??'').replace('Ｆ','').replace('F','').trim());
     const hasTime=raw!==undefined&&raw!==null&&String(raw).trim()!==''&&Number.isFinite(numeric);
     const x=hasTime?Math.max(330,Math.min(520,530-numeric*850)):390;
     const y=22+(row-1)*37;
