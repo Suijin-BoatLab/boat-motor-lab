@@ -135,7 +135,11 @@
         ],
         "note": "更新日は表示される。得点率と備考は予選最終日時点との注記あり。"
       },
-      "enabled": false
+      "enabled": false,
+      "collection_status": "pilot_live",
+      "adapter_notes": [
+        "Supabase Edge Functionで公式HTML取得・登録番号照合・得点率等の保存を実機検証済み。5分間隔の自動取得対象。"
+      ]
     },
     {
       "code": 7,
@@ -273,7 +277,11 @@
         ],
         "note": "予選最終日終了時点のデータを表示。レース終了毎に更新との注記あり。"
       },
-      "enabled": false
+      "enabled": false,
+      "collection_status": "pilot_live",
+      "adapter_notes": [
+        "Supabase Edge Functionで公式HTML取得・登録番号照合・得点率等の保存を実機検証済み。5分間隔の自動取得対象。"
+      ]
     },
     {
       "code": 15,
@@ -298,7 +306,11 @@
         ],
         "update": "当日第Nレース終了時点と表示。"
       },
-      "enabled": false
+      "enabled": false,
+      "collection_status": "pilot_live",
+      "adapter_notes": [
+        "Supabase Edge Functionで公式HTML取得・登録番号照合・得点率等の保存を実機検証済み。5分間隔の自動取得対象。"
+      ]
     },
     {
       "code": 16,
@@ -434,7 +446,11 @@
         ],
         "note": "『最新の得点率ランキング』として開催中の進行Rまで表示。別ページのyosou/point.phpは予選最終日までの更新と明記されているため、rank/point.phpを優先。"
       },
-      "enabled": false
+      "enabled": false,
+      "collection_status": "pilot_live",
+      "adapter_notes": [
+        "Supabase Edge Functionで公式HTML取得・登録番号照合・得点率等の保存を実機検証済み。5分間隔の自動取得対象。"
+      ]
     }
   ]
 }
