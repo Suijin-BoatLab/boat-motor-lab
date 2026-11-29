@@ -49,7 +49,8 @@
           "今節の傾向",
           "モーター抽選結果・前検タイムランキング",
           "得点率"
-        ]
+        ],
+        "note": "公式トップページで項目名を確認。個別データURLとHTML構造は未検証。"
       },
       "enabled": false
     },
@@ -84,7 +85,8 @@
       "adapter_status": "pilot_candidate",
       "verified_endpoints": {
         "score_rate": "https://www.boatrace-hamanako.jp/modules/raceinfo/?page=index_tokutenrank",
-        "precheck": "home page links to モーター抽選結果・前検タイムランキング"
+        "precheck": "トップページからモーター抽選結果・前検タイムランキングへのリンクを確認",
+        "note": "得点率ランキングは一般開催の当該節で公開されることを確認。ページに更新日・出走回数・得点率・減点・節間成績が掲載される。"
       },
       "enabled": false
     },
@@ -92,8 +94,15 @@
       "code": 7,
       "name": "蒲郡",
       "home": "https://www.gamagori-kyotei.com",
-      "adapter_status": "pending_audit",
-      "verified_endpoints": null,
+      "adapter_status": "page_reviewed_structure_only",
+      "verified_endpoints": {
+        "links": [
+          "予選得点率ランキング",
+          "出走表PDF",
+          "スタ展＆直前情報",
+          "リプレイ動画＆レース結果"
+        ]
+      },
       "enabled": false
     },
     {
