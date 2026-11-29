@@ -3031,6 +3031,19 @@ async function renderVenueRaceCards(){
      if(activeOddsView==='high')list.sort((a,b)=>(oddsNumber(b.odds)??-Infinity)-(oddsNumber(a.odds)??-Infinity));
      return list;
     };
+    const mapItems=(table,expected,label)=>{
+     const source=Array.isArray(table?.items)?table.items:[];
+     if(source.length!==expected.length)return null;
+     const expectedSet=new Set(expected),seen=new Set(),rows=[];
+     for(const item of source){
+      const combo=String(item?.combo??'').trim();
+      if(!expectedSet.has(combo)||seen.has(combo))return null;
+      seen.add(combo);
+      rows.push({combo,odds:item?.odds??'—'});
+     }
+     if(seen.size!==expectedSet.size||expected.some(combo=>!seen.has(combo)))return null;
+     return rows;
+    };
     const laneChip=(lane)=>'<span class="odds-lane-chip race-odds-l'+lane+'">'+lane+'</span>';
     const renderLaneGrid=(rows,heading)=>{
      const byLane=new Map();
@@ -3089,9 +3102,9 @@ async function renderVenueRaceCards(){
     else if(type==='2tf'){
      // The Edge Function maps each official odds value to the verified boat-number pair.
      // Render from those explicit combo keys; never infer a pair from a visual row index.
-     const rows1=Array.isArray(tables[0]?.items)?tables[0].items.map(item=>({combo:item.combo,odds:item.odds??'—'})):[];
-     const rows2=Array.isArray(tables[1]?.items)?tables[1].items.map(item=>({combo:item.combo,odds:item.odds??'—'})):[];
-     if(rows1.length!==30||rows2.length!==15){
+     const rows1=mapItems(tables[0],groups[0],'2連単');
+     const rows2=mapItems(tables[1],groups[1],'2連複');
+     if(!rows1||!rows2){
       html='<p class="home-sub">2連単・2連複の組番とオッズの対応を確認できませんでした。誤表示防止のため表示を停止しました。</p>';
      }else{
       all.push(...rows1,...rows2);
@@ -3100,9 +3113,15 @@ async function renderVenueRaceCards(){
       html='<h3 class="race-odds-section-title">2連単</h3>'+renderExactaOfficialGrid(rows1)+'<h3 class="race-odds-section-title">2連複</h3>'+renderRacerRoster()+renderFullWidthGroups(rows2,1);
      }
     }else{
-     const rows=(groups[0]||[]).map((combo,j)=>({combo,odds:tables[0]?.values?.[j]??'—'}));
-     all.push(...rows);
-     html=type==='3f'?renderFullWidthGroups(rows,2):renderFullWidthGroups(rows,1);
+     const rows=(type==='3f'||type==='k')
+      ?mapItems(tables[0],groups[0],type==='3f'?'3連複':'拡連複')
+      :(groups[0]||[]).map((combo,j)=>({combo,odds:tables[0]?.values?.[j]??'—'}));
+     if(!rows){
+      html='<p class="home-sub">公式の組番とオッズの対応を検証できませんでした。誤表示防止のため表示を停止しました。</p>';
+     }else{
+      all.push(...rows);
+      html=type==='3f'?renderFullWidthGroups(rows,2):renderFullWidthGroups(rows,1);
+     }
     }
     if(type==='tf')all.push(...(groups[0]||[]).map((combo,j)=>({combo,odds:tables[0]?.values?.[j]??'—'})));
     activeOddsRows=all;
