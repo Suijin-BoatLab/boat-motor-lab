@@ -3292,7 +3292,7 @@ async function renderVenueRaceCards(){
       html='<p class="home-sub">公式の組番とオッズの対応を検証できませんでした。誤表示防止のため表示を停止しました。</p>';
      }else{
       all.push(...rows);
-      html=type==='3f'?renderFullWidthGroups(rows,2):renderFullWidthGroups(rows,1);
+      html=type==='3f'&&(activeOddsView==='popular'||activeOddsView==='high')?drawTrifectaPopularity(rows,activeOddsView==='high'):type==='3f'?renderFullWidthGroups(rows,2):renderFullWidthGroups(rows,1);
      }
     }
     if(type==='tf')all.push(...(groups[0]||[]).map((combo,j)=>({combo,odds:tables[0]?.values?.[j]??'—'})));
