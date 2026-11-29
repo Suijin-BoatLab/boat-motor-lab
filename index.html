@@ -2318,15 +2318,18 @@ async function renderRaceFrameInfo({race,venue,date,panel}){
  }else{
   try{records=await loadHistory();}catch(error){console.warn('枠別情報の履歴取得に失敗:',error);panel.innerHTML='<p class="frame-info-loading">過去成績を取得できませんでした。時間をおいて再読み込みしてください。</p>';return;}
  }
- // 決まり手は1着艇側に保存されるため、レース単位で勝者の決まり手を取得して全選手の履歴に付与する。
+ // 決まり手は1着艇側に保存されるため、対象選手の出走レースだけをレース単位で照合する。
  if(!guestPreview){
   try{
-   const winners=[];let winnerOffset=0,winnerBatch=[];
-   do{
-    const {data,error}=await cloudClient.from('historical_racer_entries').select('race_date,venue_code,race_no,decision_method').eq('user_id',cloudUser.id).eq('finish_rank',1).gte('race_date','2026-01-01').lte('race_date',date).order('race_date',{ascending:false}).order('race_no',{ascending:false}).range(winnerOffset,winnerOffset+999);
+   const raceKeys=[...new Map(records.map(x=>[String(x.race_date)+'|'+String(x.venue_code)+'|'+String(x.race_no),{race_date:String(x.race_date),venue_code:Number(x.venue_code),race_no:Number(x.race_no)}])).values()];
+   const winners=[];
+   for(let i=0;i<raceKeys.length;i+=40){
+    const batchKeys=raceKeys.slice(i,i+40);
+    const filter=batchKeys.map(k=>'and(race_date.eq.'+k.race_date+',venue_code.eq.'+k.venue_code+',race_no.eq.'+k.race_no+')').join(',');
+    const {data,error}=await cloudClient.from('historical_racer_entries').select('race_date,venue_code,race_no,decision_method').eq('user_id',cloudUser.id).eq('finish_rank',1).or(filter);
     if(error)throw error;
-    winnerBatch=data||[];winners.push(...winnerBatch);winnerOffset+=winnerBatch.length;
-   }while(winnerBatch.length===1000);
+    winners.push(...(data||[]));
+   }
    const winnerMethodByRace=new Map(winners.map(x=>[String(x.race_date)+'|'+String(x.venue_code)+'|'+String(x.race_no),x.decision_method]));
    records=records.map(x=>{
     const key=String(x.race_date)+'|'+String(x.venue_code)+'|'+String(x.race_no);
