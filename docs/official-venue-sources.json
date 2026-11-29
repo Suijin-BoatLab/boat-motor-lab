@@ -83,8 +83,12 @@
       "code": 4,
       "name": "平和島",
       "home": "https://www.heiwajima.gr.jp",
-      "adapter_status": "pending_audit",
-      "verified_endpoints": null,
+      "adapter_status": "endpoint_confirmed_sample_empty",
+      "verified_endpoints": {
+        "score_rate": "https://www.heiwajima.gr.jp/asp/htmlmade/heiwajima/rank/rank.htm",
+        "mobile_score_rate": "https://www.heiwajima.gr.jp/asp/htmlmade/heiwajima/sp/rank/rank.htm",
+        "note": "公式得点率情報ページを検索で確認。確認時は次節開催待ちでデータ非掲載。"
+      },
       "enabled": false
     },
     {
@@ -378,8 +382,12 @@
       "code": 22,
       "name": "福岡",
       "home": "https://www.boatrace-fukuoka.com",
-      "adapter_status": "pending_audit",
-      "verified_endpoints": null,
+      "adapter_status": "endpoint_image_based",
+      "verified_endpoints": {
+        "score_rate": "https://www.boatrace-fukuoka.com/modules/raceinfo/?page=index_tokuten",
+        "precheck": "https://www.boatrace-fukuoka.com/modules/raceinfo/?page=index_timerank",
+        "note": "公式得点率ランキングと前検タイムランキングのページは存在するが、画像表示。一般節での数値取得は画像解析が必要か検証する。出走表PDFには選手ごとの得点率が含まれる。"
+      },
       "enabled": false
     },
     {
@@ -409,8 +417,23 @@
       "code": 24,
       "name": "大村",
       "home": "https://omurakyotei.jp",
-      "adapter_status": "pending_audit",
-      "verified_endpoints": null,
+      "adapter_status": "endpoint_confirmed",
+      "verified_endpoints": {
+        "score_rate": "https://omurakyotei.jp/rank/point.php",
+        "fields": [
+          "順位",
+          "登録番号",
+          "選手名",
+          "得点率",
+          "出走回数",
+          "得点",
+          "減点",
+          "得点計",
+          "日別成績",
+          "備考"
+        ],
+        "note": "『最新の得点率ランキング』として開催中の進行Rまで表示。別ページのyosou/point.phpは予選最終日までの更新と明記されているため、rank/point.phpを優先。"
+      },
       "enabled": false
     }
   ]
