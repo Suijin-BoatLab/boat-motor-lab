@@ -876,6 +876,15 @@ html,body{max-width:100%;overflow-x:hidden!important;}
 /* Rank colors must override alternating row backgrounds in the season table. */
 table.racecard-season-table tbody td.racecard-rank-first{background-color:#ffb9a8!important;color:#202b3b!important}
 table.racecard-season-table tbody td.racecard-rank-second{background-color:#ffe28a!important;color:#202b3b!important}
+/* 最終幅指定：左の選手列112px、各成績列64pxに固定 */
+table.racecard-season-table{width:688px!important;min-width:688px!important;max-width:688px!important;table-layout:fixed!important}
+table.racecard-season-table col:first-child{width:112px!important}
+table.racecard-season-table col:not(:first-child){width:64px!important}
+table.racecard-season-table thead th:not(:first-child),table.racecard-season-table tbody td{width:64px!important;min-width:64px!important;max-width:64px!important;padding:6px 2px!important;white-space:normal!important;overflow-wrap:anywhere}
+table.racecard-season-table thead th:first-child,table.racecard-season-table tbody th.racecard-season-racer{width:112px!important;min-width:112px!important;max-width:112px!important;padding:6px 5px!important}
+table.racecard-season-table tbody td{font-size:12px!important;line-height:1.2!important}
+table.racecard-season-table tbody td small{font-size:9px!important;line-height:1.1!important}
+@media(max-width:600px){table.racecard-season-table{width:688px!important;min-width:688px!important;max-width:688px!important}}
 </style>
 </head>
 <body>
@@ -2973,7 +2982,8 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
   {label:'平均進入',value:x=>fmt(x.course)},
   {label:'平均着順',rank:'placeRank',value:x=>fmt(x.place)}
  ];
- const header='<thead><tr><th class="racecard-season-racer">選手</th>'+fields.map(f=>'<th>'+f.label+'</th>').join('')+'</tr></thead>';
+ const colgroup='<colgroup><col style="width:112px">'+fields.map(()=>'<col style="width:64px">').join('')+'</colgroup>';
+ const header='<colgroup><col style="width:112px">'+fields.map(()=>'<col style="width:64px">').join('')+'</colgroup><thead><tr><th class="racecard-season-racer">選手</th>'+fields.map(f=>'<th>'+f.label+'</th>').join('')+'</tr></thead>';
  const body='<tbody>'+rows.map(x=>'<tr><th scope="row" class="racecard-season-racer"><span class="'+laneClass(x.lane)+'">'+x.lane+'号艇</span><span class="racecard-season-racer-name">'+escapeRaceText(x.name)+'</span><small>'+escapeRaceText(x.reg)+'</small></th>'+fields.map(f=>{const rank=f.rank?x[f.rank]:null;return '<td'+(rank===1?' class="racecard-rank-first"':rank===2?' class="racecard-rank-second"':'')+'>'+f.value(x)+'</td>';}).join('')+'</tr>').join('')+'</tbody>';
  panel.innerHTML='<div class="racecard-scroll-hint">選手名を固定して左右にスワイプできます　›</div><div class="racecard-season-scroll" tabindex="0"><table class="racecard-season-table">'+header+body+'</table></div><p class="small muted">取得できた今節 '+days.length+'日分の確定結果を集計。平均STはFを除外。前検タイムは公開データに項目がある場合のみ表示します。未取得・未確定は「—」です。</p>';
 }
