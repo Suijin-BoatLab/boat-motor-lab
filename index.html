@@ -3087,8 +3087,8 @@ async function renderVenueRaceCards(){
     let html='';
     if(type==='tf')html=renderWinPlace(tables);
     else if(type==='2tf'){
-     // The official page's DOM order is row-wise (second lane first).
-     // Use server-verified combo keys rather than pairing raw values by array position.
+     // The Edge Function maps each official odds value to the verified boat-number pair.
+     // Render from those explicit combo keys; never infer a pair from a visual row index.
      const rows1=Array.isArray(tables[0]?.items)?tables[0].items.map(item=>({combo:item.combo,odds:item.odds??'—'})):[];
      const rows2=Array.isArray(tables[1]?.items)?tables[1].items.map(item=>({combo:item.combo,odds:item.odds??'—'})):[];
      if(rows1.length!==30||rows2.length!==15){
