@@ -3025,17 +3025,29 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
  let officialScoreMeta=null;
  try{
   if(cloudClient){
-   const {data,error}=await cloudClient.from('official_series_score_snapshots')
-    .select('rank,racer_registration_no,score_rate,starts_count,series_name,event_day,source_updated_label,source_checked_at')
-    .eq('race_date',date).eq('venue_code',Number(stadiumKey)).order('rank',{ascending:true});
+   const regList=rows.map(x=>x.reg).filter(x=>/^\\d{4}$/.test(x));
+   const normalizedDate=String(date||'').slice(0,10);
+   const venueCode=Number(venueCodes[venue]);
+   let {data,error}=await cloudClient.from('official_series_score_snapshots')
+    .select('race_date,rank,racer_registration_no,score_rate,starts_count,series_name,event_day,source_updated_label,source_checked_at')
+    .eq('race_date',normalizedDate).eq('venue_code',venueCode).order('rank',{ascending:true});
    if(error)throw error;
+   // 日付文字列の形式差などで完全一致が空になった場合、同じ場・開催日番号の登録番号一致で再照合する。
+   if(!data?.length&&regList.length){
+    const fallback=await cloudClient.from('official_series_score_snapshots')
+     .select('race_date,rank,racer_registration_no,score_rate,starts_count,series_name,event_day,source_updated_label,source_checked_at')
+     .eq('venue_code',venueCode).eq('event_day',targetDay+'日目').in('racer_registration_no',regList)
+     .lte('race_date',normalizedDate).order('race_date',{ascending:false}).order('rank',{ascending:true}).limit(100);
+    if(fallback.error)throw fallback.error;
+    data=fallback.data||[];
+   }
    const snapshotCheckedAt=parseRaceTime(data?.[0]?.source_checked_at);
-   // 選択レースの締切後に取得した日次ランキングは未来の成績を含むため採用しない。
+   // 選択レース締切後に取得した日次得点率は未来情報の可能性があるため採用しない。
    const officialSnapshotValid=Number.isFinite(snapshotCheckedAt)&&cutoffMs!==null&&snapshotCheckedAt<=cutoffMs;
    if(data?.length){
-    const byReg=new Map(data.map(x=>[String(x.racer_registration_no),x]));
-    // 公式順位は公式順位として表示。締切後取得の得点率・出走回数は未来情報の可能性があるため採用しない。
-    rows.forEach(x=>{const official=byReg.get(x.reg);if(!official)return;
+    const byReg=new Map();
+    data.forEach(item=>{const reg=String(item.racer_registration_no||'').replace(/\\D/g,'');if(!byReg.has(reg))byReg.set(reg,item);});
+    rows.forEach(x=>{const official=byReg.get(String(x.reg).replace(/\\D/g,''));if(!official)return;
      if(official.rank!==null&&official.rank!==undefined)x.officialRank=Number(official.rank);
      if(officialSnapshotValid){
       if(official.score_rate!==null&&official.score_rate!==undefined)x.rate=Number(official.score_rate);
