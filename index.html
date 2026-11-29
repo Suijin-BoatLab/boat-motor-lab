@@ -3130,7 +3130,7 @@ async function renderVenueRaceCards(){
      const payload=await response.json().catch(()=>({}));
      if(!response.ok||!payload.success)throw new Error(payload.error||('取得エラー '+response.status));
      typePayloads[type]=payload;renderOtherOdds(type,payload);
-    }catch(error){if(host)host.innerHTML='<p class="home-sub">オッズを取得できませんでした。時間をおいて再度お試しください。</p>';}
+    }catch(error){if(host){const detail=error&&error.message?String(error.message):'通信エラー';host.innerHTML='<p class="home-sub">オッズ取得エラー：'+escapeRaceText(detail)+'</p>';}}
    };
    typeButtons.forEach((b,i)=>{b.disabled=false;b.onclick=()=>loadOddsType(oddsTypeCodes[i]);});
    viewButtons.forEach((b,i)=>{const modes=['normal','popular','high','combined','formation'];b.disabled=false;b.onclick=()=>{
