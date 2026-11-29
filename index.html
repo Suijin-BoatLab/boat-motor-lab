@@ -633,6 +633,53 @@ table{min-width:520px}
 .race-odds-reference .race-odds-exacta-lanes,.race-odds-reference .race-odds-exacta-values{display:grid;grid-template-rows:repeat(var(--row-count),38px);min-width:0}
 .race-odds-reference .race-odds-exacta-lane{display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:900;border-top:1px solid #d5d9df;border-right:1px solid #d5d9df}
 .race-odds-reference .race-odds-exacta-value{display:flex;align-items:center;justify-content:flex-end;min-width:0;padding:0 8px;border-top:1px solid #d5d9df;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* Compact official-style layout for 2-ren-tan / 2-ren-fuku */
+.race-odds-reference .race-odds-section-title{
+ display:flex;align-items:center;min-height:36px;margin:14px 0 8px;padding:6px 10px;
+ color:#fff;font-size:17px;line-height:1.2;font-weight:900;
+ background-color:#1557a5;
+ background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.07) 0 1px,transparent 1px 3px);
+ box-sizing:border-box;
+}
+.race-odds-reference .race-odds-exacta-grid{
+ gap:7px 7px!important;
+}
+.race-odds-reference .race-odds-exacta-title{
+ min-height:32px!important;height:32px;padding:3px 4px!important;font-size:14px!important;
+}
+.race-odds-reference .race-odds-exacta-body{
+ grid-template-columns:28px 25px minmax(0,1fr)!important;
+ grid-template-rows:repeat(var(--row-count),32px)!important;
+}
+.race-odds-reference .race-odds-exacta-lanes,
+.race-odds-reference .race-odds-exacta-values{
+ grid-template-rows:repeat(var(--row-count),32px)!important;
+}
+.race-odds-reference .race-odds-exacta-first{font-size:15px!important}
+.race-odds-reference .race-odds-exacta-lane{font-size:12px!important}
+.race-odds-reference .race-odds-exacta-value{font-size:13px!important;padding:0 6px!important}
+.race-odds-reference .race-odds-roster{margin-bottom:8px!important}
+.race-odds-reference .race-odds-roster-item{min-height:40px!important;grid-template-columns:32px minmax(0,1fr) 30px!important}
+.race-odds-reference .race-odds-roster-name{font-size:12px!important;padding:3px!important}
+.race-odds-reference .race-odds-roster-class{font-size:11px!important}
+.race-odds-reference .race-odds-full-title{min-height:34px!important;padding:4px 6px!important;font-size:14px!important}
+.race-odds-reference .race-odds-full-body{
+ grid-template-columns:34px minmax(0,1fr) 76px!important;
+ grid-auto-rows:36px!important;
+}
+.race-odds-reference .race-odds-full-row{height:36px!important}
+.race-odds-reference .race-odds-full-values{grid-template-rows:repeat(var(--row-count),36px)!important}
+.race-odds-reference .race-odds-full-first{font-size:15px!important}
+.race-odds-reference .race-odds-full-value{font-size:13px!important;padding:0 7px!important}
+@media(max-width:600px){
+ .race-odds-reference .race-odds-section-title{min-height:34px;font-size:16px;margin:12px 0 7px}
+ .race-odds-reference .race-odds-exacta-title{font-size:12px!important}
+ .race-odds-reference .race-odds-exacta-value{font-size:12px!important}
+ .race-odds-reference .race-odds-full-body{grid-template-columns:30px minmax(0,1fr) 70px!important}
+ .race-odds-reference .race-odds-full-value{font-size:12px!important}
+}
+
 </style>
 </head>
 <body>
