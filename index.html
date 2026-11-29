@@ -3456,7 +3456,37 @@ async function renderVenueRaceCards(){
     activeOddsType=type;
     typeButtons.forEach((b,i)=>b.classList.toggle('active',oddsTypeCodes[i]===type));
     updateOddsMeta(type);
-    if(type==='3t'){await loadOfficialOdds();return;}
+    if(type==='3t'){
+     // 別券種から戻った際、隠された表示切替ボタンと3連単の盤面を必ず復元する。
+     const host=box.querySelector('.race-odds-scroll');
+     const viewBar=box.querySelectorAll('.race-odds-toolbar')[1];
+     const modes=['normal','popular','high','formation'];
+     viewButtons.forEach((button,i)=>{button.style.display='';button.classList.toggle('active',modes[i]===activeOddsView);});
+     if(viewBar)viewBar.style.display='';
+     if(host){
+      host.dataset.oddsType='3t';
+      if(activeOddsView==='normal'){
+       host.classList.remove('is-popular');
+       host.innerHTML=laneTables;
+       applyOfficialOdds(officialOddsMap);
+      }else if(activeOddsView==='popular'||activeOddsView==='high'){
+       host.classList.add('is-popular');
+       host.innerHTML=drawOddsRanking(drawTrifectaRows(),activeOddsView==='high');
+      }else{
+       host.classList.remove('is-popular');
+       host.innerHTML='<p class="home-sub">この表示方法は次の更新で対応します。</p>';
+      }
+     }
+     await loadOfficialOdds();
+     // 通信中に別券種へ移動していた場合、古い応答で盤面を上書きさせない。
+     if(requestSeq!==oddsTypeRequestSeq||activeOddsType!=='3t')return;
+     if(host&&activeOddsView==='normal')applyOfficialOdds(officialOddsMap);
+     else if(host&&(activeOddsView==='popular'||activeOddsView==='high')){
+      host.classList.add('is-popular');
+      host.innerHTML=drawOddsRanking(drawTrifectaRows(),activeOddsView==='high');
+     }
+     return;
+    }
     const host=box.querySelector('.race-odds-scroll');
     const typedCacheKey='bml-odds-'+type+'-'+dateKey+'-'+venueCode+'-'+String(n);
     const readTypedCache=()=>{
