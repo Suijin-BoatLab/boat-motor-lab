@@ -2875,7 +2875,7 @@ async function renderRaceScoreRate({venue,date,section,status,panel}){
  try{
   const {data,error}=await cloudClient.from('official_series_score_snapshots')
    .select('rank,racer_registration_no,racer_name,racer_class,racer_branch,score_rate,total_points,deduction_points,starts_count,series_results,notes,series_name,event_day,source_updated_label,source_checked_at')
-   .eq('race_date',date).eq('venue_code',venueNo).order('rank',{ascending:true});
+   .eq('race_date',date).eq('venue_code',Number(stadiumKey)).order('rank',{ascending:true});
   if(error)throw error;
   if(!data?.length){status.textContent='この開催日の公式得点率はまだ取得されていません。公式ページにランキングが掲載され次第、自動反映します。';return;}
   const parseSourceDate=label=>{
