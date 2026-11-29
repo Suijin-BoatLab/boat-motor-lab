@@ -3437,7 +3437,7 @@ loadSchedule();
   if(type==="tf")return [{label:"単勝",rows:combos(type).map((c,i)=>({combo:c+"号艇",odds:ts[0]?.values?.[i]??"—"}))},{label:"複勝",rows:combos(type).map((c,i)=>({combo:c+"号艇",odds:ts[1]?.values?.[i]??"—"}))}];
   return [];
  }
- function numberOdds(v){const n=parseFloat(String(v).replace(/,/g,""));return Number.isFinite(n)?n:null;}
+ function numberOdds(v){const ns=String(v).match(/\d+(?:\.\d+)?/g)||[];if(!ns.length)return null;const a=Number(ns[0]),b=ns.length>1?Number(ns[1]):a;return Number.isFinite(a)&&Number.isFinite(b)?(a+b)/2:null;}
  function tableHtml(rows,mode){
   let list=[...rows];
   if(mode==="popular")list.sort((a,b)=>(numberOdds(a.odds)??Infinity)-(numberOdds(b.odds)??Infinity));
