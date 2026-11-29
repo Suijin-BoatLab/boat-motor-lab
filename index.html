@@ -2384,7 +2384,7 @@ $('homePrevDay').onclick=()=>shiftHomeDate(-1);
 $('homeNextDay').onclick=()=>shiftHomeDate(1);
 $('homeToday').onclick=()=>{ $('homeDate').value=localDate();$('homeDateLabel').textContent=$('homeDate').value;loadSchedule(); };
 function shiftHomeDate(days){const input=$('homeDate');const d=new Date((input.value||localDate())+'T12:00:00');d.setDate(d.getDate()+days);input.value=d.toLocaleDateString('sv-SE');$('homeDateLabel').textContent=input.value;loadSchedule();}
-async function loadSchedule(){const requestId=++scheduleRequestId,d=$('homeDate').value,compact=d.replaceAll('-','');$('scheduleStatus').textContent='全国24場の開催情報を取得中…（最大20秒）';const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),20000);try{const r=await fetch('https://boatraceopenapi.github.io/api/v1/'+d.slice(0,4)+'/'+compact+'.json',{cache:'no-store',signal:controller.signal});if(requestId!==scheduleRequestId)return;if(!r.ok)throw Error(r.status===404?'開催データがまだ公開されていないか、開催がありません':'開催情報取得エラー '+r.status);const payload=await r.json();if(requestId!==scheduleRequestId)return;if(!payload?.programs?.stadiums)throw Error('開催データの形式が想定と異なります');homePayload=payload;officialVenueStatusMap={};renderVenues();await loadOfficialVenueStatus(d);if(requestId!==scheduleRequestId)return;renderVenues();const st=homePayload?.programs?.stadiums||{};const first=venues.find(v=>Object.keys(st[String(venueCodes[v])] ?.races||{}).length>0);const saved=readAppViewState();
+async function loadSchedule(){const requestId=++scheduleRequestId,d=$('homeDate').value,compact=d.replaceAll('-','');$('scheduleStatus').textContent='全国24場の開催情報を取得中…（最大20秒）';const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),20000);try{const r=await fetch('https://boatraceopenapi.github.io/api/v1/'+d.slice(0,4)+'/'+compact+'.json',{cache:'no-store',signal:controller.signal});if(requestId!==scheduleRequestId)return;if(!r.ok)throw Error(r.status===404?'開催データがまだ公開されていないか、開催がありません':'開催情報取得エラー '+r.status);const payload=await r.json();if(requestId!==scheduleRequestId)return;if(!payload?.programs?.stadiums)throw Error('開催データの形式が想定と異なります');homePayload=payload;officialVenueStatusMap={};renderVenues();loadOfficialVenueStatus(d).then(()=>{if(requestId===scheduleRequestId)renderVenues();});if(requestId!==scheduleRequestId)return;const st=homePayload?.programs?.stadiums||{};const first=venues.find(v=>Object.keys(st[String(venueCodes[v])] ?.races||{}).length>0);const saved=readAppViewState();
 if(savedInitialTab==='racecards'){
  const preferredVenue=venues.includes(saved.venue)&&Object.keys(st[String(venueCodes[saved.venue])] ?.races||{}).length>0?saved.venue:first;
  if(preferredVenue){
@@ -2909,16 +2909,6 @@ async function renderVenueRaceCards(){
  const motorHistoryStats=new Map(),boatHistoryStats=new Map();
  // モーターとボートは別々の交換日を基準に集計する。
  let motorStartDate=date,boatStartDate=date;
- if(cloudClient){
-  try{
-   const {data:generation,error:generationError}=await cloudClient.from('venue_equipment_generations')
-    .select('motor_start_date,boat_start_date').eq('venue_code',venueCodes[venue]).maybeSingle();
-   if(generationError)throw generationError;
-   if(generation?.motor_start_date)motorStartDate=generation.motor_start_date;
-   if(generation?.boat_start_date)boatStartDate=generation.boat_start_date;
-  }catch(error){console.warn('機材交換日マスターを取得できません。交換日不明のため当日分のみ集計します:',error);}
- }
- const historyFrom=motorStartDate<boatStartDate?motorStartDate:boatStartDate;
  const addHistoryStat=(map,number,rank)=>{
   const no=Number(number),place=Number(rank);
   if(!Number.isFinite(no)||no<=0||!Number.isInteger(place)||place<1||place>6)return;
@@ -2926,10 +2916,11 @@ async function renderVenueRaceCards(){
   stat.starts++;stat.placeSum+=place;if(place===1)stat.wins++;if(place<=2)stat.top2++;if(place<=3)stat.top3++;
   map.set(no,stat);
  };
- const historyRate=(map,number)=>{
+ const historyRate=(map,number,kind)=>{
   const stat=map.get(Number(number));
-  if(!stat||!stat.starts)return '<small class="racecard-db-history">—</small>';
-  return '<small class="racecard-db-history">'+stat.starts+'走<br>2連 '+(stat.top2/stat.starts*100).toFixed(1)+'%<br>3連 '+(stat.top3/stat.starts*100).toFixed(1)+'%</small>';
+  const attrs=' data-history-kind="'+kind+'" data-equipment-number="'+Number(number||0)+'"';
+  if(!stat||!stat.starts)return '<small class="racecard-db-history"'+attrs+'>—</small>';
+  return '<small class="racecard-db-history"'+attrs+'>'+stat.starts+'走<br>2連 '+(stat.top2/stat.starts*100).toFixed(1)+'%<br>3連 '+(stat.top3/stat.starts*100).toFixed(1)+'%</small>';
  };
  const renderRaceCards=()=>{
   const previouslyOpen=new Set([...$('racecardList').querySelectorAll('[id^="raceEntrySection-"],[id^="raceOddsPanel-"]')].filter(el=>!el.classList.contains('hidden')).map(el=>el.id));
@@ -2999,8 +2990,8 @@ async function renderVenueRaceCards(){
     '<td>'+rankedValue('average_start_timing',p.average_start_timing??p.avg_start_timing??p.average_st??p.avg_st,avgSt)+'<br>'+rankedValue('predicted_start_timing',p.predicted_start_timing??p.predicted_st??p.expected_start_timing,val(p.predicted_start_timing,p.predicted_st,p.expected_start_timing))+'</td>'+
     '<td>'+rankedValue('national_win_rate',p.national_win_rate,rate(p.national_win_rate))+'<br>'+rankedValue('national_top_2_percent',p.national_top_2_percent,rate(p.national_top_2_percent))+'<br>'+rankedValue('national_top_3_percent',p.national_top_3_percent,rate(p.national_top_3_percent))+'</td>'+
     '<td>'+rankedValue('local_win_rate',p.local_win_rate,rate(p.local_win_rate))+'<br>'+rankedValue('local_top_2_percent',p.local_top_2_percent,rate(p.local_top_2_percent))+'<br>'+rankedValue('local_top_3_percent',p.local_top_3_percent,rate(p.local_top_3_percent))+'</td>'+
-    '<td>No. '+val(p.motor_number)+'<br>'+historyRate(motorHistoryStats,p.motor_number)+'</td>'+
-    '<td>No. '+val(p.boat_number)+'<br>'+historyRate(boatHistoryStats,p.boat_number)+'</td>'+
+    '<td>No. '+val(p.motor_number)+'<br>'+historyRate(motorHistoryStats,p.motor_number,'motor')+'</td>'+
+    '<td>No. '+val(p.boat_number)+'<br>'+historyRate(boatHistoryStats,p.boat_number,'boat')+'</td>'+
     '<td>'+val(pr.weight_adjustment,p.weight_adjustment)+'<br>'+val(pr.tilt_adjustment,pr.tilt_adjustment_source,p.tilt_adjustment,p.tilt_adjustment_source)+'</td>'+
     '<td>'+rankedValue('exhibition_time',pr.exhibition_time??p.exhibition_time,val(pr.exhibition_time,p.exhibition_time))+'<br>'+rankedValue('exhibition_start_timing',pr.start_timing??p.start_timing,val(pr.start_timing,p.start_timing))+'</td>'+
    '</tr>';
@@ -3036,8 +3027,16 @@ async function renderVenueRaceCards(){
    if(opening&&!panel.innerHTML)panel.innerHTML='<p class="home-sub">オッズを取得しています…</p>';
   }
  });
+ const equipmentHistoryPromise=(async()=>{
  if(cloudClient&&cloudUser){
   try{
+   try{
+    const {data:generation,error:generationError}=await cloudClient.from('venue_equipment_generations').select('motor_start_date,boat_start_date').eq('venue_code',venueCodes[venue]).maybeSingle();
+    if(generationError)throw generationError;
+    if(generation?.motor_start_date)motorStartDate=generation.motor_start_date;
+    if(generation?.boat_start_date)boatStartDate=generation.boat_start_date;
+   }catch(error){console.warn('機材交換日マスターを取得できません。交換日不明のため当日分のみ集計します:',error);}
+   const historyFrom=motorStartDate<boatStartDate?motorStartDate:boatStartDate;
    // そのレースに搭載されているモーター・ボート番号だけを対象にする。
    // 場内の全履歴をページング取得する旧方式を避け、不要な行の転送を抑える。
    const currentMotorNumbers=[...new Set(Object.values(rs).flatMap(r=>Object.values(r?.racers||{}).map(p=>Number(p?.motor_number)).filter(n=>Number.isInteger(n)&&n>0)))];
@@ -3077,7 +3076,15 @@ async function renderVenueRaceCards(){
   else (historyResult.data||[]).forEach(x=>storedMotorByRaceLane.set(Number(x.race_no)+'|'+Number(x.lane),x));
   if(savedResult.error)console.warn('保存済みモーター・ボート率の補完データを取得できませんでした:',savedResult.error);
   else (savedResult.data||[]).forEach(r=>(r.race_entries||[]).forEach(x=>storedEntryByRaceLane.set(Number(r.race_no)+'|'+Number(x.lane),x)));
+
  }
+ const updateHistoryCells=()=>document.querySelectorAll('.racecard-db-history[data-history-kind]').forEach(el=>{
+  const map=el.dataset.historyKind==='motor'?motorHistoryStats:boatHistoryStats;
+  const stat=map.get(Number(el.dataset.equipmentNumber));
+  el.innerHTML=stat&&stat.starts?stat.starts+'走<br>2連 '+(stat.top2/stat.starts*100).toFixed(1)+'%<br>3連 '+(stat.top3/stat.starts*100).toFixed(1)+'%':'—';
+ });
+ updateHistoryCells();
+ })();
  
  renderRaceCards();
  let inlineMotorRequest=0;$('racecardList').querySelectorAll('[data-race-menu]').forEach(b=>b.onclick=async()=>{
