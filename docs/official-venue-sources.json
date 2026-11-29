@@ -80,7 +80,8 @@
       "enabled": false,
       "collection_status": "pilot_live",
       "adapter_notes": [
-        "公式HTMLを取得し、登録番号・順位・得点率・得点・出走回数・節間成績を保存できることを実機検証済み。5分間隔の自動取得対象。"
+        "公式HTMLを取得し、登録番号・順位・得点率・得点・出走回数・節間成績を保存できることを実機検証済み。5分間隔の自動取得対象。",
+        "更新日表示が開催日より2日以上古い場合はEdge Function側で保存を見送り、既存スナップショットは削除しない。"
       ]
     },
     {
@@ -167,9 +168,13 @@
       "adapter_status": "endpoint_confirmed_limited",
       "verified_endpoints": {
         "score_rate": "https://www.boatrace-tokoname.jp/sp/index.php?page=raceinfo-tokutenrank",
-        "note": "得点率ランキングは公式スマホサイトで確認。予選最終日終了時点データの表示と注記あり。"
+        "note": "公式得点率ランキングは予選最終日終了時点のデータを表示。更新日と注記を確認。一般の開催中ライブ得点率としては扱わず、現状は自動収集対象外。"
       },
-      "enabled": false
+      "enabled": false,
+      "collection_status": "excluded_preliminary_snapshot",
+      "adapter_notes": [
+        "公式ページは予選最終日終了時点の得点率・備考を表示する仕様。最終日当日の最新レース後の得点率と誤認する恐れがあるため、自動収集対象外。"
+      ]
     },
     {
       "code": 9,
