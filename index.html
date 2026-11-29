@@ -3281,9 +3281,16 @@ async function renderVenueRaceCards(){
       html='<p class="home-sub">2連単・2連複の組番とオッズの対応を確認できませんでした。誤表示防止のため表示を停止しました。</p>';
      }else{
       all.push(...rows1,...rows2);
-      // 2連単は公式に近い2列カードで一覧性を優先する。
-      // 2連複は選手一覧を先に置き、艇番ごとのオッズを全幅で表示する。
-      html='<h3 class="race-odds-section-title">2連単</h3>'+renderExactaOfficialGrid(rows1)+'<h3 class="race-odds-section-title">2連複</h3>'+renderRacerRoster()+renderFullWidthGroups(rows2,1);
+      // 人気順・高配当順は、2連単30通りと2連複15通りを別々に順位付けする。
+      // 順位・組番・オッズの縦型デザインは3連単／3連複と共通。
+      if(activeOddsView==='popular'||activeOddsView==='high'){
+       const descending=activeOddsView==='high';
+       html='<h3 class="race-odds-section-title">2連単</h3>'+drawOddsRanking(rows1,descending)
+        +'<h3 class="race-odds-section-title">2連複</h3>'+drawOddsRanking(rows2,descending);
+      }else{
+       // 通常表示は従来の公式風レイアウトを維持する。
+       html='<h3 class="race-odds-section-title">2連単</h3>'+renderExactaOfficialGrid(rows1)+'<h3 class="race-odds-section-title">2連複</h3>'+renderRacerRoster()+renderFullWidthGroups(rows2,1);
+      }
      }
     }else{
      const rows=(type==='3f'||type==='k')
