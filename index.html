@@ -2931,6 +2931,21 @@ async function renderVenueRaceCards(){
   if(!stat||!stat.starts)return '<small class="racecard-db-history">—</small>';
   return '<small class="racecard-db-history">'+stat.starts+'走<br>2連 '+(stat.top2/stat.starts*100).toFixed(1)+'%<br>3連 '+(stat.top3/stat.starts*100).toFixed(1)+'%</small>';
  };
+ // まず公式出走データだけで出走表カードを描画。DB補完の完了を待たせない。
+ renderRaceCards();
+ $('racecardList').querySelectorAll('[data-race-menu]').forEach(button=>button.onclick=()=>{
+  const n=Number(button.dataset.raceNo),kind=button.dataset.raceMenu;
+  if(kind==='entry'){
+   const section=$('raceEntrySection-'+n);if(!section)return;
+   const opening=section.classList.contains('hidden');section.classList.toggle('hidden',!opening);
+   button.setAttribute('aria-expanded',String(opening));button.classList.toggle('active',opening);return;
+  }
+  if(kind==='odds'){
+   const panel=$('raceOddsPanel-'+n);if(!panel)return;
+   const opening=panel.classList.contains('hidden');panel.classList.toggle('hidden',!opening);
+   if(opening&&!panel.innerHTML)panel.innerHTML='<p class="home-sub">オッズを取得しています…</p>';
+  }
+ });
  if(cloudClient&&cloudUser){
   try{
    // そのレースに搭載されているモーター・ボート番号だけを対象にする。
@@ -2973,7 +2988,9 @@ async function renderVenueRaceCards(){
   if(savedResult.error)console.warn('保存済みモーター・ボート率の補完データを取得できませんでした:',savedResult.error);
   else (savedResult.data||[]).forEach(r=>(r.race_entries||[]).forEach(x=>storedEntryByRaceLane.set(Number(r.race_no)+'|'+Number(x.lane),x)));
  }
- $('racecardList').innerHTML=nums.map(n=>{
+ const renderRaceCards=()=>{
+  const previouslyOpen=new Set([...$('racecardList').querySelectorAll('[id^="raceEntrySection-"],[id^="raceOddsPanel-"]')].filter(el=>!el.classList.contains('hidden')).map(el=>el.id));
+  $('racecardList').innerHTML=nums.map(n=>{
   const race=rs[String(n)]||{},previewRacers=race.preview?.racers||{};
   const racers=Object.fromEntries(Object.entries(race.racers||{}).map(([k,p])=>{
    const lane=Number(p?.entry_number||k),key=n+'|'+lane;
@@ -3059,6 +3076,9 @@ async function renderVenueRaceCards(){
  <button type="button" data-result-race="${n}">結果</button>
  </div><div id="raceOddsPanel-${n}" class="hidden"></div><div id="raceFrameInfoPanel-${n}" class="hidden frame-info-panel"></div><div id="raceScoreRateSection-${n}" class="hidden panel"><h3>今節 得点率</h3><p class="small muted" id="raceScoreRateStatus-${n}">今節の結果を集計します。</p><div id="raceScoreRatePanel-${n}"></div></div><div id="raceMotorInlineSection-${n}" class="hidden"><p class="home-sub" id="raceMotorInlineStatus-${n}">このレースの6艇の機力分析を表示します。</p><div id="raceMotorInlinePanel-${n}"></div></div><div id="raceFInfoPanel-${n}" class="hidden"></div><div id="raceShobugakePanel-${n}" class="hidden"></div><div id="raceResultSection-${n}" class="hidden"><p class="home-sub" id="raceResultStatus-${n}">レース終了後に結果・払戻を取得できます。</p><div id="raceResultPanel-${n}"></div></div></article>`;
  }).join('');
+  previouslyOpen.forEach(id=>$(id)?.classList.remove('hidden'));
+ };
+ renderRaceCards();
  let inlineMotorRequest=0;$('racecardList').querySelectorAll('[data-race-menu]').forEach(b=>b.onclick=async()=>{
   const n=Number(b.dataset.raceNo),kind=b.dataset.raceMenu;
   if(kind==='entry'){const section=$('raceEntrySection-'+n);if(!section)return;const opening=section.classList.contains('hidden');section.classList.toggle('hidden',!opening);b.setAttribute('aria-expanded',String(opening));b.classList.toggle('active',opening);if(opening)section.scrollIntoView({behavior:'smooth',block:'nearest'});return;}
