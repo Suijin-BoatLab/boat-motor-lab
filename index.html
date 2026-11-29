@@ -680,6 +680,49 @@ table{min-width:520px}
  .race-odds-reference .race-odds-full-value{font-size:12px!important}
 }
 
+
+/* Fit the complete 2-ren-fuku block into one compact mobile view.
+   Scoped to 2tf full-width groups so 2-ren-tan cards stay unchanged. */
+.race-odds-reference .race-odds-scroll[data-odds-type="2tf"] .race-odds-section-title{
+ min-height:30px!important;margin:8px 0 5px!important;padding:4px 9px!important;font-size:15px!important;
+}
+.race-odds-reference .race-odds-scroll[data-odds-type="2tf"] .race-odds-roster{
+ margin-bottom:6px!important;
+}
+.race-odds-reference .race-odds-scroll[data-odds-type="2tf"] .race-odds-roster-item{
+ min-height:34px!important;grid-template-columns:30px minmax(0,1fr) 28px!important;
+}
+.race-odds-reference .race-odds-scroll[data-odds-type="2tf"] .race-odds-roster-name{
+ padding:2px!important;font-size:12px!important;line-height:1.1!important;
+}
+.race-odds-reference .race-odds-scroll[data-odds-type="2tf"] .race-odds-roster-class{
+ font-size:10px!important;
+}
+.race-odds-reference .race-odds-scroll[data-odds-type="2tf"] .race-odds-full-title{
+ min-height:27px!important;height:27px!important;padding:2px 5px!important;font-size:13px!important;line-height:1.1!important;
+}
+.race-odds-reference .race-odds-scroll[data-odds-type="2tf"] .race-odds-full-body{
+ grid-template-columns:30px minmax(0,1fr) 68px!important;grid-auto-rows:27px!important;
+}
+.race-odds-reference .race-odds-scroll[data-odds-type="2tf"] .race-odds-full-row{
+ height:27px!important;min-height:27px!important;
+}
+.race-odds-reference .race-odds-scroll[data-odds-type="2tf"] .race-odds-full-values{
+ grid-template-rows:repeat(var(--row-count),27px)!important;
+}
+.race-odds-reference .race-odds-scroll[data-odds-type="2tf"] .race-odds-full-first{
+ font-size:13px!important;
+}
+.race-odds-reference .race-odds-scroll[data-odds-type="2tf"] .race-odds-full-row .odds-lane-chip{
+ font-size:12px!important;
+}
+.race-odds-reference .race-odds-scroll[data-odds-type="2tf"] .race-odds-full-value{
+ padding:0 6px!important;font-size:12px!important;line-height:1!important;
+}
+.race-odds-reference .race-odds-scroll[data-odds-type="2tf"] .race-odds-full-group{
+ border-bottom-width:1px!important;
+}
+
 </style>
 </head>
 <body>
