@@ -3029,7 +3029,12 @@ async function renderVenueRaceCards(){
     let html='';
     if(type==='tf')html=renderWinPlace(tables);
     else if(type==='2tf'){
-     const rows1=(groups[0]||[]).map((combo,j)=>({combo,odds:tables[0]?.values?.[j]??'—'}));
+     // Official 2連単 odds are returned column-major (destination lane first),
+     // while the UI combinations are grouped by starting lane. Re-map by combo key.
+     const official2tOrder=[];
+     for(let second=1;second<=6;second++)for(let first=1;first<=6;first++)if(first!==second)official2tOrder.push(first+'-'+second);
+     const odds2tByCombo=new Map(official2tOrder.map((combo,j)=>[combo,tables[0]?.values?.[j]??'—']));
+     const rows1=(groups[0]||[]).map(combo=>({combo,odds:odds2tByCombo.get(combo)??'—'}));
      const rows2=(groups[1]||[]).map((combo,j)=>({combo,odds:tables[1]?.values?.[j]??'—'}));
      all.push(...rows1,...rows2);
      html=renderLaneGrid(rows1,'2連単')+renderLaneGrid(rows2,'2連複');
