@@ -597,6 +597,16 @@ table{min-width:520px}
 .race-odds-reference .race-odds-simple-combo{display:flex;align-items:stretch;min-width:0}
 .race-odds-reference .race-odds-simple-combo .odds-lane-chip{display:flex;align-items:center;justify-content:center;flex:1 1 0;min-width:0;font-weight:900;border-right:1px solid #d5d9df}
 .race-odds-reference .race-odds-simple-value{display:flex;align-items:center;justify-content:flex-end;padding:0 10px;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* Official BOAT RACE style: 2-ren-tan six lane cards with a vertical first-lane cell */
+.race-odds-reference .race-odds-exacta-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px 8px;width:100%;box-sizing:border-box}
+.race-odds-reference .race-odds-exacta-card{min-width:0;border:1px solid #315a9c;background:#fff;box-sizing:border-box}
+.race-odds-reference .race-odds-exacta-title{display:flex;align-items:center;justify-content:center;min-height:38px;padding:5px 4px;font-size:15px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.race-odds-reference .race-odds-exacta-body{display:grid;grid-template-columns:32px 28px minmax(0,1fr);grid-template-rows:repeat(var(--row-count),38px);width:100%;box-sizing:border-box}
+.race-odds-reference .race-odds-exacta-first{display:flex;align-items:center;justify-content:center;grid-row:1 / span var(--row-count);font-size:16px;font-weight:900;border-right:1px solid #d5d9df}
+.race-odds-reference .race-odds-exacta-lanes,.race-odds-reference .race-odds-exacta-values{display:grid;grid-template-rows:repeat(var(--row-count),38px);min-width:0}
+.race-odds-reference .race-odds-exacta-lane{display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:900;border-top:1px solid #d5d9df;border-right:1px solid #d5d9df}
+.race-odds-reference .race-odds-exacta-value{display:flex;align-items:center;justify-content:flex-end;min-width:0;padding:0 8px;border-top:1px solid #d5d9df;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+
 .race-odds-reference .race-odds-trio-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-flow:row!important;align-items:start;width:100%;gap:0;border:1px solid #315a9c;background:#fff;box-sizing:border-box}
 .race-odds-reference .race-odds-trio-group{display:block!important;grid-column:auto!important;min-width:0!important;width:100%!important;max-width:100%!important;border:1px solid #d5d9df;box-sizing:border-box}
 .race-odds-reference .race-odds-trio-title{display:flex;align-items:center;justify-content:center;min-height:29px;padding:3px 3px;font-size:12px;font-weight:900;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -3073,6 +3083,23 @@ async function renderVenueRaceCards(){
       return '<div class="race-odds-roster-item"><span class="race-odds-win-lane race-odds-l'+lane+'">'+lane+'</span><b class="race-odds-roster-name">'+escapeRaceText(name)+'</b><span class="race-odds-roster-class">'+escapeRaceText(rank)+'</span></div>';
      }).join('')+'</div>';
     };
+    const renderExactaOfficialGrid=(rows)=>{
+     const byFirst=new Map();
+     rows.forEach(row=>{
+      const nums=String(row.combo).split('-').map(Number);
+      if(nums.length!==2||nums.some(x=>!Number.isInteger(x)||x<1||x>6)||nums[0]===nums[1])return;
+      if(!byFirst.has(nums[0]))byFirst.set(nums[0],[]);
+      byFirst.get(nums[0]).push({combo:row.combo,second:nums[1],odds:row.odds});
+     });
+     const cards=[...byFirst.entries()].sort((a,b)=>a[0]-b[0]).map(([first,items])=>{
+      const racer=raceRacers[String(first)]||{},name=racer.name||racer.racer_name||racer.player_name||'—';
+      const orderedItems=sortRows(items);
+      const lanes=orderedItems.map(row=>'<div class="race-odds-exacta-lane race-odds-l'+row.second+'">'+row.second+'</div>').join('');
+      const values=orderedItems.map(row=>'<div class="race-odds-exacta-value">'+escapeRaceText(row.odds??'—')+'</div>').join('');
+      return '<section class="race-odds-exacta-card"><div class="race-odds-exacta-title race-odds-l'+first+'">'+escapeRaceText(name)+'</div><div class="race-odds-exacta-body" style="--row-count:'+orderedItems.length+'"><div class="race-odds-exacta-first race-odds-l'+first+'">'+first+'</div><div class="race-odds-exacta-lanes">'+lanes+'</div><div class="race-odds-exacta-values">'+values+'</div></div></section>';
+     }).join('');
+     return '<div class="race-odds-exacta-grid">'+cards+'</div>';
+    };
     const renderTrioOfficialGrid=(rows)=>{
      const byFirst=new Map();
      rows.forEach(row=>{
@@ -3093,19 +3120,21 @@ async function renderVenueRaceCards(){
      rows.forEach(row=>{const nums=String(row.combo).split('-').map(Number);const first=nums[0];if(!byLane.has(first))byLane.set(first,[]);byLane.get(first).push({...row,nums});});
      return '<div class="race-odds-full-list">'+[...byLane.entries()].sort((a,b)=>a[0]-b[0]).map(([first,items])=>{
       const racer=raceRacers[String(first)]||{},name=racer.name||racer.racer_name||racer.player_name||'';
-      const body=items.map(row=>'<div class="race-odds-full-row" style="--combo-count:'+comboCount+'">'+row.nums.slice(1).map(lane=>'<span class="odds-lane-chip race-odds-l'+lane+'">'+lane+'</span>').join('')+'</div>').join('');
-      const values=items.map(row=>'<div class="race-odds-full-value">'+escapeRaceText(row.odds||'—')+'</div>').join('');
+      const orderedItems=sortRows(items);
+      const body=orderedItems.map(row=>'<div class="race-odds-full-row" style="--combo-count:'+comboCount+'">'+row.nums.slice(1).map(lane=>'<span class="odds-lane-chip race-odds-l'+lane+'">'+lane+'</span>').join('')+'</div>').join('');
+      const values=orderedItems.map(row=>'<div class="race-odds-full-value">'+escapeRaceText(row.odds??'—')+'</div>').join('');
       return '<section class="race-odds-full-group"><div class="race-odds-full-title race-odds-l'+first+'">'+escapeRaceText(name)+'</div><div class="race-odds-full-body" style="--row-count:'+items.length+'"><div class="race-odds-full-first race-odds-l'+first+'">'+first+'</div><div class="race-odds-full-rows">'+body+'</div><div class="race-odds-full-values">'+values+'</div></div></section>';
      }).join('')+'</div>';
     };
     let html='';
     if(type==='tf')html=renderWinPlace(tables);
     else if(type==='2tf'){
-     // Keep 2連単 as the official two-column lane cards.
+     // Official 2連単: six compact cards in two columns, with the first lane spanning its five opponents.
+     // Official 2連複: racer roster followed by full-width lane-group tables with odds ranges.
      const rows1=(groups[0]||[]).map((combo,j)=>({combo,odds:tables[0]?.values?.[j]??'—'}));
      const rows2=(groups[1]||[]).map((combo,j)=>({combo,odds:tables[1]?.values?.[j]??'—'}));
      all.push(...rows1,...rows2);
-     html=renderLaneGrid(rows1,'2連単')+'<h3 class="race-odds-section-title">2連複</h3>'+renderRacerRoster()+renderFullWidthGroups(rows2,1);
+     html='<h3 class="race-odds-section-title">2連単</h3>'+renderExactaOfficialGrid(rows1)+'<h3 class="race-odds-section-title">2連複</h3>'+renderRacerRoster()+renderFullWidthGroups(rows2,1);
     }else{
      const rows=type==='3f'&&Array.isArray(tables[0]?.items)?tables[0].items.map(item=>({combo:item.combo,odds:item.odds??'—'})):(groups[0]||[]).map((combo,j)=>({combo,odds:tables[0]?.values?.[j]??'—'}));
      all.push(...rows);
