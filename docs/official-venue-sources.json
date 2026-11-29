@@ -263,7 +263,8 @@
         ],
         "note": "レース終了毎に更新。ただし得点率と備考は予選最終日時点との注記あり。"
       },
-      "enabled": false
+      "enabled": false,
+      "collection_status": "pilot_live"
     },
     {
       "code": 14,
@@ -374,7 +375,8 @@
         ],
         "note": "当日の得点率ランキングを公開。初日は0.00、出走回数0の選手も掲載。"
       },
-      "enabled": false
+      "enabled": false,
+      "collection_status": "pilot_live"
     },
     {
       "code": 20,
@@ -385,7 +387,8 @@
         "score_rate": "https://www.wmb.jp/modules/raceinfo/?page=index_tokutenrank",
         "note": "予選最終日終了時点のデータと明記。予選最終日の照合用。"
       },
-      "enabled": false
+      "enabled": false,
+      "collection_status": "excluded_stale_snapshot"
     },
     {
       "code": 21,
