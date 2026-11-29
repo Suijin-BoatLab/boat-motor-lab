@@ -2937,6 +2937,21 @@ async function renderVenueRaceCards(){
    };
    if(oddsRefresh)oddsRefresh.onclick=loadOfficialOdds;
    loadOfficialOdds();
+   // Refresh live trifecta odds every 60 seconds while this odds panel is open,
+   // and stop automatically at the race's official betting cutoff.
+   if(box._oddsAutoRefreshTimer){clearInterval(box._oddsAutoRefreshTimer);box._oddsAutoRefreshTimer=null;}
+   const cutoffAt=race.closed_at?new Date(race.closed_at).getTime():NaN;
+   if(Number.isFinite(cutoffAt)){
+    box._oddsAutoRefreshTimer=setInterval(()=>{
+     if(!box.isConnected){clearInterval(box._oddsAutoRefreshTimer);box._oddsAutoRefreshTimer=null;return;}
+     if(Date.now()>=cutoffAt){
+      clearInterval(box._oddsAutoRefreshTimer);box._oddsAutoRefreshTimer=null;
+      if(oddsStatus)oddsStatus.textContent+=' ／ 投票締切のため自動更新停止';
+      return;
+     }
+     if(!box.classList.contains('hidden')&&!document.hidden&&oddsRefresh&&!oddsRefresh.disabled)loadOfficialOdds();
+    },60000);
+   }
    if(!box.dataset.oddsInitialized){box.dataset.oddsInitialized='true';}
   }else{
    box.textContent=labels[kind]+'は、次の段階でデータ接続するよ。';
