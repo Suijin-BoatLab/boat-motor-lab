@@ -3137,13 +3137,13 @@ async function renderVenueRaceCards(){
      return '<section class="race-odds-simple-card"><div class="race-odds-simple-title race-odds-l'+first+'">'+first+'.'+escapeRaceText(name)+'</div><div class="race-odds-simple-rows">'+body+'</div></section>';
     }).join('')+'</div>';
    };
-   const drawTrifectaPopularity=(rows)=>{
-    // 3連単人気順は6艇別に分割しない。全120組を一つの配列にして全体順位を付ける。
+   const drawTrifectaPopularity=(rows,descending=false)=>{
+    // 3連単の人気順・高配当順は、6艇別に分割せず全120組を一括順位付けする。
     const sorted=[...rows].sort((a,b)=>{
      const av=oddsNumber(a.odds),bv=oddsNumber(b.odds);
      if(av==null&&bv==null)return String(a.combo).localeCompare(String(b.combo));
      if(av==null)return 1;if(bv==null)return -1;
-     return av-bv||String(a.combo).localeCompare(String(b.combo));
+     return (descending?bv-av:av-bv)||String(a.combo).localeCompare(String(b.combo));
     });
     const chip=(lane)=>'<span class="race-odds-popular-chip race-odds-l'+lane+'">'+lane+'</span>';
     return '<div class="race-odds-popular-list" style="display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box!important"><div class="race-odds-popular-head" style="display:grid!important;grid-template-columns:20% minmax(0,1fr) 22%!important;width:100%!important;box-sizing:border-box!important"><span>順位</span><span>組番</span><span>オッズ</span></div>'+sorted.map((row,index)=>{
@@ -3319,8 +3319,9 @@ async function renderVenueRaceCards(){
      const host=box.querySelector('.race-odds-scroll');
      if(selectedView==='normal'){if(host){host.classList.remove('is-popular');host.innerHTML=laneTables;}return;}
      if(selectedView==='combined'||selectedView==='formation'){if(host){host.classList.remove('is-popular');host.innerHTML='<p class="home-sub">この表示方法は次の更新で対応します。</p>';}return;}
-     if(selectedView==='popular'){
-      if(host){host.dataset.oddsType='3t';host.classList.add('is-popular');host.innerHTML=drawTrifectaPopularity(rows);}
+     if(selectedView==='popular'||selectedView==='high'){
+      // 人気順は低→高、高配当順は高→低。どちらも同じ全120通り縦一覧。
+      if(host){host.dataset.oddsType='3t';host.classList.add('is-popular');host.innerHTML=drawTrifectaPopularity(rows,selectedView==='high');}
       return;
      }
      const sorted=rows.filter(x=>x.odds&&x.odds!=='—').sort((a,b)=>(oddsNumber(b.odds)??-Infinity)-(oddsNumber(a.odds)??-Infinity));
