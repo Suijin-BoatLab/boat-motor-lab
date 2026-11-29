@@ -3034,10 +3034,11 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
  }catch(error){console.warn('公式得点率の取得に失敗:',error);}
  const rankOf=(key,direction)=>rows.map(x=>x[key]).filter(v=>v!==null&&v!==undefined&&Number.isFinite(v)).sort((a,b)=>direction==='asc'?a-b:b-a);
  const rankFor=(value,key,direction)=>value===null||value===undefined?null:rankOf(key,direction).filter(v=>direction==='asc'?v<value:v>value).length+1;
- rows.forEach(x=>{x.rateRank=x.officialRank??rankFor(x.rate,'rate','desc');x.stRank=rankFor(x.st,'st','asc');x.exhibitionRank=rankFor(x.exhibition,'exhibition','asc');x.precheckRank=null;x.firstRank=rankFor(x.first,'first','desc');x.top2Rank=rankFor(x.top2,'top2','desc');x.top3Rank=rankFor(x.top3,'top3','desc');x.placeRank=rankFor(x.place,'place','asc');});
+ // 得点率順位は6艇内の独自順位を作らず、公式ランキングの順位だけを表示する。
+ rows.forEach(x=>{x.rateRank=x.officialRank;x.stRank=rankFor(x.st,'st','asc');x.exhibitionRank=rankFor(x.exhibition,'exhibition','asc');x.precheckRank=null;x.firstRank=rankFor(x.first,'first','desc');x.top2Rank=rankFor(x.top2,'top2','desc');x.top3Rank=rankFor(x.top3,'top3','desc');x.placeRank=rankFor(x.place,'place','asc');});
  const laneClass=n=>'racecard-lane l'+n;
  const fields=[
-  {label:'得点率',rank:'rateRank',value:x=>x.rate===null?'—':fmt(x.rate)+'<small>'+x.rateRank+'位｜'+x.starts+'走</small>'},
+  {label:'得点率',rank:'rateRank',value:x=>x.rate===null?'—':fmt(x.rate)+'<small>'+(x.rateRank!==null&&x.rateRank!==undefined?x.rateRank+'位｜':'')+x.starts+'走</small>'},
   {label:'平均ST',rank:'stRank',value:x=>x.st===null?'—':fmt(x.st)+'<small>'+x.stRank+'位</small>'},
   {label:'平均展示',rank:'exhibitionRank',value:x=>fmt(x.exhibition)},
   {label:'前検タイム',rank:'precheckRank',value:x=>fmt(x.precheck)},
