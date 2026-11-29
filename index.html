@@ -2913,8 +2913,15 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
  const stadiumKey=String(venueCodes[venue]),targetDay=Math.max(1,Math.min(6,Number(dayNo)||1));
  const currentRace=races?.[String(raceNo)]||{};
  // 選択レースの締切時点を基準にする。同日結果は締切+30分経過分だけ採用。
- const cutoffAt=currentRace.closed_at?new Date(String(currentRace.closed_at).replace(' ','T')+'+09:00'):null;
- const cutoffMs=cutoffAt&&Number.isFinite(cutoffAt.getTime())?cutoffAt.getTime():null;
+ const parseRaceTime=value=>{
+  if(!value)return NaN;
+  const raw=String(value).trim().replace(' ','T');
+  const hasZone=/(?:Z|[+-]\\d{2}(?::?\\d{2})?)$/i.test(raw);
+  const parsed=new Date(hasZone?raw:raw+'+09:00').getTime();
+  return Number.isFinite(parsed)?parsed:NaN;
+ };
+ const cutoffMs=parseRaceTime(currentRace.closed_at);
+
  const resultSafeAt=r=>{if(!cutoffMs)return false;const closed=r?.closed_at?new Date(String(r.closed_at).replace(' ','T')+'+09:00').getTime():NaN;return Number.isFinite(closed)&&closed+30*60*1000<=cutoffMs;};
  const eventTitle=String(currentRace.title||'').replace(/\s+/g,' ').trim();
  const sameEvent=r=>!eventTitle||String(r?.title||'').replace(/\s+/g,' ').trim()===eventTitle;
@@ -3020,7 +3027,7 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
     .select('rank,racer_registration_no,score_rate,starts_count,series_name,event_day,source_updated_label,source_checked_at')
     .eq('race_date',date).eq('venue_code',venueNo).order('rank',{ascending:true});
    if(error)throw error;
-   const snapshotCheckedAt=data?.[0]?.source_checked_at?new Date(data[0].source_checked_at).getTime():NaN;
+   const snapshotCheckedAt=parseRaceTime(data?.[0]?.source_checked_at);
    // 選択レースの締切後に取得した日次ランキングは未来の成績を含むため採用しない。
    const officialSnapshotValid=Number.isFinite(snapshotCheckedAt)&&cutoffMs!==null&&snapshotCheckedAt<=cutoffMs;
    if(data?.length&&officialSnapshotValid){
