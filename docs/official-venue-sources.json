@@ -431,7 +431,11 @@
         ],
         "update": "レース終了毎に更新と表示"
       },
-      "enabled": false
+      "enabled": false,
+      "collection_status": "pilot_waiting_publication",
+      "adapter_notes": [
+        "公式ランキングページの項目構成を確認。今回の取得試験では開催情報未掲載のため保存データなし。5分間隔の自動取得対象に追加し、開催中の初回取得を待機中。"
+      ]
     },
     {
       "code": 24,
