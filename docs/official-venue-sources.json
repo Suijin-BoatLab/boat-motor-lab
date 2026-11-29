@@ -148,8 +148,11 @@
       "code": 8,
       "name": "常滑",
       "home": "https://www.boatrace-tokoname.jp",
-      "adapter_status": "pending_audit",
-      "verified_endpoints": null,
+      "adapter_status": "endpoint_confirmed_limited",
+      "verified_endpoints": {
+        "score_rate": "https://www.boatrace-tokoname.jp/sp/index.php?page=raceinfo-tokutenrank",
+        "note": "得点率ランキングは公式スマホサイトで確認。予選最終日終了時点データの表示と注記あり。"
+      },
       "enabled": false
     },
     {
@@ -180,16 +183,34 @@
       "code": 12,
       "name": "住之江",
       "home": "https://www.boatrace-suminoe.jp",
-      "adapter_status": "pending_audit",
-      "verified_endpoints": null,
+      "adapter_status": "endpoint_partial",
+      "verified_endpoints": {
+        "score_rate": "https://www.boatrace-suminoe.jp/txt/yoso_mail.html",
+        "note": "公式予想メールページに得点率ランキングTOP18が載る開催あり。全選手一覧・常時更新のページかは未確認。"
+      },
       "enabled": false
     },
     {
       "code": 13,
       "name": "尼崎",
       "home": "https://www.boatrace-amagasaki.jp",
-      "adapter_status": "pending_audit",
-      "verified_endpoints": null,
+      "adapter_status": "endpoint_confirmed_limited",
+      "verified_endpoints": {
+        "score_rate": "https://www.boatrace-amagasaki.jp/modules/raceinfo/?page=index_tokutenrank",
+        "fields": [
+          "順位",
+          "級別",
+          "登録番号",
+          "選手名",
+          "支部",
+          "得点率",
+          "得点",
+          "減点",
+          "出走回数",
+          "節間成績"
+        ],
+        "note": "レース終了毎に更新。ただし得点率と備考は予選最終日時点との注記あり。"
+      },
       "enabled": false
     },
     {
@@ -239,16 +260,34 @@
       "code": 19,
       "name": "下関",
       "home": "https://www.boatrace-shimonoseki.jp",
-      "adapter_status": "pending_audit",
-      "verified_endpoints": null,
+      "adapter_status": "endpoint_confirmed",
+      "verified_endpoints": {
+        "score_rate": "https://www.boatrace-shimonoseki.jp/modules/raceinfo/?page=index_tokutenrank",
+        "fields": [
+          "順位",
+          "級別",
+          "登録番号",
+          "選手名",
+          "支部",
+          "得点率",
+          "得点",
+          "減点",
+          "出走回数",
+          "節間成績"
+        ],
+        "note": "当日の得点率ランキングを公開。初日は0.00、出走回数0の選手も掲載。"
+      },
       "enabled": false
     },
     {
       "code": 20,
       "name": "若松",
       "home": "https://www.wmb.jp",
-      "adapter_status": "pending_audit",
-      "verified_endpoints": null,
+      "adapter_status": "endpoint_confirmed_limited",
+      "verified_endpoints": {
+        "score_rate": "https://www.wmb.jp/modules/raceinfo/?page=index_tokutenrank",
+        "note": "予選最終日終了時点のデータと明記。予選最終日の照合用。"
+      },
       "enabled": false
     },
     {
