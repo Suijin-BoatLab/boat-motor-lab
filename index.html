@@ -2939,7 +2939,7 @@ async function renderVenueRaceCards(){
      const fetched=new Date(payload.fetchedAt||Date.now());
      const fetchedTime=fetched.toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
      oddsLoaded=true;
-     oddsStatus.textContent=withCutoffStatus('公式更新 '+(payload.officialUpdatedAt||'時刻不明')+' ／ 取得 '+fetchedTime+' ／ '+received+'/120通り');
+     oddsStatus.textContent=withCutoffStatus('取得 '+fetchedTime+' ／ '+received+'/120通り');
     }catch(error){
      oddsLoaded=true;
      oddsStatus.textContent=withCutoffStatus('オッズ取得失敗：'+(error instanceof Error?error.message:String(error)));
