@@ -3035,7 +3035,7 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
    // 日付文字列の形式差などで完全一致が空になった場合、同じ場・開催日番号の登録番号一致で再照合する。
    // 選択中の6選手が当日スナップショットに含まれているかを登録番号で確認。
    // 一部選手が欠けている場合も、開催日番号と登録番号で不足分を補完する。
-   const presentRegs=new Set((data||[]).map(item=>String(item.racer_registration_no||'').replace(/\\D/g,'')));
+   const presentRegs=new Set((data||[]).map(item=>String(item.racer_registration_no||'').replace(/\D/g,'')));
    const missingRegs=regList.filter(reg=>!presentRegs.has(reg));
    if(missingRegs.length){
     const fallback=await cloudClient.from('official_series_score_snapshots')
@@ -3043,9 +3043,9 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
      .eq('venue_code',venueCode).eq('event_day',targetDay+'日目').in('racer_registration_no',missingRegs)
      .lte('race_date',normalizedDate).order('race_date',{ascending:false}).order('rank',{ascending:true}).limit(100);
     if(fallback.error)throw fallback.error;
-    const seen=new Set((data||[]).map(item=>String(item.racer_registration_no||'').replace(/\\D/g,'')));
+    const seen=new Set((data||[]).map(item=>String(item.racer_registration_no||'').replace(/\D/g,'')));
     for(const item of (fallback.data||[])){
-     const reg=String(item.racer_registration_no||'').replace(/\\D/g,'');
+     const reg=String(item.racer_registration_no||'').replace(/\D/g,'');
      if(!seen.has(reg)){data.push(item);seen.add(reg);}
     }
    }
