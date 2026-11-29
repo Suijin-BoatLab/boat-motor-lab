@@ -33,8 +33,12 @@
       "code": 1,
       "name": "桐生",
       "home": "https://www.kiryu-kyotei.com",
-      "adapter_status": "pending_audit",
-      "verified_endpoints": null,
+      "adapter_status": "endpoint_confirmed_sample_empty",
+      "verified_endpoints": {
+        "score_rate": "https://www.kiryu-kyotei.com/modules/raceinfo/?page=index_tokuten",
+        "precheck": "トップページにモーター抽選結果前検タイムランキングのリンクあり",
+        "note": "得点率ページのURLは確認。確認時は『現在、情報を提供しておりません』でデータ非掲載。"
+      },
       "enabled": false
     },
     {
@@ -58,8 +62,21 @@
       "code": 3,
       "name": "江戸川",
       "home": "https://www.boatrace-edogawa.com",
-      "adapter_status": "pending_audit",
-      "verified_endpoints": null,
+      "adapter_status": "endpoint_confirmed",
+      "verified_endpoints": {
+        "score_rate": "https://www.boatrace-edogawa.com/modules/kouryaku/tokutenritsu.php",
+        "fields": [
+          "順位",
+          "登番",
+          "選手名",
+          "得点率",
+          "得点",
+          "減点",
+          "出走回数",
+          "節間成績"
+        ],
+        "update": "各レース終了ごとに更新と表示"
+      },
       "enabled": false
     },
     {
@@ -74,8 +91,22 @@
       "code": 5,
       "name": "多摩川",
       "home": "https://www.boatrace-tamagawa.com",
-      "adapter_status": "pending_audit",
-      "verified_endpoints": null,
+      "adapter_status": "endpoint_confirmed",
+      "verified_endpoints": {
+        "score_rate": "https://www.boatrace-tamagawa.com/modules/raceinfo/?page=index_tokutenrank",
+        "fields": [
+          "順位",
+          "登番",
+          "選手名",
+          "級別",
+          "得点率",
+          "得点",
+          "減点",
+          "出走回数",
+          "節間成績"
+        ],
+        "update": "レース終了毎に更新と表示"
+      },
       "enabled": false
     },
     {
@@ -86,7 +117,19 @@
       "verified_endpoints": {
         "score_rate": "https://www.boatrace-hamanako.jp/modules/raceinfo/?page=index_tokutenrank",
         "precheck": "トップページからモーター抽選結果・前検タイムランキングへのリンクを確認",
-        "note": "得点率ランキングは一般開催の当該節で公開されることを確認。ページに更新日・出走回数・得点率・減点・節間成績が掲載される。"
+        "fields": [
+          "順位",
+          "級別",
+          "登録番号",
+          "選手名",
+          "支部",
+          "得点率",
+          "得点",
+          "減点",
+          "出走回数",
+          "節間成績"
+        ],
+        "note": "更新日は表示される。得点率と備考は予選最終日時点との注記あり。"
       },
       "enabled": false
     },
@@ -94,14 +137,10 @@
       "code": 7,
       "name": "蒲郡",
       "home": "https://www.gamagori-kyotei.com",
-      "adapter_status": "page_reviewed_structure_only",
+      "adapter_status": "endpoint_image_based",
       "verified_endpoints": {
-        "links": [
-          "予選得点率ランキング",
-          "出走表PDF",
-          "スタ展＆直前情報",
-          "リプレイ動画＆レース結果"
-        ]
+        "score_rate": "https://www.gamagori-kyotei.com/asp/gamagori/kyogi/kyogihtml/index.htm?p=7",
+        "note": "予選得点率ランキングへのリンクは確認したが、遷移先は画像中心でテキスト抽出が困難。HTML/画像解析の要否を別途確認。"
       },
       "enabled": false
     },
@@ -189,8 +228,11 @@
       "code": 18,
       "name": "徳山",
       "home": "https://www.boatrace-tokuyama.jp",
-      "adapter_status": "pending_audit",
-      "verified_endpoints": null,
+      "adapter_status": "endpoint_confirmed_limited",
+      "verified_endpoints": {
+        "score_rate": "https://www.boatrace-tokuyama.jp/modules/raceinfo/?page=index_tokutenrank",
+        "note": "ページに『予選最終日までの表示』と明記。日々のライブ得点率の主データには使わず、最終予選日の照合用。"
+      },
       "enabled": false
     },
     {
@@ -229,8 +271,23 @@
       "code": 23,
       "name": "唐津",
       "home": "https://www.boatrace-karatsu.jp",
-      "adapter_status": "pending_audit",
-      "verified_endpoints": null,
+      "adapter_status": "endpoint_confirmed",
+      "verified_endpoints": {
+        "score_rate": "https://www.boatrace-karatsu.jp/modules/raceinfo/?page=index_tokutenrank",
+        "fields": [
+          "順位",
+          "登番",
+          "選手名",
+          "級別",
+          "得点率",
+          "得点",
+          "減点",
+          "出走回数",
+          "節間成績",
+          "早見"
+        ],
+        "update": "レース終了毎に更新と表示"
+      },
       "enabled": false
     },
     {
