@@ -2941,7 +2941,7 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
  const dreamPoints={1:12,2:10,3:9,4:7,5:6,6:5};
  const scoringForRace=race=>{
   const labels=[race?.subtitle,race?.race_name,race?.race_title,race?.race_type,race?.race_class,race?.title]
-   .filter(v=>typeof v==='string').join(' ').replace(/[\\s　]/g,'');
+   .filter(v=>typeof v==='string').join(' ').replace(/[\s　]/g,'');
   if(/ドリーム|ファン選抜/.test(labels))return dreamPoints;
   if(/特選|選抜戦|選抜/.test(labels))return selectionPoints;
   return generalPoints;
