@@ -755,7 +755,7 @@ table{min-width:520px}
  padding:0 6px!important;font-size:12px!important;line-height:1!important;
 }
 
-</style>
+.race-preview-panel{margin-top:14px;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}.race-preview-tabs{display:grid;grid-template-columns:1fr 1fr;gap:0;padding:12px;background:#f3f5f8}.race-preview-tabs button{min-height:54px;border:1px solid #dce1e8;background:#fff;color:#9aa4b2;font-weight:800;font-size:15px;border-radius:12px}.race-preview-tabs button.active{background:#222;color:#fff;border-color:#222}.race-preview-panel h3{margin:20px 14px 10px;font-size:17px}.race-preview-table{width:100%;min-width:640px}.race-preview-table th,.race-preview-table td{padding:12px 9px;text-align:center;vertical-align:middle}.race-preview-table .preview-racer-name{text-align:left;color:#3973bd;font-weight:800;white-space:nowrap}.race-preview-table .racecard-lane{min-width:42px}.preview-env-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0 14px 16px}.preview-env-item{display:flex;justify-content:space-between;gap:8px;padding:16px 12px;background:#f1f3f7;border-radius:9px}.preview-env-item span{color:#64748b}.preview-env-item b{color:#202938}@media(max-width:380px){.preview-env-grid{grid-template-columns:1fr}}</style>
 </head>
 <body>
 <header><div class="brand">BOAT <span>MOTOR</span> LAB</div><div class="sub">MOTOR PERFORMANCE & RACE HISTORY</div><nav><button class="active" data-tab="home">🚩<br>開催一覧</button><button data-tab="targets">🎯<br>狙い目レース</button><button data-tab="prediction">🎯<br>予想</button><button data-tab="entry">✍️<br>データ入力</button><button data-tab="analysis">📊<br>機力分析</button><button data-tab="history">🗂️<br>記録一覧</button><button data-tab="fHistory">🚩<br>F情報</button><button data-tab="backtest">🎯<br>検証</button><button data-tab="backup">☁️<br>保存・設定</button></nav></header>
@@ -3134,8 +3134,65 @@ async function renderVenueRaceCards(){
   }
   const labels={odds:'オッズ',preview:'直前情報',series:'今節成績'};
   const card=$('racecard-'+n);if(!card)return;
-  let box=kind==='odds'?$('raceOddsPanel-'+n):card.querySelector('.race-menu-notice');
-  if(!box){box=document.createElement('div');box.className='race-menu-notice';card.appendChild(box);}
+  let box=kind==='odds'?$('raceOddsPanel-'+n):card.querySelector('.race-menu-notice[data-menu-kind="'+kind+'"]');
+  if(!box){box=document.createElement('div');box.className='race-menu-notice';box.dataset.menuKind=kind;box.classList.add('hidden');card.appendChild(box);}
+  if(kind==='preview'){
+   const opening=box.classList.contains('hidden');box.classList.toggle('hidden',!opening);
+   b.setAttribute('aria-expanded',String(opening));b.classList.toggle('active',opening);
+   if(!opening)return;
+   const race=rs[String(n)]||{},base=race.racers||{},preview=race.preview||{},preR=preview.racers||{};
+   const safePreview=v=>escapeRaceText(v===undefined||v===null||v===''?'—':String(v));
+   const fmtPreview=v=>v===undefined||v===null||v===''?'—':Number.isFinite(Number(v))?Number(v).toFixed(2):safePreview(v);
+   const previewRows=Array.from({length:6},(_,i)=>{
+    const lane=i+1,p=base[String(lane)]||{},pr=preR[String(lane)]||{};
+    const name=p.name||p.racer_name||p.player_name||'—';
+    const exhibition=pr.exhibition_time??p.exhibition_time;
+    const tilt=pr.tilt_adjustment??pr.tilt_adjustment_source??pr.tilt??p.tilt_adjustment??p.tilt_adjustment_source;
+    const propeller=pr.propeller??p.propeller;
+    const parts=Array.isArray(pr.parts)?pr.parts.map(partLabel).join('・'):Array.isArray(p.parts)?p.parts.map(partLabel).join('・'):(pr.parts||p.parts||'');
+    const propellerText=[propeller,parts].filter(x=>x!==undefined&&x!==null&&String(x).trim()!=='').map(safePreview).join(' / ')||'—';
+    return '<tr><th class="racecard-lane l'+lane+'">'+lane+'</th><td class="preview-racer-name">'+safePreview(name)+'</td><td>'+fmtPreview(exhibition)+'</td><td>'+safePreview(tilt===undefined||tilt===null||tilt===''?'—':tilt)+'</td><td>'+propellerText+'</td></tr>';
+   }).join('');
+   const startRows=Array.from({length:6},(_,i)=>{
+    const lane=i+1,pr=preR[String(lane)]||{};
+    const course=pr.exhibition_course??pr.course_number??pr.course??pr.entry_course;
+    const st=pr.start_timing;
+    return '<tr><th class="racecard-lane l'+lane+'">'+lane+'</th><td>'+safePreview(course===undefined||course===null||course===''?'—':course)+'</td><td>'+safePreview(st===undefined||st===null||st===''?'—':formatST(st))+'</td></tr>';
+   }).join('');
+   const wind=windLabel(preview.wind_direction_number)||'—';
+   const weather=weatherLabel(preview.weather_number)||'—';
+   const environment=[['風向',wind],['風速',preview.wind_speed==null?'—':preview.wind_speed+' m/s'],['天候',weather],['気温',preview.air_temperature==null?'—':preview.air_temperature+'℃'],['波高',preview.wave_height==null?'—':preview.wave_height+' cm'],['水温',preview.water_temperature==null?'—':preview.water_temperature+'℃']];
+   const envHtml=environment.map(([label,value])=>'<div class="preview-env-item"><span>'+label+'</span><b>'+safePreview(value)+'</b></div>').join('');
+   box.innerHTML='<section class="race-preview-panel"><div class="race-preview-tabs"><button type="button" class="active" data-preview-tab="official">直前情報</button><button type="button" data-preview-tab="original">オリジナル展示</button></div><div data-preview-pane="official"><h3>展示情報</h3><div class="racecard-wide-scroll"><table class="racecard-wide-table race-preview-table"><thead><tr><th>枠</th><th>レーサー</th><th>展示タイム</th><th>チルト</th><th>プロペラ・部品交換</th></tr></thead><tbody>'+previewRows+'</tbody></table></div><h3>スタート情報</h3><div class="racecard-wide-scroll"><table class="racecard-wide-table race-preview-table"><thead><tr><th>枠</th><th>並び</th><th>ST</th></tr></thead><tbody>'+startRows+'</tbody></table></div><h3>水面気象情報</h3><div class="preview-env-grid">'+envHtml+'</div></div><div data-preview-pane="original" class="hidden"><h3>オリジナル展示タイム</h3><div class="racecard-wide-scroll"><table class="racecard-wide-table race-preview-table"><thead><tr><th>枠</th><th>レーサー</th><th>1周</th><th>回り足</th><th>直線</th><th>展示</th></tr></thead><tbody>'+Array.from({length:6},(_,i)=>{const lane=i+1,p=base[String(lane)]||{};return '<tr><th class="racecard-lane l'+lane+'">'+lane+'</th><td class="preview-racer-name">'+safePreview(p.name||p.racer_name||p.player_name||'—')+'</td><td data-original-field="lap" data-lane="'+lane+'">—</td><td data-original-field="turn" data-lane="'+lane+'">—</td><td data-original-field="straight" data-lane="'+lane+'">—</td><td data-original-field="exhibition" data-lane="'+lane+'">—</td></tr>';}).join('')+'</tbody></table></div><p class="small muted" data-original-status>保存済みのオリジナル展示データを確認しています。</p></div></section>';
+   const tabButtons=[...box.querySelectorAll('[data-preview-tab]')],panes=[...box.querySelectorAll('[data-preview-pane]')];
+   const showPreviewTab=async tab=>{
+    tabButtons.forEach(x=>x.classList.toggle('active',x.dataset.previewTab===tab));
+    panes.forEach(x=>x.classList.toggle('hidden',x.dataset.previewPane!==tab));
+    if(tab!=='original'||box.dataset.originalLoaded==='true')return;
+    const status=box.querySelector('[data-original-status]');
+    if(status)status.textContent='オリジナル展示データを読み込んでいます…';
+    try{
+     const cached=storedMotorByRaceLane;
+     const hasCached=[...Array(6)].some((_,i)=>cached.has(n+'|'+(i+1)));
+     if(!hasCached&&cloudClient){
+      const {data,error}=await cloudClient.from('historical_motor_entries').select('race_no,lane,exhibition_time,lap_time,half_lap_time,straight_time,turn_time').eq('race_date',date).eq('venue_code',venueCodes[venue]).eq('race_no',n);
+      if(error)throw error;
+      (data||[]).forEach(row=>cached.set(Number(row.race_no)+'|'+Number(row.lane),row));
+     }
+     let count=0;
+     box.querySelectorAll('[data-original-field]').forEach(cell=>{
+      const row=cached.get(n+'|'+Number(cell.dataset.lane))||{};
+      const key=cell.dataset.originalField,value=key==='lap'?row.lap_time:key==='turn'?row.turn_time:key==='straight'?row.straight_time:row.exhibition_time;
+      cell.textContent=fmtPreview(value);
+      if(value!==undefined&&value!==null&&value!=='')count++;
+     });
+     if(status)status.textContent=count?'取得済みのオリジナル展示データを表示しています。':'このレースのオリジナル展示データはまだ保存されていません。';
+     box.dataset.originalLoaded='true';
+    }catch(error){if(status)status.textContent='オリジナル展示データを取得できませんでした：'+(error.message||'取得エラー');}
+   };
+   tabButtons.forEach(x=>x.onclick=()=>showPreviewTab(x.dataset.previewTab));
+   return;
+  }
   if(kind==='odds'){
    const opening=box.classList.contains('hidden');box.classList.toggle('hidden',!opening);if(!opening)return;
    const race=rs[String(n)]||{},dateKey=String(date||'').replace(/-/g,''),venueCode=String(venueCodes[venue]||'').padStart(2,'0');
@@ -3599,8 +3656,10 @@ async function renderVenueRaceCards(){
     },60000);
    }
    if(!box.dataset.oddsInitialized){box.dataset.oddsInitialized='true';}
-  }else{
-   box.textContent=labels[kind]+'は、次の段階でデータ接続するよ。';
+  }else if(kind==='series'){
+   const opening=box.classList.contains('hidden');box.classList.toggle('hidden',!opening);
+   b.setAttribute('aria-expanded',String(opening));b.classList.toggle('active',opening);
+   if(opening)box.textContent='今節成績は、次の段階でデータ接続します。';
   }
  });
  // DB補完中に先に開かれていたオッズ画面は、完成版カードへ差し替えた後に取得処理を再開する。
