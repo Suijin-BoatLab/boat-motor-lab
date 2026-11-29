@@ -3121,9 +3121,24 @@ async function renderVenueRaceCards(){
     viewButtons.forEach((button,i)=>{const mode=['normal','popular','high','combined','formation'][i];button.style.display=viewModes.includes(mode)?'':'none';});
     const viewBar=box.querySelectorAll('.race-odds-toolbar')[1];if(viewBar)viewBar.style.display=viewModes.length?'':'none';
    };
+   const updateOddsMeta=(type)=>{
+    const note=box.querySelector('.race-odds-note');
+    const officialLink=box.querySelector('.race-odds-official');
+    const notes={
+     '3t':'BOAT RACE公式サイトの3連単オッズを表示。発売中の集計オッズであり、投票締切まで変動します。',
+     '3f':'BOAT RACE公式サイトの3連複オッズを表示。発売中の集計オッズであり、投票締切まで変動します。',
+     '2tf':'BOAT RACE公式サイトの2連単・2連複オッズを表示。組番ごとに公式掲載順を照合しています。',
+     'k':'BOAT RACE公式サイトの拡連複オッズを表示。発売中の集計オッズであり、投票締切まで変動します。',
+     'tf':'BOAT RACE公式サイトの単勝・複勝オッズを表示。発売中の集計オッズであり、投票締切まで変動します.'
+    };
+    const paths={ '3t':'odds3t','3f':'odds3f','2tf':'odds2tf','k':'oddsk','tf':'oddstf' };
+    if(note)note.textContent=notes[type]||'BOAT RACE公式サイトのオッズを表示します。';
+    if(officialLink&&paths[type])officialLink.href='https://www.boatrace.jp/owpc/pc/race/'+paths[type]+'?rno='+encodeURIComponent(String(n))+'&jcd='+encodeURIComponent(venueCode)+'&hd='+encodeURIComponent(dateKey);
+   };
    const loadOddsType=async(type)=>{
     activeOddsType=type;
     typeButtons.forEach((b,i)=>b.classList.toggle('active',oddsTypeCodes[i]===type));
+    updateOddsMeta(type);
     if(type==='3t'){await loadOfficialOdds();return;}
     const host=box.querySelector('.race-odds-scroll');if(host)host.innerHTML='<p class="home-sub">オッズを取得しています…</p>';
     try{
@@ -3146,6 +3161,7 @@ async function renderVenueRaceCards(){
     if(typePayloads[activeOddsType])renderOtherOdds(activeOddsType,typePayloads[activeOddsType]);
    };});
 
+   updateOddsMeta('3t');
    if(oddsRefresh)oddsRefresh.onclick=()=>activeOddsType==='3t'?loadOfficialOdds():loadOddsType(activeOddsType);
    if(cutoffReached&&oddsRefresh)oddsRefresh.disabled=true;
    loadOfficialOdds();
