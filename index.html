@@ -2912,8 +2912,12 @@ async function renderVenueRaceCards(){
    box.innerHTML='<section class="race-odds-panel race-odds-reference"><div class="race-odds-toolbar"><button class="active" type="button">3連単</button><button type="button" disabled>3連複</button><button type="button" disabled>2連単・2連複</button><button type="button" disabled>拡連複</button><button type="button" disabled>単勝・複勝</button></div><div class="race-odds-toolbar"><button class="active" type="button">通常</button><button type="button" disabled>人気順</button><button type="button" disabled>高配当順</button><button type="button" disabled>合成オッズ</button><button type="button" disabled>フォーメーション</button></div><div class="race-odds-meta"><span class="race-odds-status">公式オッズを取得します…</span><button type="button" class="race-odds-refresh">オッズ更新</button></div><div class="race-odds-scroll">'+laneTables+'</div><p class="race-odds-note">BOAT RACE公式サイトの3連単オッズを表示。発売中の集計オッズであり、投票締切まで変動します。</p><a class="race-odds-official" href="'+officialUrl+'" target="_blank" rel="noopener">公式オッズを開く ↗</a></section>';
    const oddsStatus=box.querySelector('.race-odds-status');
    const oddsRefresh=box.querySelector('.race-odds-refresh');
+   const cutoffDate=raceCutoffDate(race,date);
+   const cutoffAt=cutoffDate?cutoffDate.getTime():NaN;
+   let cutoffReached=Number.isFinite(cutoffAt)&&Date.now()>=cutoffAt;
+   const withCutoffStatus=message=>cutoffReached?message+' ／ 投票締切済み・自動更新停止':message;
    const loadOfficialOdds=async()=>{
-    if(!oddsRefresh||!oddsStatus)return;
+    if(!oddsRefresh||!oddsStatus||cutoffReached)return;
     oddsRefresh.disabled=true;oddsStatus.textContent='公式オッズを取得中…';
     try{
      const endpoint=SUPABASE_URL+'/functions/v1/get-race-odds?date='+encodeURIComponent(dateKey)+'&venue='+encodeURIComponent(venueCode)+'&race='+encodeURIComponent(String(n));
@@ -2930,29 +2934,34 @@ async function renderVenueRaceCards(){
      });
      const fetched=new Date(payload.fetchedAt||Date.now());
      const fetchedTime=fetched.toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
-     oddsStatus.textContent='公式更新 '+(payload.officialUpdatedAt||'時刻不明')+' ／ 取得 '+fetchedTime+' ／ '+received+'/120通り';
+     oddsStatus.textContent=withCutoffStatus('公式更新 '+(payload.officialUpdatedAt||'時刻不明')+' ／ 取得 '+fetchedTime+' ／ '+received+'/120通り');
     }catch(error){
-     oddsStatus.textContent='オッズ取得失敗：'+(error instanceof Error?error.message:String(error));
-    }finally{oddsRefresh.disabled=false;}
+     oddsStatus.textContent=withCutoffStatus('オッズ取得失敗：'+(error instanceof Error?error.message:String(error)));
+    }finally{
+     oddsRefresh.disabled=cutoffReached;
+    }
    };
    if(oddsRefresh)oddsRefresh.onclick=loadOfficialOdds;
-   loadOfficialOdds();
-   // Refresh live trifecta odds every 60 seconds while this odds panel is open,
-   // and stop automatically at the race's official betting cutoff.
+   if(cutoffReached){
+    oddsStatus.textContent=withCutoffStatus('投票締切済み');
+    if(oddsRefresh)oddsRefresh.disabled=true;
+   }else{
+    loadOfficialOdds();
+   }
+   // Refresh live trifecta odds every 60 seconds while open; stop at the official cutoff.
    if(box._oddsAutoRefreshTimer){clearInterval(box._oddsAutoRefreshTimer);box._oddsAutoRefreshTimer=null;}
-   const cutoffDate=raceCutoffDate(race,date);\n   const cutoffAt=cutoffDate?cutoffDate.getTime():NaN;
-   if(Number.isFinite(cutoffAt)&&Date.now()<cutoffAt){
+   if(Number.isFinite(cutoffAt)&&!cutoffReached){
     box._oddsAutoRefreshTimer=setInterval(()=>{
      if(!box.isConnected){clearInterval(box._oddsAutoRefreshTimer);box._oddsAutoRefreshTimer=null;return;}
      if(Date.now()>=cutoffAt){
+      cutoffReached=true;
       clearInterval(box._oddsAutoRefreshTimer);box._oddsAutoRefreshTimer=null;
-      if(oddsStatus)oddsStatus.textContent+=' ／ 投票締切済み・自動更新停止';
+      if(oddsStatus)oddsStatus.textContent=withCutoffStatus(oddsStatus.textContent.replace(' ／ 投票締切済み・自動更新停止',''));
+      if(oddsRefresh)oddsRefresh.disabled=true;
       return;
      }
      if(!box.classList.contains('hidden')&&!document.hidden&&oddsRefresh&&!oddsRefresh.disabled)loadOfficialOdds();
-    },60000);
-   }else if(oddsStatus){
-    oddsStatus.textContent+=' ／ 投票締切済み・自動更新停止';
+    },15000);
    }
    if(!box.dataset.oddsInitialized){box.dataset.oddsInitialized='true';}
   }else{
