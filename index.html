@@ -3127,11 +3127,13 @@ async function renderVenueRaceCards(){
    const cutoffAt=cutoffDate?cutoffDate.getTime():NaN;
    let cutoffReached=Number.isFinite(cutoffAt)&&Date.now()>=cutoffAt;
    let oddsLoaded=false;
+   let officialOddsMap={};
    let oddsRequestInFlight=null;
    const oddsCacheKey='bml-odds-3t-'+dateKey+'-'+venueCode+'-'+String(n);
    const cutoffBadge=box.querySelector('.race-odds-cutoff-badge');
    if(cutoffReached&&cutoffBadge)cutoffBadge.classList.add('is-visible');
    const applyOfficialOdds=(oddsMap)=>{
+    officialOddsMap=oddsMap&&typeof oddsMap==='object'?oddsMap:{};
     const oddsHost=box.querySelector('.race-odds-scroll');if(oddsHost)oddsHost.dataset.oddsType='3t';
     const viewBar=box.querySelectorAll('.race-odds-toolbar')[1];if(viewBar)viewBar.style.display='';
     box.querySelectorAll('.race-odds-value[data-combo]').forEach(cell=>{
@@ -3178,6 +3180,10 @@ async function renderVenueRaceCards(){
       const oddsMap=payload.odds?.trifecta||{};
       applyOfficialOdds(oddsMap);
       saveOddsCache(oddsMap);
+      if(activeOddsType==='3t'&&activeOddsView!=='normal'){
+       const host=box.querySelector('.race-odds-scroll');
+       if(host){host.dataset.oddsType='3t';host.classList.add('is-popular');host.innerHTML=drawOddsRanking(drawTrifectaRows(),activeOddsView==='high');}
+      }
       const viewModes=['normal','popular','high','formation'];viewButtons.forEach((button,i)=>{button.style.display='';});
       oddsLoaded=true;
      }catch(error){
@@ -3228,6 +3234,14 @@ async function renderVenueRaceCards(){
      const combo=lanes.map(chip).join('<span class="race-odds-popular-dash">－</span>');
      return '<div class="race-odds-popular-row" style="display:grid!important;grid-template-columns:20% minmax(0,1fr) 22%!important;width:100%!important;box-sizing:border-box!important"><span class="race-odds-popular-rank">'+(index+1)+'位</span><span class="race-odds-popular-combo">'+combo+'</span><span class="race-odds-popular-value">'+escapeRaceText(row.odds||'—')+'</span></div>';
     }).join('')+'</div>';
+   };
+   const drawTrifectaRows=()=>{
+    const rows=[];
+    for(let first=1;first<=6;first++)for(let second=1;second<=6;second++)if(second!==first)for(let third=1;third<=6;third++)if(third!==first&&third!==second){
+     const value=officialOddsMap?.[first]?.[second]?.[third];
+     rows.push({combo:first+'-'+second+'-'+third,odds:value==null||value===''?'—':String(value)});
+    }
+    return rows;
    };
    const drawOddsRows=(rows,view)=>{
     let list=[...rows];
@@ -3437,11 +3451,9 @@ async function renderVenueRaceCards(){
     activeOddsView=selectedView;viewButtons.forEach(x=>x.classList.toggle('active',x===b));
     if(activeOddsType==='3t'){
      // DOMの表示順・艇別グループ順には依存せず、全120通りの組番キーから値を再構成する。
-     const oddsByCombo=new Map([...box.querySelectorAll('.race-odds-value[data-combo]')].map(el=>[el.dataset.combo,el.textContent.trim()]));
-     const allCombos=[];for(let first=1;first<=6;first++)for(let second=1;second<=6;second++)if(second!==first)for(let third=1;third<=6;third++)if(third!==first&&third!==second)allCombos.push(first+'-'+second+'-'+third);
-     const rows=allCombos.map(combo=>({combo,odds:oddsByCombo.get(combo)||'—'}));
+     const rows=drawTrifectaRows();
      const host=box.querySelector('.race-odds-scroll');
-     if(selectedView==='normal'){if(host){host.classList.remove('is-popular');host.innerHTML=laneTables;}return;}
+     if(selectedView==='normal'){if(host){host.classList.remove('is-popular');host.innerHTML=laneTables;applyOfficialOdds(officialOddsMap);}return;}
      if(selectedView==='formation'){if(host){host.classList.remove('is-popular');host.innerHTML='<p class="home-sub">この表示方法は次の更新で対応します。</p>';}return;}
      if(selectedView==='popular'||selectedView==='high'){
       // 人気順は低→高、高配当順は高→低。どちらも同じ全120通り縦一覧。
