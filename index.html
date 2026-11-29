@@ -770,6 +770,16 @@ table{min-width:520px}
 .race-preview-panel h3{margin:18px 12px 10px!important;font-size:16px!important;}
 .race-preview-tabs{padding:10px!important;}
 .race-preview-tabs button{min-height:50px!important;font-size:14px!important;}
+
+/* Keep horizontal movement inside the preview table; never let a wide child move the page. */
+html,body{max-width:100%;overflow-x:hidden!important;}
+.race-preview-panel{width:100%;max-width:100%;min-width:0;overflow:hidden!important;contain:layout paint;}
+.race-preview-panel .racecard-wide-scroll{display:block;width:100%;max-width:100%;min-width:0;overflow-x:auto!important;overflow-y:hidden!important;overscroll-behavior-x:contain;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch;box-sizing:border-box;}
+.race-preview-panel .race-preview-table{max-width:100%!important;min-width:0!important;width:100%!important;}
+.race-preview-panel [data-preview-pane="official"] .race-preview-table{table-layout:fixed!important;}
+.race-preview-panel [data-preview-pane="original"] .race-preview-table{table-layout:fixed!important;}
+.race-preview-panel .race-preview-table .original-rank-first{background:#ffe0d8!important;color:#9b3023!important;font-weight:900!important;box-shadow:inset 0 0 0 1px #f2a99c;}
+.race-preview-panel .race-preview-table .original-rank-second{background:#fff0b8!important;color:#755400!important;font-weight:900!important;box-shadow:inset 0 0 0 1px #f0d477;}
 </style>
 </head>
 <body>
@@ -3212,11 +3222,23 @@ async function renderVenueRaceCards(){
       rows=data||[];
      }
      let count=0;
-     box.querySelectorAll('[data-original-field]').forEach(cell=>{
+     const originalCells=[...box.querySelectorAll('[data-original-field]')];
+     originalCells.forEach(cell=>{
       const row=cached.get(n+'|'+Number(cell.dataset.lane))||{};
       const key=cell.dataset.originalField,value=key==='lap'?row.lap_time:key==='turn'?row.turn_time:key==='straight'?row.straight_time:row.exhibition_time;
       cell.textContent=fmtPreview(value);
-      if(value!==undefined&&value!==null&&value!=='')count++;
+      cell.classList.remove('original-rank-first','original-rank-second');
+      if(value!==undefined&&value!==null&&value!==''&&Number.isFinite(Number(value)))count++;
+     });
+     // 項目ごとに独立して順位付け。タイムは小さい方が上位、同タイムは同順位。
+     ['lap','turn','straight','exhibition'].forEach(field=>{
+      const cells=originalCells.filter(cell=>cell.dataset.originalField===field&&cell.textContent.trim()!=='—'&&Number.isFinite(Number(cell.textContent)));
+      const values=[...new Set(cells.map(cell=>Number(cell.textContent)))].sort((a,b)=>a-b);
+      cells.forEach(cell=>{
+       const rank=values.indexOf(Number(cell.textContent));
+       if(rank===0)cell.classList.add('original-rank-first');
+       else if(rank===1)cell.classList.add('original-rank-second');
+      });
      });
      if(status)status.textContent=count?'BOATCASTのオリジナル展示データを表示しています。':(cloudUser?'このレースのオリジナル展示データは未掲載、または取得できませんでした。':'取得にはログイン状態が必要です。');
      box.dataset.originalLoaded='true';
