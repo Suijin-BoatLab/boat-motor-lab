@@ -3033,13 +3033,21 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
     .eq('race_date',normalizedDate).eq('venue_code',venueCode).order('rank',{ascending:true});
    if(error)throw error;
    // 日付文字列の形式差などで完全一致が空になった場合、同じ場・開催日番号の登録番号一致で再照合する。
-   if(!data?.length&&regList.length){
+   // 選択中の6選手が当日スナップショットに含まれているかを登録番号で確認。
+   // 一部選手が欠けている場合も、開催日番号と登録番号で不足分を補完する。
+   const presentRegs=new Set((data||[]).map(item=>String(item.racer_registration_no||'').replace(/\\D/g,'')));
+   const missingRegs=regList.filter(reg=>!presentRegs.has(reg));
+   if(missingRegs.length){
     const fallback=await cloudClient.from('official_series_score_snapshots')
      .select('race_date,rank,racer_registration_no,score_rate,starts_count,series_name,event_day,source_updated_label,source_checked_at')
-     .eq('venue_code',venueCode).eq('event_day',targetDay+'日目').in('racer_registration_no',regList)
+     .eq('venue_code',venueCode).eq('event_day',targetDay+'日目').in('racer_registration_no',missingRegs)
      .lte('race_date',normalizedDate).order('race_date',{ascending:false}).order('rank',{ascending:true}).limit(100);
     if(fallback.error)throw fallback.error;
-    data=fallback.data||[];
+    const seen=new Set((data||[]).map(item=>String(item.racer_registration_no||'').replace(/\\D/g,'')));
+    for(const item of (fallback.data||[])){
+     const reg=String(item.racer_registration_no||'').replace(/\\D/g,'');
+     if(!seen.has(reg)){data.push(item);seen.add(reg);}
+    }
    }
    const snapshotCheckedAt=parseRaceTime(data?.[0]?.source_checked_at);
    // 選択レース締切後に取得した日次得点率は未来情報の可能性があるため採用しない。
@@ -3064,14 +3072,13 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
  rows.forEach(x=>{x.rateRank=x.officialRank;x.stRank=rankFor(x.st,'st','asc');x.exhibitionRank=rankFor(x.exhibition,'exhibition','asc');x.precheckRank=null;x.firstRank=rankFor(x.first,'first','desc');x.top2Rank=rankFor(x.top2,'top2','desc');x.top3Rank=rankFor(x.top3,'top3','desc');x.placeRank=rankFor(x.place,'place','asc');});
  const laneClass=n=>'racecard-lane l'+n;
  const fields=[
-  {label:'得点率',rank:'rateRank',value:x=>x.rate===null?'—':fmt(x.rate)+'<small>'+(x.rateRank!==null&&x.rateRank!==undefined?x.rateRank+'位｜':'')+x.starts+'走</small>'},
+  {label:'得点率',rank:'rateRank',value:x=>(x.rate===null?'—':fmt(x.rate))+'<small>'+(x.rateRank!==null&&x.rateRank!==undefined?x.rateRank+'位｜':'')+x.starts+'走</small>'},
   {label:'平均ST',rank:'stRank',value:x=>x.st===null?'—':fmt(x.st)+'<small>'+x.stRank+'位</small>'},
   {label:'平均展示',rank:'exhibitionRank',value:x=>fmt(x.exhibition)},
   {label:'前検タイム',rank:'precheckRank',value:x=>fmt(x.precheck)},
   {label:'1着率',rank:'firstRank',value:x=>fmt(x.first,1,'%')},
   {label:'2連対率',rank:'top2Rank',value:x=>fmt(x.top2,1,'%')},
   {label:'3連対率',rank:'top3Rank',value:x=>fmt(x.top3,1,'%')},
-  {label:'平均進入',value:x=>fmt(x.course)},
   {label:'平均着順',rank:'placeRank',value:x=>fmt(x.place)}
  ];
  const header='<thead><tr><th class="racecard-season-racer">選手</th>'+fields.map(f=>'<th>'+f.label+'</th>').join('')+'</tr></thead>';
