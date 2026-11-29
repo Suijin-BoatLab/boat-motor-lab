@@ -3262,7 +3262,7 @@ async function renderVenueRaceCards(){
     if(type==='tf')all.push(...(groups[0]||[]).map((combo,j)=>({combo,odds:tables[0]?.values?.[j]??'—'})));
     activeOddsRows=all;
     const host=box.querySelector('.race-odds-scroll');
-    if(host){host.dataset.oddsType=type;host.innerHTML=html||'<p class="home-sub">オッズデータがありません。</p>';}
+    if(host){host.classList.remove('is-popular');host.dataset.oddsType=type;host.innerHTML=html||'<p class="home-sub">オッズデータがありません。</p>';}
     const note=box.querySelector('.race-odds-note');
     if(note){
      const notes={
@@ -3311,9 +3311,9 @@ async function renderVenueRaceCards(){
     activeOddsView=modes[i];viewButtons.forEach((x,j)=>x.classList.toggle('active',j===i));
     if(activeOddsType==='3t'){
      const rows=[...box.querySelectorAll('.race-odds-value[data-combo]')].map(el=>({combo:el.dataset.combo,odds:el.textContent.trim()})).filter(x=>x.odds&&x.odds!=='—');
-     if(activeOddsView==='normal'){const host=box.querySelector('.race-odds-scroll');if(host)host.innerHTML=laneTables;return;}
-     if(activeOddsView==='combined'||activeOddsView==='formation'){const host=box.querySelector('.race-odds-scroll');if(host)host.innerHTML='<p class="home-sub">この表示方法は次の更新で対応します。</p>';return;}
-     const sorted=[...rows];if(activeOddsView==='popular')sorted.sort((a,b)=>(oddsNumber(a.odds)??Infinity)-(oddsNumber(b.odds)??-Infinity));if(activeOddsView==='high')sorted.sort((a,b)=>(oddsNumber(b.odds)??-Infinity)-(oddsNumber(a.odds)??-Infinity));const host=box.querySelector('.race-odds-scroll');if(host){host.dataset.oddsType='3t';host.innerHTML=activeOddsView==='popular'?drawTrifectaPopularity(sorted):drawOddsLaneCards(sorted);}return;
+     if(activeOddsView==='normal'){const host=box.querySelector('.race-odds-scroll');if(host){host.classList.remove('is-popular');host.innerHTML=laneTables;}return;}
+     if(activeOddsView==='combined'||activeOddsView==='formation'){const host=box.querySelector('.race-odds-scroll');if(host){host.classList.remove('is-popular');host.innerHTML='<p class="home-sub">この表示方法は次の更新で対応します。</p>';}return;}
+     const sorted=[...rows];if(activeOddsView==='popular')sorted.sort((a,b)=>(oddsNumber(a.odds)??Infinity)-(oddsNumber(b.odds)??-Infinity));if(activeOddsView==='high')sorted.sort((a,b)=>(oddsNumber(b.odds)??-Infinity)-(oddsNumber(a.odds)??-Infinity));const host=box.querySelector('.race-odds-scroll');if(host){host.dataset.oddsType='3t';host.classList.toggle('is-popular',activeOddsView==='popular');host.innerHTML=activeOddsView==='popular'?drawTrifectaPopularity(sorted):drawOddsLaneCards(sorted);}return;
     }
     if(typePayloads[activeOddsType])renderOtherOdds(activeOddsType,typePayloads[activeOddsType]);
    };});
@@ -3793,3 +3793,7 @@ loadSchedule();
 </script>
 
 </body></html>
+/* Popularity view: switch the odds viewport from horizontal lane scroller to a full-width vertical list. */
+.race-odds-reference .race-odds-scroll.is-popular{display:block!important;flex:none!important;width:100%!important;min-width:0!important;max-width:100%!important;overflow-x:hidden!important;overflow-y:visible!important;padding:0!important;box-sizing:border-box!important}
+.race-odds-reference .race-odds-scroll.is-popular>.race-odds-popular-list{display:block!important;position:static!important;float:none!important;width:100%!important;min-width:0!important;max-width:100%!important;margin:0!important;box-sizing:border-box!important}
+.race-odds-reference .race-odds-scroll.is-popular .race-odds-popular-head,.race-odds-reference .race-odds-scroll.is-popular .race-odds-popular-row{width:100%!important;min-width:0!important;box-sizing:border-box!important}
