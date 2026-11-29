@@ -1,0 +1,236 @@
+{
+  "schema_version": 1,
+  "purpose": "Official-first source registry for BOAT MOTOR LAB current-series statistics. Venue URLs are taken from the BOAT RACE official stadium directory. Do not enable an adapter until its endpoint, field mapping, update timing, and parsing have been verified against a live official page.",
+  "official_directory": "https://www.boatrace.jp/owpc/pc/site/place/stadium/index.html",
+  "policy": {
+    "primary": "Each venue's own official website",
+    "secondary": "BOAT RACE official website standardized race pages",
+    "fallback": "Keep unavailable values blank; do not silently substitute a non-official source",
+    "browser_access": "Fetch and parse official pages server-side through Supabase Edge Functions; do not fetch venue HTML directly from the iPhone browser because cross-origin restrictions may block it.",
+    "required_checks": [
+      "series identity",
+      "race day number",
+      "racer registration number",
+      "points and deductions",
+      "confirmed result",
+      "official start timing",
+      "official preview exhibition time",
+      "pre-race time availability",
+      "page update timestamp"
+    ]
+  },
+  "central_official": {
+    "url": "https://www.boatrace.jp/owpc/pc/race/index",
+    "race_pages": [
+      "racelist",
+      "beforeinfo",
+      "raceresult"
+    ],
+    "caveat": "BOAT RACE official site documents the score-rate list as available for SG/G1/G2 only; general-race score rankings must be sourced from each venue when published."
+  },
+  "venues": [
+    {
+      "code": 1,
+      "name": "桐生",
+      "home": "https://www.kiryu-kyotei.com",
+      "adapter_status": "pending_audit",
+      "verified_endpoints": null,
+      "enabled": false
+    },
+    {
+      "code": 2,
+      "name": "戸田",
+      "home": "https://www.boatrace-toda.jp",
+      "adapter_status": "page_reviewed_structure_only",
+      "verified_endpoints": {
+        "home_sections": [
+          "出走表カスタマイズ（節間成績）",
+          "レース結果一覧",
+          "今節の傾向",
+          "モーター抽選結果・前検タイムランキング",
+          "得点率"
+        ]
+      },
+      "enabled": false
+    },
+    {
+      "code": 3,
+      "name": "江戸川",
+      "home": "https://www.boatrace-edogawa.com",
+      "adapter_status": "pending_audit",
+      "verified_endpoints": null,
+      "enabled": false
+    },
+    {
+      "code": 4,
+      "name": "平和島",
+      "home": "https://www.heiwajima.gr.jp",
+      "adapter_status": "pending_audit",
+      "verified_endpoints": null,
+      "enabled": false
+    },
+    {
+      "code": 5,
+      "name": "多摩川",
+      "home": "https://www.boatrace-tamagawa.com",
+      "adapter_status": "pending_audit",
+      "verified_endpoints": null,
+      "enabled": false
+    },
+    {
+      "code": 6,
+      "name": "浜名湖",
+      "home": "https://www.boatrace-hamanako.jp",
+      "adapter_status": "pilot_candidate",
+      "verified_endpoints": {
+        "score_rate": "https://www.boatrace-hamanako.jp/modules/raceinfo/?page=index_tokutenrank",
+        "precheck": "home page links to モーター抽選結果・前検タイムランキング"
+      },
+      "enabled": false
+    },
+    {
+      "code": 7,
+      "name": "蒲郡",
+      "home": "https://www.gamagori-kyotei.com",
+      "adapter_status": "pending_audit",
+      "verified_endpoints": null,
+      "enabled": false
+    },
+    {
+      "code": 8,
+      "name": "常滑",
+      "home": "https://www.boatrace-tokoname.jp",
+      "adapter_status": "pending_audit",
+      "verified_endpoints": null,
+      "enabled": false
+    },
+    {
+      "code": 9,
+      "name": "津",
+      "home": "https://www.boatrace-tsu.com",
+      "adapter_status": "pending_audit",
+      "verified_endpoints": null,
+      "enabled": false
+    },
+    {
+      "code": 10,
+      "name": "三国",
+      "home": "https://www.boatrace-mikuni.jp",
+      "adapter_status": "pending_audit",
+      "verified_endpoints": null,
+      "enabled": false
+    },
+    {
+      "code": 11,
+      "name": "びわこ",
+      "home": "https://www.boatrace-biwako.jp",
+      "adapter_status": "pending_audit",
+      "verified_endpoints": null,
+      "enabled": false
+    },
+    {
+      "code": 12,
+      "name": "住之江",
+      "home": "https://www.boatrace-suminoe.jp",
+      "adapter_status": "pending_audit",
+      "verified_endpoints": null,
+      "enabled": false
+    },
+    {
+      "code": 13,
+      "name": "尼崎",
+      "home": "https://www.boatrace-amagasaki.jp",
+      "adapter_status": "pending_audit",
+      "verified_endpoints": null,
+      "enabled": false
+    },
+    {
+      "code": 14,
+      "name": "鳴門",
+      "home": "https://www.n14.jp",
+      "adapter_status": "pending_audit",
+      "verified_endpoints": null,
+      "enabled": false
+    },
+    {
+      "code": 15,
+      "name": "丸亀",
+      "home": "https://www.marugameboat.jp",
+      "adapter_status": "pending_audit",
+      "verified_endpoints": null,
+      "enabled": false
+    },
+    {
+      "code": 16,
+      "name": "児島",
+      "home": "https://www.kojimaboat.jp",
+      "adapter_status": "pending_audit",
+      "verified_endpoints": null,
+      "enabled": false
+    },
+    {
+      "code": 17,
+      "name": "宮島",
+      "home": "https://www.boatrace-miyajima.com",
+      "adapter_status": "pending_audit",
+      "verified_endpoints": null,
+      "enabled": false
+    },
+    {
+      "code": 18,
+      "name": "徳山",
+      "home": "https://www.boatrace-tokuyama.jp",
+      "adapter_status": "pending_audit",
+      "verified_endpoints": null,
+      "enabled": false
+    },
+    {
+      "code": 19,
+      "name": "下関",
+      "home": "https://www.boatrace-shimonoseki.jp",
+      "adapter_status": "pending_audit",
+      "verified_endpoints": null,
+      "enabled": false
+    },
+    {
+      "code": 20,
+      "name": "若松",
+      "home": "https://www.wmb.jp",
+      "adapter_status": "pending_audit",
+      "verified_endpoints": null,
+      "enabled": false
+    },
+    {
+      "code": 21,
+      "name": "芦屋",
+      "home": "https://www.boatrace-ashiya.com",
+      "adapter_status": "pending_audit",
+      "verified_endpoints": null,
+      "enabled": false
+    },
+    {
+      "code": 22,
+      "name": "福岡",
+      "home": "https://www.boatrace-fukuoka.com",
+      "adapter_status": "pending_audit",
+      "verified_endpoints": null,
+      "enabled": false
+    },
+    {
+      "code": 23,
+      "name": "唐津",
+      "home": "https://www.boatrace-karatsu.jp",
+      "adapter_status": "pending_audit",
+      "verified_endpoints": null,
+      "enabled": false
+    },
+    {
+      "code": 24,
+      "name": "大村",
+      "home": "https://omurakyotei.jp",
+      "adapter_status": "pending_audit",
+      "verified_endpoints": null,
+      "enabled": false
+    }
+  ]
+}
