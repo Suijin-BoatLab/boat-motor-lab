@@ -3022,17 +3022,19 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
   const p=current[key]||{},reg=String(p.number||'').replace(/\D/g,''),x=stats.get(reg)||{starts:0,points:0,first:0,top2:0,top3:0,st:[],exhibition:[],courses:[],places:[],precheck:null};
   return {lane:Number(p.entry_number||key),name:p.name||'—',reg,rate:x.starts?x.points/x.starts:null,officialRank:null,st:avg(x.st),exhibition:avg(x.exhibition),precheck:null,first:pct(x.first,x.starts),top2:pct(x.top2,x.starts),top3:pct(x.top3,x.starts),course:avg(x.courses),place:avg(x.places),starts:x.starts};
  });
- let officialScoreMeta=null;
+ let officialScoreMeta=null,officialScoreError=null,officialQueryInfo=null;
  try{
   if(cloudClient){
    const regList=rows.map(x=>x.reg).filter(x=>/^\d{4}$/.test(x));
    const normalizedDate=String(date||'').slice(0,10);
    const venueCode=Number(venueCodes[venue]);
+   officialQueryInfo={date:normalizedDate,venue:String(venue),venueCode,registrations:regList};
    let {data,error}=await cloudClient.from('official_series_score_snapshots')
     .select('race_date,rank,racer_registration_no,racer_name,score_rate,starts_count,series_name,event_day,source_updated_label,source_checked_at')
     .eq('race_date',normalizedDate).eq('venue_code',venueCode).in('racer_registration_no',regList);
    if(error)throw error;
    data=data||[];
+   if(!data.length)officialScoreError='照合結果0件';
    const normalizeReg=value=>String(value??'').replace(/[^0-9]/g,'');
    const presentRegs=new Set(data.map(item=>normalizeReg(item.racer_registration_no)));
    const missingRegs=regList.filter(reg=>!presentRegs.has(normalizeReg(reg)));
@@ -3064,7 +3066,7 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
     });
     officialScoreMeta={count:data.length,matched:officialRankMatched||0,seriesName:data[0].series_name,eventDay:data[0].event_day,updated:data[0].source_updated_label,checkedAt:data[0].source_checked_at};
    }  }
- }catch(error){console.warn('公式得点率の取得に失敗:',error);}
+ }catch(error){officialScoreError=String(error?.message||error||'不明なエラー');console.error('公式得点率の取得に失敗:',error,officialQueryInfo);}
  const rankOf=(key,direction)=>rows.map(x=>x[key]).filter(v=>v!==null&&v!==undefined&&Number.isFinite(v)).sort((a,b)=>direction==='asc'?a-b:b-a);
  const rankFor=(value,key,direction)=>value===null||value===undefined?null:rankOf(key,direction).filter(v=>direction==='asc'?v<value:v>value).length+1;
  // 得点率順位は6艇内の独自順位を作らず、公式ランキングの順位だけを表示する。
@@ -3082,7 +3084,7 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
  ];
  const header='<thead><tr><th class="racecard-season-racer">選手</th>'+fields.map(f=>'<th>'+f.label+'</th>').join('')+'</tr></thead>';
  const body='<tbody>'+rows.map(x=>'<tr><th scope="row" class="racecard-season-racer"><span class="'+laneClass(x.lane)+'">'+x.lane+'号艇</span><span class="racecard-season-racer-name">'+escapeRaceText(x.name)+'</span><small>'+escapeRaceText(x.reg)+'</small></th>'+fields.map(f=>{const rank=f.rank?x[f.rank]:null;return '<td'+(rank===1?' class="racecard-rank-first"':rank===2?' class="racecard-rank-second"':'')+'>'+f.value(x)+'</td>';}).join('')+'</tr>').join('')+'</tbody>';
- const rankStatus=officialScoreMeta?'公式順位照合：'+(officialScoreMeta.matched||0)+'／'+rows.length+'艇（'+escapeRaceText(String(date||''))+'・'+escapeRaceText(String(venue||''))+'）':(cloudClient?'公式順位データを照合できませんでした。':'クラウド接続準備中のため公式順位は未取得です。');
+ const rankStatus=officialScoreMeta?'公式順位照合：'+(officialScoreMeta.matched||0)+'／'+rows.length+'艇（取得 '+(officialScoreMeta.count||0)+'件）':(cloudClient?'公式順位データ：'+escapeRaceText(officialScoreError||'取得結果0件')+'｜条件 '+escapeRaceText(JSON.stringify(officialQueryInfo||{})):'クラウド接続準備中のため公式順位は未取得です。');
  panel.innerHTML='<div class="racecard-scroll-hint">選手名を固定して左右にスワイプできます　›</div><div class="racecard-season-scroll" tabindex="0"><table class="racecard-season-table">'+header+body+'</table></div><p class="small muted">'+rankStatus+'</p><p class="small muted">データ取得タイミングにより公式と多少異なることがあります。</p>';
 }
 async function loadRacecardSeriesHistory({date,venue,races,dayNo}){
