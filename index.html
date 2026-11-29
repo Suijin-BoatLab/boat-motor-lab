@@ -555,7 +555,7 @@ table{min-width:520px}
 .race-odds-lane{flex:0 0 222px;background:#fff;border:1px solid #d8dee8;border-radius:8px;overflow:hidden}
 .race-odds-lane-title{text-align:center;padding:9px;font-weight:900;border-bottom:1px solid #d8dee8}
 .race-odds-lane table{font-size:13px;width:100%;border-collapse:collapse;table-layout:fixed}
-.race-odds-lane col.odds-second{width:20%}.race-odds-lane col.odds-third{width:20%}.race-odds-lane col.odds-price{width:60%}
+.race-odds-lane col.odds-second{width:18%}.race-odds-lane col.odds-third{width:18%}.race-odds-lane col.odds-price{width:64%}
 .race-odds-lane th,.race-odds-lane td{padding:7px 5px;border:1px solid #e0e5ec;text-align:center;white-space:nowrap;color:#202a39}
 .race-odds-lane td.odds-value{font-variant-numeric:tabular-nums;font-weight:800;color:#202a39;background:#fff}
 .race-odds-lane td.odds-lane-chip{width:auto;min-width:0}
@@ -2883,7 +2883,7 @@ async function renderVenueRaceCards(){
      const thirds=[1,2,3,4,5,6].filter(x=>x!==first&&x!==second);
      thirds.forEach((third,index)=>{
       const odds=race.odds?.trifecta?.[String(first)]?.[String(second)]?.[String(third)];
-      rows.push('<tr>'+(index===0?'<td rowspan="4" class="odds-lane-chip '+laneClass(second)+'">'+second+'</td>':'')+'<td class="odds-lane-chip '+laneClass(third)+'">'+third+'</td><td class="odds-value">'+(odds!=null&&odds!==''?escapeRaceText(String(odds)):'<span class="race-odds-empty">—</span>')+'</td></tr>');
+      rows.push('<tr><td class="odds-lane-chip '+laneClass(second)+'">'+second+'</td><td class="odds-lane-chip '+laneClass(third)+'">'+third+'</td><td class="odds-value">'+(odds!=null&&odds!==''?escapeRaceText(String(odds)):'<span class="race-odds-empty">—</span>')+'</td></tr>');
      });
     });
     return '<section class="race-odds-lane"><div class="race-odds-lane-title '+laneClass(first)+'">'+first+'号艇 1着固定</div><table><colgroup><col class="odds-second"><col class="odds-third"><col class="odds-price"></colgroup><thead><tr><th>2着</th><th>3着</th><th>オッズ</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></section>';
