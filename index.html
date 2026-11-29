@@ -2941,7 +2941,7 @@ async function renderVenueRaceCards(){
     if(!oddsRefresh||(cutoffReached&&oddsLoaded))return;
     oddsRefresh.disabled=true;
     try{
-     const endpoint=SUPABASE_URL+'/functions/v1/get-race-odds?date='+encodeURIComponent(dateKey)+'&venue='+encodeURIComponent(venueCode)+'&race='+encodeURIComponent(String(n));
+     const endpoint=SUPABASE_URL+'/functions/v1/get-race-odds?date='+encodeURIComponent(dateKey)+'&venue='+encodeURIComponent(venueCode)+'&race='+encodeURIComponent(String(n))+'&type=3t';
      window.__BOAT_MOTOR_LAB_ODDS_ENDPOINT__=endpoint;window.__BOAT_MOTOR_LAB_SUPABASE_KEY__=SUPABASE_PUBLISHABLE_KEY;
      const response=await fetch(endpoint,{method:'GET',cache:'no-store',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Accept:'application/json'}});
      const payload=await response.json().catch(()=>({}));
