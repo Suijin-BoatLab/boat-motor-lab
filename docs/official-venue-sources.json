@@ -77,7 +77,11 @@
         ],
         "update": "各レース終了ごとに更新と表示"
       },
-      "enabled": false
+      "enabled": false,
+      "collection_status": "pilot_live",
+      "adapter_notes": [
+        "公式HTMLを取得し、登録番号・順位・得点率・得点・出走回数・節間成績を保存できることを実機検証済み。5分間隔の自動取得対象。"
+      ]
     },
     {
       "code": 4,
@@ -111,7 +115,11 @@
         ],
         "update": "レース終了毎に更新と表示"
       },
-      "enabled": false
+      "enabled": false,
+      "collection_status": "pilot_live",
+      "adapter_notes": [
+        "公式HTMLを取得し、登録番号・順位・得点率・得点・出走回数・節間成績を保存できることを実機検証済み。5分間隔の自動取得対象。"
+      ]
     },
     {
       "code": 6,
