@@ -3087,6 +3087,42 @@ async function renderVenueRaceCards(){
  })().catch(error=>console.warn('機材履歴の非同期補完に失敗しました:',error));
  
  renderRaceCards();
+ // 画面内に入ったレースのオッズを先回り取得し、オッズボタンを押す前にキャッシュを温める。
+ const oddsPrefetchPromises=window.__BML_ODDS_PREFETCH_PROMISES__||(window.__BML_ODDS_PREFETCH_PROMISES__={});
+ const prefetchRaceOdds=(raceNo)=>{
+  const dateKey=String(date||'').replace(/-/g,''),venueCode=String(venueCodes[venue]||'').padStart(2,'0');
+  const cacheKey='bml-odds-3t-'+dateKey+'-'+venueCode+'-'+String(raceNo);
+  try{
+   const cached=window.__BML_ODDS_CACHE__?.[cacheKey]||JSON.parse(localStorage.getItem(cacheKey)||'null');
+   if(cached?.odds&&Date.now()-Number(cached.savedAt||0)<20000)return Promise.resolve(cached);
+  }catch(_){}
+  if(oddsPrefetchPromises[cacheKey])return oddsPrefetchPromises[cacheKey];
+  const endpoint=SUPABASE_URL+'/functions/v1/get-race-odds?date='+encodeURIComponent(dateKey)+'&venue='+encodeURIComponent(venueCode)+'&race='+encodeURIComponent(String(raceNo))+'&type=3t';
+  oddsPrefetchPromises[cacheKey]=fetch(endpoint,{method:'GET',cache:'default',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Accept:'application/json'}})
+   .then(response=>response.json().then(payload=>({response,payload})))
+   .then(({response,payload})=>{
+    if(!response.ok||!payload?.success||!payload?.odds?.trifecta)return null;
+    const entry={savedAt:Date.now(),odds:payload.odds.trifecta};
+    window.__BML_ODDS_CACHE__=window.__BML_ODDS_CACHE__||{};
+    window.__BML_ODDS_CACHE__[cacheKey]=entry;
+    try{localStorage.setItem(cacheKey,JSON.stringify(entry));}catch(_){}
+    return entry;
+   }).catch(error=>{console.warn('事前オッズ取得に失敗しました:',error);return null;})
+   .finally(()=>{delete oddsPrefetchPromises[cacheKey];});
+  return oddsPrefetchPromises[cacheKey];
+ };
+ if('IntersectionObserver' in window){
+  const oddsPrefetchObserver=new IntersectionObserver(entries=>{
+   entries.forEach(entry=>{
+    if(!entry.isIntersecting)return;
+    oddsPrefetchObserver.unobserve(entry.target);
+    const raceId=String(entry.target.id||'');
+    const raceNo=Number(raceId.slice('racecard-'.length));
+    if(raceId.startsWith('racecard-')&&Number.isInteger(raceNo)&&raceNo>=1&&raceNo<=12)prefetchRaceOdds(raceNo);
+   });
+  },{rootMargin:'180px 0px'});
+  $('racecardList').querySelectorAll('[id^="racecard-"]').forEach(card=>oddsPrefetchObserver.observe(card));
+ }
  let inlineMotorRequest=0;$('racecardList').querySelectorAll('[data-race-menu]').forEach(b=>b.onclick=async()=>{
   const n=Number(b.dataset.raceNo),kind=b.dataset.raceMenu;
   if(kind==='entry'){const section=$('raceEntrySection-'+n);if(!section)return;const opening=section.classList.contains('hidden');section.classList.toggle('hidden',!opening);b.setAttribute('aria-expanded',String(opening));b.classList.toggle('active',opening);return;}
@@ -3161,6 +3197,9 @@ async function renderVenueRaceCards(){
    };
    const loadOfficialOdds=async(force=false)=>{
     if(!oddsRefresh||(cutoffReached&&oddsLoaded))return;
+    if(!force&&oddsPrefetchPromises[oddsCacheKey]){
+     await oddsPrefetchPromises[oddsCacheKey];
+    }
     const cached=readOddsCache();
     if(cached?.odds){
      applyOfficialOdds(cached.odds);
@@ -3174,7 +3213,8 @@ async function renderVenueRaceCards(){
      try{
       const endpoint=SUPABASE_URL+'/functions/v1/get-race-odds?date='+encodeURIComponent(dateKey)+'&venue='+encodeURIComponent(venueCode)+'&race='+encodeURIComponent(String(n))+'&type=3t';
       window.__BOAT_MOTOR_LAB_ODDS_ENDPOINT__=endpoint;window.__BOAT_MOTOR_LAB_SUPABASE_KEY__=SUPABASE_PUBLISHABLE_KEY;
-      const response=await fetch(endpoint,{method:'GET',cache:'default',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Accept:'application/json'}});
+      const refreshQuery=force?'&refresh=1&refresh_nonce='+Date.now():'';
+      const response=await fetch(endpoint+refreshQuery,{method:'GET',cache:force?'no-store':'default',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Accept:'application/json'}});
       const payload=await response.json().catch(()=>({}));
       if(!response.ok||!payload.success)throw new Error(payload.error||('取得エラー '+response.status));
       const oddsMap=payload.odds?.trifecta||{};
