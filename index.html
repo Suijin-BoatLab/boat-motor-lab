@@ -3352,14 +3352,43 @@ async function renderVenueRaceCards(){
     typeButtons.forEach((b,i)=>b.classList.toggle('active',oddsTypeCodes[i]===type));
     updateOddsMeta(type);
     if(type==='3t'){await loadOfficialOdds();return;}
-    const host=box.querySelector('.race-odds-scroll');if(host)host.innerHTML='<p class="home-sub">オッズを取得しています…</p>';
+    const host=box.querySelector('.race-odds-scroll');
+    const typedCacheKey='bml-odds-'+type+'-'+dateKey+'-'+venueCode+'-'+String(n);
+    const readTypedCache=()=>{
+     try{
+      const memory=window.__BML_ODDS_CACHE__?.[typedCacheKey];
+      if(memory?.payload)return memory;
+      const stored=localStorage.getItem(typedCacheKey);
+      if(stored){const parsed=JSON.parse(stored);if(parsed?.payload)return parsed;}
+     }catch(_){}
+     return null;
+    };
+    const saveTypedCache=payload=>{
+     const entry={savedAt:Date.now(),payload};
+     try{
+      window.__BML_ODDS_CACHE__=window.__BML_ODDS_CACHE__||{};
+      window.__BML_ODDS_CACHE__[typedCacheKey]=entry;
+      localStorage.setItem(typedCacheKey,JSON.stringify(entry));
+     }catch(_){}
+    };
+    const cached=readTypedCache();
+    if(cached?.payload){
+     typePayloads[type]=cached.payload;
+     renderOtherOdds(type,cached.payload);
+     if(Date.now()-Number(cached.savedAt||0)<20000)return;
+    }else if(host){
+     host.innerHTML='<p class="home-sub">オッズを取得しています…</p>';
+    }
+    if(typePayloads[type]&&host)renderOtherOdds(type,typePayloads[type]);
     try{
      const endpoint=SUPABASE_URL+'/functions/v1/get-race-odds?date='+encodeURIComponent(dateKey)+'&venue='+encodeURIComponent(venueCode)+'&race='+encodeURIComponent(String(n))+'&type='+encodeURIComponent(type);
-     const response=await fetch(endpoint,{method:'GET',cache:'no-store',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Accept:'application/json'}});
+     const response=await fetch(endpoint,{method:'GET',cache:'default',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Accept:'application/json'}});
      const payload=await response.json().catch(()=>({}));
      if(!response.ok||!payload.success)throw new Error(payload.error||('取得エラー '+response.status));
-     typePayloads[type]=payload;renderOtherOdds(type,payload);
-    }catch(error){if(host)host.innerHTML='<p class="home-sub">オッズを取得できませんでした。時間をおいて再度お試しください。</p>';}
+     typePayloads[type]=payload;saveTypedCache(payload);renderOtherOdds(type,payload);
+    }catch(error){
+     if(host&&!cached?.payload)host.innerHTML='<p class="home-sub">オッズを取得できませんでした。時間をおいて再度お試しください。</p>';
+    }
    };
    typeButtons.forEach((b,i)=>{b.disabled=false;b.onclick=()=>loadOddsType(oddsTypeCodes[i]);});
    viewButtons.forEach((b,i)=>{const modes=['normal','popular','high','formation'];b.disabled=false;b.dataset.oddsView=modes[i];b.onclick=()=>{
