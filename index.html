@@ -2911,7 +2911,7 @@ async function renderVenueRaceCards(){
     const label=first+'.'+(racerName?escapeRaceText(racerName):'');
     return '<section class="race-odds-lane"><div class="race-odds-lane-title '+laneClass(first)+'">'+label+'</div><div class="race-odds-grid-head" style="display:grid!important;grid-template-columns:24px 24px minmax(0,1fr)!important;width:100%!important;height:24px!important;background:#eef2f7;color:#64748b;font-size:11px;font-weight:800;text-align:center"><span>2着</span><span>3着</span><span>オッズ</span></div><div class="race-odds-groups" style="display:block!important;width:100%!important">'+groups+'</div></section>';
    }).join('');
-   box.innerHTML='<section class="race-odds-panel race-odds-reference"><div class="race-odds-toolbar"><button class="active" type="button">3連単</button><button type="button" disabled>3連複</button><button type="button" disabled>2連単・2連複</button><button type="button" disabled>拡連複</button><button type="button" disabled>単勝・複勝</button></div><div class="race-odds-toolbar"><button class="active" type="button">通常</button><button type="button" disabled>人気順</button><button type="button" disabled>高配当順</button><button type="button" disabled>合成オッズ</button><button type="button" disabled>フォーメーション</button></div><div class="race-odds-meta"><div class="race-odds-cutoff-row"><span class="race-odds-cutoff-badge">締切時オッズ</span></div><button type="button" class="race-odds-refresh">オッズ更新</button></div><div class="race-odds-scroll">'+laneTables+'</div><p class="race-odds-note">BOAT RACE公式サイトの3連単オッズを表示。発売中の集計オッズであり、投票締切まで変動します。</p><a class="race-odds-official" href="'+officialUrl+'" target="_blank" rel="noopener">公式オッズを開く ↗</a></section>';
+   box.innerHTML='<section class="race-odds-panel race-odds-reference"><div class="race-odds-toolbar"><button class="active" type="button">3連単</button><button type="button">3連複</button><button type="button">2連単・2連複</button><button type="button">拡連複</button><button type="button">単勝・複勝</button></div><div class="race-odds-toolbar"><button class="active" type="button">通常</button><button type="button">人気順</button><button type="button">高配当順</button><button type="button">合成オッズ</button><button type="button">フォーメーション</button></div><div class="race-odds-meta"><div class="race-odds-cutoff-row"><span class="race-odds-cutoff-badge">締切時オッズ</span></div><button type="button" class="race-odds-refresh">オッズ更新</button></div><div class="race-odds-scroll">'+laneTables+'</div><p class="race-odds-note">BOAT RACE公式サイトの3連単オッズを表示。発売中の集計オッズであり、投票締切まで変動します。</p><a class="race-odds-official" href="'+officialUrl+'" target="_blank" rel="noopener">公式オッズを開く ↗</a></section>';
    const oddsRefresh=box.querySelector('.race-odds-refresh');
    const cutoffDate=raceCutoffDate(race,date);
    const cutoffAt=cutoffDate?cutoffDate.getTime():NaN;
@@ -2943,6 +2943,61 @@ async function renderVenueRaceCards(){
      oddsRefresh.disabled=cutoffReached;
     }
    };
+
+   const oddsPanel=box.querySelector('.race-odds-panel');
+   const typeButtons=[...box.querySelectorAll('.race-odds-toolbar')][0]?.querySelectorAll('button')||[];
+   const viewButtons=[...box.querySelectorAll('.race-odds-toolbar')][1]?.querySelectorAll('button')||[];
+   let activeOddsType='3t',activeOddsView='normal',activeOddsRows=[],typePayloads={};
+   const oddsTypeCodes=['3t','3f','2tf','k','tf'];
+   const comboList=(type)=>{
+    if(type==='3f'){const a=[];for(let x=1;x<=6;x++)for(let y=x+1;y<=6;y++)for(let z=y+1;z<=6;z++)a.push(x+'-'+y+'-'+z);return [a];}
+    if(type==='2tf'){const a=[],b=[];for(let x=1;x<=6;x++)for(let y=1;y<=6;y++)if(x!==y)a.push(x+'-'+y);for(let x=1;x<=6;x++)for(let y=x+1;y<=6;y++)b.push(x+'-'+y);return [a,b];}
+    if(type==='k'){const a=[];for(let x=1;x<=6;x++)for(let y=x+1;y<=6;y++)a.push(x+'-'+y);return [a];}
+    if(type==='tf')return [['1号艇','2号艇','3号艇','4号艇','5号艇','6号艇'],['1号艇','2号艇','3号艇','4号艇','5号艇','6号艇']];
+    return [[]];
+   };
+   const oddsNumber=(v)=>{const m=String(v??'').match(/[0-9]+(?:\\.[0-9]+)?/g);return m?.length?m.reduce((s,x)=>s+Number(x),0)/m.length:null;};
+   const drawOddsRows=(rows,view)=>{
+    let list=[...rows];
+    if(view==='popular')list.sort((a,b)=>(oddsNumber(a.odds)??Infinity)-(oddsNumber(b.odds)??Infinity));
+    if(view==='high')list.sort((a,b)=>(oddsNumber(b.odds)??-Infinity)-(oddsNumber(a.odds)??-Infinity));
+    return '<div class="tablewrap"><table class="racecard-table"><thead><tr><th>組み合わせ</th><th>オッズ</th></tr></thead><tbody>'+list.map(x=>'<tr><td>'+escapeRaceText(x.combo)+'</td><td>'+escapeRaceText(x.odds||'—')+'</td></tr>').join('')+'</tbody></table></div>';
+   };
+   const renderOtherOdds=(type,payload)=>{
+    const groups=comboList(type),tables=payload.tables||[];
+    const labels=type==='2tf'?['2連単','2連複']:type==='tf'?['単勝','複勝']:[type==='3f'?'3連複':'拡連複'];
+    const all=[];
+    const html=groups.map((combos,i)=>{
+     const rows=combos.map((combo,j)=>({combo,odds:tables[i]?.values?.[j]??'—'}));all.push(...rows);
+     return '<h3 style="margin:12px 0 6px">'+labels[i]+'</h3>'+drawOddsRows(rows,activeOddsView);
+    }).join('');
+    activeOddsRows=all;const host=box.querySelector('.race-odds-scroll');if(host)host.innerHTML=html||'<p class="home-sub">オッズデータがありません。</p>';
+   };
+   const loadOddsType=async(type)=>{
+    activeOddsType=type;
+    typeButtons.forEach((b,i)=>b.classList.toggle('active',oddsTypeCodes[i]===type));
+    if(type==='3t'){await loadOfficialOdds();return;}
+    const host=box.querySelector('.race-odds-scroll');if(host)host.innerHTML='<p class="home-sub">オッズを取得しています…</p>';
+    try{
+     const endpoint=SUPABASE_URL+'/functions/v1/get-race-odds?date='+encodeURIComponent(dateKey)+'&venue='+encodeURIComponent(venueCode)+'&race='+encodeURIComponent(String(n))+'&type='+encodeURIComponent(type);
+     const response=await fetch(endpoint,{method:'GET',cache:'no-store',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Accept:'application/json'}});
+     const payload=await response.json().catch(()=>({}));
+     if(!response.ok||!payload.success)throw new Error(payload.error||('取得エラー '+response.status));
+     typePayloads[type]=payload;renderOtherOdds(type,payload);
+    }catch(error){if(host)host.innerHTML='<p class="home-sub">オッズを取得できませんでした。時間をおいて再度お試しください。</p>';}
+   };
+   typeButtons.forEach((b,i)=>{b.disabled=false;b.onclick=()=>loadOddsType(oddsTypeCodes[i]);});
+   viewButtons.forEach((b,i)=>{const modes=['normal','popular','high','combined','formation'];b.disabled=false;b.onclick=()=>{
+    activeOddsView=modes[i];viewButtons.forEach((x,j)=>x.classList.toggle('active',j===i));
+    if(activeOddsType==='3t'){
+     const rows=[...box.querySelectorAll('.race-odds-value[data-combo]')].map(el=>({combo:el.dataset.combo,odds:el.textContent.trim()})).filter(x=>x.odds&&x.odds!=='—');
+     if(activeOddsView==='normal'){const host=box.querySelector('.race-odds-scroll');if(host)host.innerHTML=laneTables;return;}
+     if(activeOddsView==='combined'||activeOddsView==='formation'){const host=box.querySelector('.race-odds-scroll');if(host)host.innerHTML='<p class="home-sub">この表示方法は次の更新で対応します。</p>';return;}
+     const host=box.querySelector('.race-odds-scroll');if(host)host.innerHTML=drawOddsRows(rows,activeOddsView);return;
+    }
+    if(typePayloads[activeOddsType])renderOtherOdds(activeOddsType,typePayloads[activeOddsType]);
+   };});
+
    if(oddsRefresh)oddsRefresh.onclick=loadOfficialOdds;
    if(cutoffReached&&oddsRefresh)oddsRefresh.disabled=true;
    loadOfficialOdds();
@@ -3414,144 +3469,6 @@ $('racerCsvImport').addEventListener('click',async()=>{
 $('homeDateLabel').textContent=$('homeDate').value||localDate();
 loadSchedule();
 
-</script>
-
-<script>
-(function(){
- const TYPE_MAP=[["3t","3連単"],["3f","3連複"],["2tf","2連単・2連複"],["k","拡連複"],["tf","単勝・複勝"]];
- const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
- function combos(type){
-  if(type==="3f"){const a=[];for(let i=1;i<=6;i++)for(let j=i+1;j<=6;j++)for(let k=j+1;k<=6;k++)a.push([i,j,k].join("-"));return a;}
-  if(type==="2tf"){const a=[];for(let i=1;i<=6;i++)for(let j=1;j<=6;j++)if(i!==j)a.push(i+"-"+j);const b=[];for(let i=1;i<=6;i++)for(let j=i+1;j<=6;j++)b.push(i+"-"+j);return [a,b];}
-  if(type==="k"){const a=[];for(let i=1;i<=6;i++)for(let j=i+1;j<=6;j++)a.push(i+"-"+j);return a;}
-  if(type==="tf")return [1,2,3,4,5,6].map(String);
-  return [];
- }
- function get3tRows(panel){
-  return [...panel.querySelectorAll(".race-odds-value[data-combo]")].map(el=>({combo:el.dataset.combo,odds:el.textContent.trim()})).filter(x=>x.odds&&x.odds!=="—");
- }
- function rowsFromPayload(type,payload){
-  const ts=payload.tables||[];
-  if(type==="3f"||type==="k")return (combos(type)||[]).map((c,i)=>({combo:c,odds:ts[0]?.values?.[i]??"—"}));
-  if(type==="2tf"){const cs=combos(type);return [{label:"2連単",rows:cs[0].map((c,i)=>({combo:c,odds:ts[0]?.values?.[i]??"—"}))},{label:"2連複",rows:cs[1].map((c,i)=>({combo:c,odds:ts[1]?.values?.[i]??"—"}))}];}
-  if(type==="tf")return [{label:"単勝",rows:combos(type).map((c,i)=>({combo:c+"号艇",odds:ts[0]?.values?.[i]??"—"}))},{label:"複勝",rows:combos(type).map((c,i)=>({combo:c+"号艇",odds:ts[1]?.values?.[i]??"—"}))}];
-  return [];
- }
- function numberOdds(v){const ns=String(v).match(/\d+(?:\.\d+)?/g)||[];if(!ns.length)return null;const a=Number(ns[0]),b=ns.length>1?Number(ns[1]):a;return Number.isFinite(a)&&Number.isFinite(b)?(a+b)/2:null;}
- function tableHtml(rows,mode){
-  let list=[...rows];
-  if(mode==="popular")list.sort((a,b)=>(numberOdds(a.odds)??Infinity)-(numberOdds(b.odds)??Infinity));
-  if(mode==="high")list.sort((a,b)=>(numberOdds(b.odds)??-Infinity)-(numberOdds(a.odds)??-Infinity));
-  return '<div class="tablewrap"><table class="racecard-table" style="min-width:250px"><thead><tr><th>組み合わせ</th><th>オッズ</th><th>買い目</th><th>金額</th></tr></thead><tbody>'+list.map((r,i)=>'<tr><td><b>'+esc(r.combo)+'</b></td><td>'+esc(r.odds)+'</td><td><input type="checkbox" class="odds-pick" data-row="'+i+'" aria-label="'+esc(r.combo)+'を選択"></td><td><input class="odds-stake" data-row="'+i+'" type="number" min="100" step="100" value="100" style="width:76px"></td></tr>').join("")+'</tbody></table></div>';
- }
- function enhance(panel){
-  if(panel.dataset.oddsEnhanced==="true")return;
-  const toolbars=panel.querySelectorAll(".race-odds-toolbar");
-  if(toolbars.length<2)return;
-  panel.dataset.oddsEnhanced="true";
-  const betBar=toolbars[0],viewBar=toolbars[1],host=panel.querySelector(".race-odds-scroll"),refresh=panel.querySelector(".race-odds-refresh");
-  const original=host.innerHTML;
-  let type="3t",view="normal",rows=get3tRows(panel),payloadCache={},shownRows=rows;
-  betBar.querySelectorAll("button").forEach((b,i)=>{
-   b.disabled=false;b.dataset.oddsType=TYPE_MAP[i]?.[0]||"";
-   b.addEventListener("click",async()=>{
-    const next=b.dataset.oddsType;if(!next)return;
-    type=next;betBar.querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===b));
-    await loadType(type);
-   });
-  });
-  viewBar.querySelectorAll("button").forEach((b,i)=>{
-   b.disabled=false;b.dataset.oddsView=["normal","popular","high","combined","formation"][i]||"";
-   b.addEventListener("click",()=>{
-    view=b.dataset.oddsView;viewBar.querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===b));
-    applyView();
-   });
-  });
-  async function loadType(t,force=false){
-   if(payloadCache[t]&&!force){drawPayload(t,payloadCache[t]);return;}
-   host.innerHTML='<p class="home-sub">公式オッズを取得しています…</p>';
-   try{
-    const u=new URL("/functions/v1/get-race-odds",location.origin);
-    // The page is hosted on raw.githack; use the same Supabase endpoint and public key as the existing odds loader.
-    const endpoint=window.__BOAT_MOTOR_LAB_ODDS_ENDPOINT__;
-    if(!endpoint)throw new Error("オッズ取得先を確認できません。");
-    const res=await fetch(endpoint+"&type="+encodeURIComponent(t),{cache:"no-store",headers:{apikey:window.__BOAT_MOTOR_LAB_SUPABASE_KEY__||"",Accept:"application/json"}});
-    const data=await res.json();if(!res.ok||!data.success)throw new Error(data.error||"取得に失敗しました");
-    payloadCache[t]=data;drawPayload(t,data);
-   }catch(e){host.innerHTML='<p class="home-sub">オッズを取得できませんでした：'+esc(e.message||e)+'</p>';}
-  }
-  function drawPayload(t,data){
-   if(t==="3t"){
-    host.innerHTML=original;
-    host.querySelectorAll(".race-odds-value[data-combo]").forEach(cell=>{const [a,b,c]=cell.dataset.combo.split("-");const v=data.odds?.trifecta?.[a]?.[b]?.[c];cell.textContent=v==null?"—":String(v);});
-    rows=get3tRows(panel);shownRows=rows;applyView();return;
-   }
-   const mapped=rowsFromPayload(t,data);
-   if(Array.isArray(mapped)&&mapped.length&&mapped[0]?.rows){
-    rows=mapped.flatMap(g=>g.rows.map(r=>({...r,group:g.label})));
-    host.innerHTML=mapped.map(g=>'<h3 style="margin:12px 0 6px">'+esc(g.label)+'</h3>'+tableHtml(g.rows,"normal")).join("");
-   }else{
-    rows=mapped;host.innerHTML=tableHtml(rows,"normal");
-   }
-   shownRows=rows;applyView();
-  }
-  function applyView(){
-   if(view==="normal"){
-    if(type==="3t"){
-     const d=payloadCache["3t"];
-     if(d){host.innerHTML=original;host.querySelectorAll(".race-odds-value[data-combo]").forEach(cell=>{const [a,b,c]=cell.dataset.combo.split("-");const v=d.odds?.trifecta?.[a]?.[b]?.[c];cell.textContent=v==null?"—":String(v);});}
-     return;
-    }
-    if(payloadCache[type])drawPayloadNormal(type,payloadCache[type]);
-    return;
-   }
-   if(type==="3t")rows=get3tRows(panel);
-   if(view==="popular"||view==="high"){
-    host.innerHTML=tableHtml(rows,view);return;
-   }
-   if(view==="combined"){
-    host.innerHTML='<p class="home-sub">合成オッズを計算する買い目にチェックを入れてください。各買い目の金額を変更できます。</p>'+tableHtml(rows,"normal")+'<div class="panel" style="margin-top:10px"><b>合成オッズ</b><p class="home-sub" id="oddsCombinedResult">買い目を選択してください。</p><button type="button" class="odds-calc-combined">合成オッズを計算</button></div>';
-    host.querySelector(".odds-calc-combined")?.addEventListener("click",()=>{
-     let stake=0,returnRate=0;
-     host.querySelectorAll(".odds-pick:checked").forEach(ch=>{
-      const idx=Number(ch.dataset.row),r=rows[idx],amount=Number(host.querySelector('.odds-stake[data-row="'+idx+'"]')?.value||100),o=numberOdds(r?.odds);
-      if(amount>0&&o>0){stake+=amount;returnRate+=amount/o;}
-     });
-     const out=host.querySelector("#oddsCombinedResult");
-     out.textContent=stake&&returnRate?(stake/returnRate).toFixed(2)+"倍（購入合計 "+stake.toLocaleString()+"円）":"有効な買い目とオッズを選択してください。";
-    });
-    return;
-   }
-   if(view==="formation"){
-    host.innerHTML='<div class="panel" style="margin-bottom:10px"><b>フォーメーション絞り込み</b><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">'+["1着","2着","3着"].map((x,i)=>'<label>'+x+' <select class="odds-form-lane" data-pos="'+i+'"><option value="">全艇</option>'+[1,2,3,4,5,6].map(n=>'<option value="'+n+'">'+n+'号艇</option>').join("")+'</select></label>').join("")+'<button type="button" class="odds-form-apply">表示</button></div></div><div class="odds-form-results"></div>';
-    host.querySelector(".odds-form-apply")?.addEventListener("click",()=>{
-     const vals=[...host.querySelectorAll(".odds-form-lane")].map(x=>x.value);
-     const filtered=rows.filter(r=>{const nums=r.combo.match(/[1-6]/g)||[];return vals.every((v,i)=>!v||nums[i]===v);});
-     host.querySelector(".odds-form-results").innerHTML=tableHtml(filtered,"normal");
-    });
-   }
-  }
-  function drawPayloadNormal(t,data){
-   const mapped=rowsFromPayload(t,data);
-   if(mapped.length&&mapped[0]?.rows)host.innerHTML=mapped.map(g=>'<h3 style="margin:12px 0 6px">'+esc(g.label)+'</h3>'+tableHtml(g.rows,"normal")).join("");
-   else host.innerHTML=tableHtml(mapped,"normal");
-  }
-  if(refresh)refresh.addEventListener("click",(ev)=>{ev.stopImmediatePropagation();loadType(type,true);});
-  // Expose the exact same endpoint configuration already used by the existing app odds loader.
-  const existing=panel.querySelector(".race-odds-value");
-  const raceId=panel.closest("article[id^='racecard-']")?.id?.replace("racecard-","");
-  const dateField=document.getElementById("homeDate"),venueSelect=document.getElementById("homeVenue");
-  const dateKey=String(dateField?.value||"").replace(/-/g,"");
-  const venueName=window.homeVenue||venueSelect?.value||"";
-  const venueMap=window.venueCodes||{};
-  const venueCode=String(venueMap[venueName]||"").padStart(2,"0");
-  const base=window.SUPABASE_URL,apiKey=window.SUPABASE_PUBLISHABLE_KEY;
-  if(base&&apiKey){window.__BOAT_MOTOR_LAB_ODDS_ENDPOINT__=base+"/functions/v1/get-race-odds?date="+encodeURIComponent(dateKey)+"&venue="+encodeURIComponent(venueCode)+"&race="+encodeURIComponent(raceId);window.__BOAT_MOTOR_LAB_SUPABASE_KEY__=apiKey;}
- }
- const observer=new MutationObserver(()=>document.querySelectorAll(".race-odds-panel").forEach(enhance));
- observer.observe(document.documentElement,{childList:true,subtree:true});
- document.querySelectorAll(".race-odds-panel").forEach(enhance);
-})();
 </script>
 
 </body></html>
