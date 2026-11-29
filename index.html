@@ -2318,6 +2318,38 @@ async function renderRaceFrameInfo({race,venue,date,panel}){
  }else{
   try{records=await loadHistory();}catch(error){console.warn('枠別情報の履歴取得に失敗:',error);panel.innerHTML='<p class="frame-info-loading">過去成績を取得できませんでした。時間をおいて再読み込みしてください。</p>';return;}
  }
+ // 決まり手は1着艇側に保存されるため、レース単位で勝者の決まり手を取得して全選手の履歴に付与する。
+ if(!guestPreview){
+  try{
+   const winners=[];let winnerOffset=0,winnerBatch=[];
+   do{
+    const {data,error}=await cloudClient.from('historical_racer_entries').select('race_date,venue_code,race_no,decision_method').eq('user_id',cloudUser.id).eq('finish_rank',1).gte('race_date','2026-01-01').lte('race_date',date).order('race_date',{ascending:false}).order('race_no',{ascending:false}).range(winnerOffset,winnerOffset+999);
+    if(error)throw error;
+    winnerBatch=data||[];winners.push(...winnerBatch);winnerOffset+=winnerBatch.length;
+   }while(winnerBatch.length===1000);
+   const winnerMethodByRace=new Map(winners.map(x=>[String(x.race_date)+'|'+String(x.venue_code)+'|'+String(x.race_no),x.decision_method]));
+   records=records.map(x=>{
+    const key=String(x.race_date)+'|'+String(x.venue_code)+'|'+String(x.race_no);
+    const winnerMethod=winnerMethodByRace.get(key)||null;
+    const course=Number(x.actual_course),rank=Number(x.finish_rank);
+    let courseDecisionMethod=null;
+    if(course===1){
+     if(rank===1&&winnerMethod==='逃げ')courseDecisionMethod='逃げ';
+     else if(rank>=2&&rank<=6){
+      courseDecisionMethod=winnerMethod==='差し'?'差され':winnerMethod==='まくり'?'まくられ':winnerMethod==='まくり差し'?'まくり差され':null;
+     }
+    }else if(rank===1&&['逃げ','差し','まくり','まくり差し'].includes(winnerMethod)){
+     courseDecisionMethod=winnerMethod;
+    }
+    return {...x,course_decision_method:courseDecisionMethod};
+   });
+  }catch(error){
+   console.warn('決まり手のレース単位照合に失敗:',error);
+   panel.innerHTML='<p class="frame-info-loading">決まり手履歴の照合に失敗しました。再読み込みしてください。</p>';return;
+  }
+ }else{
+  records=records.map(x=>({...x,course_decision_method:x.actual_course===1?(x.finish_rank===1?'逃げ':null):x.finish_rank===1?x.decision_method:null}));
+ }
  const makeByReg=()=>new Map(regs.map(reg=>[reg,records.filter(x=>x.racer_registration_no===reg).sort((a,b)=>String(b.race_date).localeCompare(String(a.race_date))||Number(b.race_no)-Number(a.race_no))]));
  let byReg=makeByReg(),gradeBackfillDone=records.length>0&&records.every(x=>x.grade_number!==null&&x.grade_number!==undefined);
  let mainPeriod='recent10',entryMode='frame',method='all',lowerPeriod='recent10';
@@ -2439,8 +2471,8 @@ async function renderRaceFrameInfo({race,venue,date,panel}){
    const arr=periodItems(r.reg,r.lane,methodPeriod,entryMode,'all',course);
    const n=arr.length, count=fn=>arr.filter(fn).length;
    const values=course===1
-    ?[count(x=>x.decision_method==='逃げ'&&Number(x.finish_rank)===1),count(x=>x.decision_method==='差し'&&Number(x.finish_rank)!==1),count(x=>x.decision_method==='まくり'&&Number(x.finish_rank)!==1),count(x=>x.decision_method==='まくり差し'&&Number(x.finish_rank)!==1)]
-    :[count(x=>x.decision_method==='逃げ'),count(x=>x.decision_method==='差し'&&Number(x.finish_rank)===1),count(x=>x.decision_method==='まくり'&&Number(x.finish_rank)===1),count(x=>x.decision_method==='まくり差し'&&Number(x.finish_rank)===1)];
+    ?[count(x=>x.course_decision_method==='逃げ'),count(x=>x.course_decision_method==='差され'),count(x=>x.course_decision_method==='まくられ'),count(x=>x.course_decision_method==='まくり差され')]
+    :[count(x=>x.course_decision_method==='逃げ'),count(x=>x.course_decision_method==='差し'),count(x=>x.course_decision_method==='まくり'),count(x=>x.course_decision_method==='まくり差し')];
    return {r,course,n,values};
   }).sort((a,b)=>a.course-b.course);
   const table=(items,labels)=>'<div class="frame-info-table-wrap"><table class="frame-info-table"><thead><tr><th>枠</th><th>進入</th><th>レーサー</th>'+labels.map(x=>'<th>'+x+'</th>').join('')+'<th>出走回数</th></tr></thead><tbody>'+items.map(({r,course,n,values})=>'<tr><td><span class="lane l'+r.lane+'">'+r.lane+'</span></td><td>'+course+'コース</td><td class="frame-info-racer">'+esc(r.name)+'<br><span class="small muted">'+esc(r.reg)+'</span></td>'+values.map(v=>'<td>'+(n?(v/n*100).toFixed(1)+'%':'—')+'<br><span class="small muted">('+v+'回)</span></td>').join('')+'<td>'+n+'回</td></tr>').join('')+'</tbody></table></div>';
