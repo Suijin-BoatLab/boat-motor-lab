@@ -586,6 +586,24 @@ table{min-width:520px}
 .race-odds-reference .race-odds-note{padding:10px;font-size:11px}
 
 .race-odds-reference .race-odds-refresh{border:1px solid #cbd5e1;border-radius:16px;background:#fff;color:#243044;padding:5px 11px;font-size:11px;font-weight:800;white-space:nowrap}.race-odds-reference .race-odds-refresh:disabled{opacity:.55}
+
+/* Official race-site layout for non-trifecta odds */
+.race-odds-reference .race-odds-simple-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;background:#fff;gap:0}
+.race-odds-reference .race-odds-simple-card{min-width:0;border:1px solid #dfe4eb;background:#fff}
+.race-odds-reference .race-odds-simple-title{min-height:34px;display:flex;align-items:center;justify-content:center;padding:5px 4px;font-size:13px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.race-odds-reference .race-odds-simple-rows{padding:0 0 1px}
+.race-odds-reference .race-odds-simple-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(58px,1fr);min-height:38px;border-top:1px solid #dfe4eb}
+.race-odds-reference .race-odds-simple-combo{display:flex;align-items:stretch;min-width:0}
+.race-odds-reference .race-odds-simple-combo .odds-lane-chip{display:flex;align-items:center;justify-content:center;flex:1 1 0;min-width:0;font-weight:900;border-right:1px solid #dfe4eb}
+.race-odds-reference .race-odds-simple-value{display:flex;align-items:center;justify-content:flex-end;padding:0 8px;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.race-odds-reference .race-odds-section-title{font-size:17px;font-weight:900;margin:16px 0 7px;padding:0 2px;color:#202b3b}
+.race-odds-reference .race-odds-win-table{width:100%;background:#fff;border-top:1px solid #dfe4eb}
+.race-odds-reference .race-odds-win-head,.race-odds-reference .race-odds-win-row{display:grid;grid-template-columns:44px minmax(0,1.5fr) minmax(55px,1fr) minmax(70px,1fr);align-items:center;text-align:center;min-height:46px;border-bottom:1px solid #dfe4eb}
+.race-odds-reference .race-odds-win-head{font-weight:900;color:#68758a;background:#f3f5f8}
+.race-odds-reference .race-odds-win-row>*{padding:8px 4px;min-width:0}
+.race-odds-reference .race-odds-win-row b{color:#326fc0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.race-odds-reference .race-odds-win-lane{height:100%;display:flex;align-items:center;justify-content:center;font-weight:900}
+@media(max-width:600px){.race-odds-reference .race-odds-simple-title{font-size:12px}.race-odds-reference .race-odds-simple-row{min-height:40px}.race-odds-reference .race-odds-simple-value{padding:0 6px;font-size:12px}.race-odds-reference .race-odds-win-head,.race-odds-reference .race-odds-win-row{grid-template-columns:38px minmax(0,1.35fr) minmax(48px,.8fr) minmax(64px,1fr);font-size:12px}}
 </style>
 </head>
 <body>
@@ -2967,11 +2985,48 @@ async function renderVenueRaceCards(){
     const groups=comboList(type),tables=payload.tables||[];
     const labels=type==='2tf'?['2連単','2連複']:type==='tf'?['単勝','複勝']:[type==='3f'?'3連複':'拡連複'];
     const all=[];
-    const html=groups.map((combos,i)=>{
-     const rows=combos.map((combo,j)=>({combo,odds:tables[i]?.values?.[j]??'—'}));all.push(...rows);
-     return '<h3 style="margin:12px 0 6px">'+labels[i]+'</h3>'+drawOddsRows(rows,activeOddsView);
-    }).join('');
-    activeOddsRows=all;const host=box.querySelector('.race-odds-scroll');if(host)host.innerHTML=html||'<p class="home-sub">オッズデータがありません。</p>';
+    const sortRows=rows=>{
+     const list=[...rows];
+     if(activeOddsView==='popular')list.sort((a,b)=>(oddsNumber(a.odds)??Infinity)-(oddsNumber(b.odds)??Infinity));
+     if(activeOddsView==='high')list.sort((a,b)=>(oddsNumber(b.odds)??-Infinity)-(oddsNumber(a.odds)??-Infinity));
+     return list;
+    };
+    const laneChip=(lane)=>'<span class="odds-lane-chip race-odds-l'+lane+'">'+lane+'</span>';
+    const renderLaneGrid=(rows,heading)=>{
+     const byLane=new Map();
+     rows.forEach(row=>{const nums=String(row.combo).split('-').map(Number);const first=nums[0];if(!byLane.has(first))byLane.set(first,[]);byLane.get(first).push(row);});
+     const cards=[...byLane.entries()].sort((a,b)=>a[0]-b[0]).map(([first,items])=>{
+      const racer=raceRacers[String(first)]||{},name=racer.name||racer.racer_name||racer.player_name||'';
+      const body=sortRows(items).map(row=>{
+       const nums=String(row.combo).split('-').map(Number).slice(1);
+       return '<div class="race-odds-simple-row"><div class="race-odds-simple-combo">'+nums.map(laneChip).join('')+'</div><div class="race-odds-simple-value">'+escapeRaceText(row.odds||'—')+'</div></div>';
+      }).join('');
+      return '<section class="race-odds-simple-card"><div class="race-odds-simple-title race-odds-l'+first+'">'+first+'.'+escapeRaceText(name)+'</div><div class="race-odds-simple-rows">'+body+'</div></section>';
+     }).join('');
+     return (heading?'<h3 class="race-odds-section-title">'+heading+'</h3>':'')+'<div class="race-odds-simple-grid">'+cards+'</div>';
+    };
+    const renderWinPlace=(tables)=>{
+     const win=tables[0]?.values||[],place=tables[1]?.values||[];
+     return '<div class="race-odds-win-table"><div class="race-odds-win-head"><span>枠</span><span>レーサー</span><span>単勝</span><span>複勝</span></div>'+Array.from({length:6},(_,i)=>{
+      const lane=i+1,r=raceRacers[String(lane)]||{},name=r.name||r.racer_name||r.player_name||'—';
+      return '<div class="race-odds-win-row"><span class="race-odds-win-lane race-odds-l'+lane+'">'+lane+'</span><b>'+escapeRaceText(name)+'</b><span>'+escapeRaceText(win[i]??'—')+'</span><span>'+escapeRaceText(place[i]??'—')+'</span></div>';
+     }).join('')+'</div>';
+    };
+    let html='';
+    if(type==='tf')html=renderWinPlace(tables);
+    else if(type==='2tf'){
+     const rows1=(groups[0]||[]).map((combo,j)=>({combo,odds:tables[0]?.values?.[j]??'—'}));
+     const rows2=(groups[1]||[]).map((combo,j)=>({combo,odds:tables[1]?.values?.[j]??'—'}));
+     all.push(...rows1,...rows2);
+     html=renderLaneGrid(rows1,'2連単')+renderLaneGrid(rows2,'2連複');
+    }else{
+     const rows=(groups[0]||[]).map((combo,j)=>({combo,odds:tables[0]?.values?.[j]??'—'}));
+     all.push(...rows);html=renderLaneGrid(rows,labels[0]);
+    }
+    if(type==='tf')all.push(...(groups[0]||[]).map((combo,j)=>({combo,odds:tables[0]?.values?.[j]??'—'})));
+    activeOddsRows=all;
+    const host=box.querySelector('.race-odds-scroll');
+    if(host)host.innerHTML=html||'<p class="home-sub">オッズデータがありません。</p>';
    };
    const loadOddsType=async(type)=>{
     activeOddsType=type;
