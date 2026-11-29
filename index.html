@@ -2979,6 +2979,15 @@ async function renderVenueRaceCards(){
     return [[]];
    };
    const oddsNumber=(v)=>{const m=String(v??'').match(/[0-9]+(?:\\.[0-9]+)?/g);return m?.length?m.reduce((s,x)=>s+Number(x),0)/m.length:null;};
+   const drawOddsLaneCards=(rows)=>{
+    const byLane=new Map();
+    rows.forEach(row=>{const nums=String(row.combo).split('-').map(Number),first=nums[0];if(!byLane.has(first))byLane.set(first,[]);byLane.get(first).push(row);});
+    return '<div class="race-odds-simple-grid">'+[...byLane.entries()].sort((a,b)=>a[0]-b[0]).map(([first,items])=>{
+     const racer=raceRacers[String(first)]||{},name=racer.name||racer.racer_name||racer.player_name||'';
+     const body=items.map(row=>{const nums=String(row.combo).split('-').map(Number).slice(1);return '<div class="race-odds-simple-row"><div class="race-odds-simple-combo">'+nums.map(lane=>'<span class="odds-lane-chip race-odds-l'+lane+'">'+lane+'</span>').join('')+'</div><div class="race-odds-simple-value">'+escapeRaceText(row.odds||'—')+'</div></div>';}).join('');
+     return '<section class="race-odds-simple-card"><div class="race-odds-simple-title race-odds-l'+first+'">'+first+'.'+escapeRaceText(name)+'</div><div class="race-odds-simple-rows">'+body+'</div></section>';
+    }).join('')+'</div>';
+   };
    const drawOddsRows=(rows,view)=>{
     let list=[...rows];
     if(view==='popular')list.sort((a,b)=>(oddsNumber(a.odds)??Infinity)-(oddsNumber(b.odds)??Infinity));
@@ -3055,7 +3064,7 @@ async function renderVenueRaceCards(){
      const rows=[...box.querySelectorAll('.race-odds-value[data-combo]')].map(el=>({combo:el.dataset.combo,odds:el.textContent.trim()})).filter(x=>x.odds&&x.odds!=='—');
      if(activeOddsView==='normal'){const host=box.querySelector('.race-odds-scroll');if(host)host.innerHTML=laneTables;return;}
      if(activeOddsView==='combined'||activeOddsView==='formation'){const host=box.querySelector('.race-odds-scroll');if(host)host.innerHTML='<p class="home-sub">この表示方法は次の更新で対応します。</p>';return;}
-     const host=box.querySelector('.race-odds-scroll');if(host)host.innerHTML=drawOddsRows(rows,activeOddsView);return;
+     const sorted=[...rows];if(activeOddsView==='popular')sorted.sort((a,b)=>(oddsNumber(a.odds)??Infinity)-(oddsNumber(b.odds)??Infinity));if(activeOddsView==='high')sorted.sort((a,b)=>(oddsNumber(b.odds)??-Infinity)-(oddsNumber(a.odds)??-Infinity));const host=box.querySelector('.race-odds-scroll');if(host){host.dataset.oddsType='3t';host.innerHTML=drawOddsLaneCards(sorted);}return;
     }
     if(typePayloads[activeOddsType])renderOtherOdds(activeOddsType,typePayloads[activeOddsType]);
    };});
