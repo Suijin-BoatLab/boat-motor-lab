@@ -3092,7 +3092,7 @@ async function renderVenueRaceCards(){
      all.push(...rows1,...rows2);
      html=renderLaneGrid(rows1,'2連単')+'<h3 class="race-odds-section-title">2連複</h3>'+renderRacerRoster()+renderFullWidthGroups(rows2,1);
     }else{
-     const rows=(groups[0]||[]).map((combo,j)=>({combo,odds:tables[0]?.values?.[j]??'—'}));
+     const rows=type==='3f'&&Array.isArray(tables[0]?.items)?tables[0].items.map(item=>({combo:item.combo,odds:item.odds??'—'})):(groups[0]||[]).map((combo,j)=>({combo,odds:tables[0]?.values?.[j]??'—'}));
      all.push(...rows);
      html=type==='3f'?renderTrioOfficialGrid(rows):renderFullWidthGroups(rows,1);
     }
