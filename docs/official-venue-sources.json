@@ -159,24 +159,60 @@
       "code": 9,
       "name": "津",
       "home": "https://www.boatrace-tsu.com",
-      "adapter_status": "pending_audit",
-      "verified_endpoints": null,
+      "adapter_status": "endpoint_confirmed_limited",
+      "verified_endpoints": {
+        "score_rate": "https://www.boatrace-tsu.com/modules/raceinfo/?page=index_tokutenrank",
+        "fields": [
+          "順位",
+          "登録番号",
+          "選手名",
+          "級別",
+          "支部",
+          "得点率",
+          "得点",
+          "減点",
+          "出走回数",
+          "節間成績",
+          "早見",
+          "備考"
+        ],
+        "update": "レース終了時更新。ただし得点率と備考は最終日前日までの更新との注記あり。"
+      },
       "enabled": false
     },
     {
       "code": 10,
       "name": "三国",
       "home": "https://www.boatrace-mikuni.jp",
-      "adapter_status": "pending_audit",
-      "verified_endpoints": null,
+      "adapter_status": "endpoint_confirmed_limited",
+      "verified_endpoints": {
+        "score_rate": "https://www.boatrace-mikuni.jp/modules/raceinfo/?page=index_tokutenrank",
+        "fields": [
+          "順位",
+          "級別",
+          "登録番号",
+          "選手名",
+          "支部",
+          "得点率",
+          "得点",
+          "減点",
+          "出走回数",
+          "節間成績",
+          "備考"
+        ],
+        "note": "ページに予選最終日終了時点のデータと表示。得点率・備考は予選最終日時点。レース終了毎に更新の注記もあるため、最終節データとして扱う。"
+      },
       "enabled": false
     },
     {
       "code": 11,
       "name": "びわこ",
       "home": "https://www.boatrace-biwako.jp",
-      "adapter_status": "pending_audit",
-      "verified_endpoints": null,
+      "adapter_status": "endpoint_confirmed_limited",
+      "verified_endpoints": {
+        "score_rate": "https://www.boatrace-biwako.jp/modules/raceinfo/?page=index_tokutenrank",
+        "note": "公式トップページに得点率ランキングあり。確認時はSGオーシャンカップ開催中、予選最終日までの表示との注記。一般節での更新条件は別途要検証。"
+      },
       "enabled": false
     },
     {
@@ -217,32 +253,69 @@
       "code": 14,
       "name": "鳴門",
       "home": "https://www.n14.jp",
-      "adapter_status": "pending_audit",
-      "verified_endpoints": null,
+      "adapter_status": "endpoint_confirmed_limited",
+      "verified_endpoints": {
+        "score_rate": "https://www.n14.jp/modules/raceinfo/?page=index_tokutenrank",
+        "fields": [
+          "順位",
+          "登番",
+          "選手名",
+          "級別",
+          "得点率",
+          "得点",
+          "減点",
+          "出走回数",
+          "節間成績"
+        ],
+        "note": "予選最終日終了時点のデータを表示。レース終了毎に更新との注記あり。"
+      },
       "enabled": false
     },
     {
       "code": 15,
       "name": "丸亀",
       "home": "https://www.marugameboat.jp",
-      "adapter_status": "pending_audit",
-      "verified_endpoints": null,
+      "adapter_status": "endpoint_confirmed",
+      "verified_endpoints": {
+        "score_rate": "https://www.marugameboat.jp/asp/htmlmade/marugame/rank/rank.htm",
+        "fields": [
+          "順位",
+          "登録番号",
+          "選手名",
+          "支部",
+          "級別",
+          "得点率",
+          "得点",
+          "減点",
+          "計",
+          "出走回数",
+          "節間成績",
+          "本日出走"
+        ],
+        "update": "当日第Nレース終了時点と表示。"
+      },
       "enabled": false
     },
     {
       "code": 16,
       "name": "児島",
       "home": "https://www.kojimaboat.jp",
-      "adapter_status": "pending_audit",
-      "verified_endpoints": null,
+      "adapter_status": "endpoint_confirmed",
+      "verified_endpoints": {
+        "score_rate": "https://www.kojimaboat.jp/asp/htmlmade/kojima/rank/rank.htm",
+        "note": "公式サイトの得点ランキングページを確認。表の全項目と更新時刻は実装前に別途検証。"
+      },
       "enabled": false
     },
     {
       "code": 17,
       "name": "宮島",
       "home": "https://www.boatrace-miyajima.com",
-      "adapter_status": "pending_audit",
-      "verified_endpoints": null,
+      "adapter_status": "endpoint_redirect_nonrace",
+      "verified_endpoints": {
+        "score_rate": "https://www.boatrace-miyajima.com/yosen_point_rank.html",
+        "note": "公式サイトに予選得点率ランキングのリンクあり。非開催時は非開催表示ページへリダイレクトするため、開催中の実データ取得を別途確認。"
+      },
       "enabled": false
     },
     {
@@ -294,8 +367,11 @@
       "code": 21,
       "name": "芦屋",
       "home": "https://www.boatrace-ashiya.com",
-      "adapter_status": "pending_audit",
-      "verified_endpoints": null,
+      "adapter_status": "endpoint_confirmed_sample_empty",
+      "verified_endpoints": {
+        "score_rate": "https://www.boatrace-ashiya.com/modules/raceinfo/?page=index_tokutenrank",
+        "note": "公式の得点率ランキングページを確認。確認時は次節開催待ちでデータ非掲載。"
+      },
       "enabled": false
     },
     {
