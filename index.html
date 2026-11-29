@@ -780,6 +780,10 @@ html,body{max-width:100%;overflow-x:hidden!important;}
 .race-preview-panel [data-preview-pane="original"] .race-preview-table{table-layout:fixed!important;}
 .race-preview-panel .race-preview-table .original-rank-first{background:#ffe0d8!important;color:#9b3023!important;font-weight:900!important;box-shadow:inset 0 0 0 1px #f2a99c;}
 .race-preview-panel .race-preview-table .original-rank-second{background:#fff0b8!important;color:#755400!important;font-weight:900!important;box-shadow:inset 0 0 0 1px #f0d477;}
+
+/* Rank highlights for official pre-race exhibition and start timing. */
+.race-preview-panel [data-preview-pane="official"] .race-preview-table td.preview-rank-first{background:#fbe1da!important;color:#963b2c!important;font-weight:900!important;box-shadow:inset 0 0 0 1px #efb2a5;}
+.race-preview-panel [data-preview-pane="official"] .race-preview-table td.preview-rank-second{background:#fff0bd!important;color:#765711!important;font-weight:900!important;box-shadow:inset 0 0 0 1px #efd77c;}
 </style>
 </head>
 <body>
@@ -3168,6 +3172,14 @@ async function renderVenueRaceCards(){
    const race=rs[String(n)]||{},base=race.racers||{},preview=race.preview||{},preR=preview.racers||{};
    const safePreview=v=>escapeRaceText(v===undefined||v===null||v===''?'—':String(v));
    const fmtPreview=v=>v===undefined||v===null||v===''?'—':Number.isFinite(Number(v))?Number(v).toFixed(2):safePreview(v);
+   const rankClass=(value,values)=>{
+    if(value===undefined||value===null||value===''||!Number.isFinite(Number(value)))return '';
+    const sorted=[...new Set(values.filter(v=>v!==undefined&&v!==null&&v!==''&&Number.isFinite(Number(v))).map(Number))].sort((a,b)=>a-b);
+    const rank=sorted.indexOf(Number(value));
+    return rank===0?' preview-rank-first':rank===1?' preview-rank-second':'';
+   };
+   const exhibitionValues=Array.from({length:6},(_,i)=>{const p=base[String(i+1)]||{},pr=preR[String(i+1)]||{};return pr.exhibition_time??p.exhibition_time;});
+   const startValues=Array.from({length:6},(_,i)=>(preR[String(i+1)]||{}).start_timing);
    const previewRows=Array.from({length:6},(_,i)=>{
     const lane=i+1,p=base[String(lane)]||{},pr=preR[String(lane)]||{};
     const name=p.name||p.racer_name||p.player_name||'—';
@@ -3176,13 +3188,13 @@ async function renderVenueRaceCards(){
     const propeller=pr.propeller??p.propeller;
     const parts=Array.isArray(pr.parts)?pr.parts.map(partLabel).join('・'):Array.isArray(p.parts)?p.parts.map(partLabel).join('・'):(pr.parts||p.parts||'');
     const propellerText=[propeller,parts].filter(x=>x!==undefined&&x!==null&&String(x).trim()!=='').map(safePreview).join(' / ')||'—';
-    return '<tr><th class="racecard-lane l'+lane+'">'+lane+'</th><td class="preview-racer-name">'+safePreview(name)+'</td><td>'+fmtPreview(exhibition)+'</td><td>'+safePreview(tilt===undefined||tilt===null||tilt===''?'—':tilt)+'</td><td>'+propellerText+'</td></tr>';
+    return '<tr><th class="racecard-lane l'+lane+'">'+lane+'</th><td class="preview-racer-name">'+safePreview(name)+'</td><td class="'+rankClass(exhibition,exhibitionValues)+'">'+fmtPreview(exhibition)+'</td><td>'+safePreview(tilt===undefined||tilt===null||tilt===''?'—':tilt)+'</td><td>'+propellerText+'</td></tr>';
    }).join('');
    const startRows=Array.from({length:6},(_,i)=>{
     const lane=i+1,pr=preR[String(lane)]||{};
     const course=pr.exhibition_course??pr.course_number??pr.course??pr.entry_course;
     const st=pr.start_timing;
-    return '<tr><th class="racecard-lane l'+lane+'">'+lane+'</th><td>'+safePreview(course===undefined||course===null||course===''?'—':course)+'</td><td>'+safePreview(st===undefined||st===null||st===''?'—':formatST(st))+'</td></tr>';
+    return '<tr><th class="racecard-lane l'+lane+'">'+lane+'</th><td>'+safePreview(course===undefined||course===null||course===''?'—':course)+'</td><td class="'+rankClass(st,startValues)+'">'+safePreview(st===undefined||st===null||st===''?'—':formatST(st))+'</td></tr>';
    }).join('');
    const wind=windLabel(preview.wind_direction_number)||'—';
    const weather=weatherLabel(preview.weather_number)||'—';
