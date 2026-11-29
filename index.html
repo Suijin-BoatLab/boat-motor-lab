@@ -597,6 +597,16 @@ table{min-width:520px}
 .race-odds-reference .race-odds-simple-combo{display:flex;align-items:stretch;min-width:0}
 .race-odds-reference .race-odds-simple-combo .odds-lane-chip{display:flex;align-items:center;justify-content:center;flex:1 1 0;min-width:0;font-weight:900;border-right:1px solid #d5d9df}
 .race-odds-reference .race-odds-simple-value{display:flex;align-items:center;justify-content:flex-end;padding:0 10px;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.race-odds-reference .race-odds-trio-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:0;width:100%;border:1px solid #315a9c;background:#fff;box-sizing:border-box}
+.race-odds-reference .race-odds-trio-group{display:block;min-width:0;width:100%;border:1px solid #d5d9df;box-sizing:border-box}
+.race-odds-reference .race-odds-trio-title{display:flex;align-items:center;justify-content:center;min-height:42px;padding:6px 4px;font-size:15px;font-weight:900;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.race-odds-reference .race-odds-trio-rows{display:block;width:100%}
+.race-odds-reference .race-odds-trio-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(58px,.95fr);min-height:42px;border-top:1px solid #d5d9df;box-sizing:border-box}
+.race-odds-reference .race-odds-trio-row .odds-lane-chip{display:flex;align-items:center;justify-content:center;min-width:0;font-size:16px;font-weight:900;border-right:1px solid #d5d9df}
+.race-odds-reference .race-odds-trio-value{display:flex;align-items:center;justify-content:flex-end;min-width:0;padding:0 8px;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.race-odds-reference .race-odds-trio-title.race-odds-l1{color:#202a39}
+.race-odds-reference .race-odds-trio-title.race-odds-l5{color:#202124}
+@media(max-width:600px){.race-odds-reference .race-odds-trio-title{min-height:40px;font-size:12px;padding:5px 2px}.race-odds-reference .race-odds-trio-row{min-height:40px}.race-odds-reference .race-odds-trio-row .odds-lane-chip{font-size:14px}.race-odds-reference .race-odds-trio-value{padding:0 5px;font-size:12px}}
 .race-odds-reference .race-odds-full-list{display:block!important;width:100%;border:1px solid #315a9c;background:#fff}
 .race-odds-reference .race-odds-full-group{display:block;width:100%;border-bottom:1px solid #d5d9df}
 .race-odds-reference .race-odds-full-title{display:flex;align-items:center;justify-content:center;min-height:42px;padding:6px 8px;font-size:16px;font-weight:900;text-align:center}
@@ -3048,6 +3058,21 @@ async function renderVenueRaceCards(){
       return '<div class="race-odds-roster-item"><span class="race-odds-win-lane race-odds-l'+lane+'">'+lane+'</span><b class="race-odds-roster-name">'+escapeRaceText(name)+'</b><span class="race-odds-roster-class">'+escapeRaceText(rank)+'</span></div>';
      }).join('')+'</div>';
     };
+    const renderTrioOfficialGrid=(rows)=>{
+     const byFirst=new Map();
+     rows.forEach(row=>{
+      const nums=String(row.combo).split('-').map(Number);
+      if(nums.length!==3||nums.some(x=>!Number.isInteger(x)||x<1||x>6)||new Set(nums).size!==3)return;
+      const first=nums[0];
+      if(!byFirst.has(first))byFirst.set(first,[]);
+      byFirst.get(first).push({combo:row.combo,nums,odds:row.odds});
+     });
+     return '<div class="race-odds-trio-grid">'+[...byFirst.entries()].sort((a,b)=>a[0]-b[0]).map(([first,items])=>{
+      const racer=raceRacers[String(first)]||{},name=racer.name||racer.racer_name||racer.player_name||'—';
+      const body=items.map(row=>'<div class="race-odds-trio-row"><span class="odds-lane-chip race-odds-l'+row.nums[1]+'">'+row.nums[1]+'</span><span class="odds-lane-chip race-odds-l'+row.nums[2]+'">'+row.nums[2]+'</span><span class="race-odds-trio-value">'+escapeRaceText(row.odds??'—')+'</span></div>').join('');
+      return '<section class="race-odds-trio-group"><div class="race-odds-trio-title race-odds-l'+first+'">'+first+'.'+escapeRaceText(name)+'</div><div class="race-odds-trio-rows">'+body+'</div></section>';
+     }).join('')+'</div>';
+    };
     const renderFullWidthGroups=(rows,comboCount)=>{
      const byLane=new Map();
      rows.forEach(row=>{const nums=String(row.combo).split('-').map(Number);const first=nums[0];if(!byLane.has(first))byLane.set(first,[]);byLane.get(first).push({...row,nums});});
@@ -3069,7 +3094,7 @@ async function renderVenueRaceCards(){
     }else{
      const rows=(groups[0]||[]).map((combo,j)=>({combo,odds:tables[0]?.values?.[j]??'—'}));
      all.push(...rows);
-     html=type==='3f'?renderFullWidthGroups(rows,2):renderFullWidthGroups(rows,1);
+     html=type==='3f'?renderTrioOfficialGrid(rows):renderFullWidthGroups(rows,1);
     }
     if(type==='tf')all.push(...(groups[0]||[]).map((combo,j)=>({combo,odds:tables[0]?.values?.[j]??'—'})));
     activeOddsRows=all;
