@@ -597,13 +597,13 @@ table{min-width:520px}
 .race-odds-reference .race-odds-simple-combo{display:flex;align-items:stretch;min-width:0}
 .race-odds-reference .race-odds-simple-combo .odds-lane-chip{display:flex;align-items:center;justify-content:center;flex:1 1 0;min-width:0;font-weight:900;border-right:1px solid #d5d9df}
 .race-odds-reference .race-odds-simple-value{display:flex;align-items:center;justify-content:flex-end;padding:0 10px;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
-.race-odds-reference .race-odds-trio-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:0;width:100%;border:1px solid #315a9c;background:#fff;box-sizing:border-box}
-.race-odds-reference .race-odds-trio-group{display:block;min-width:0;width:100%;border:1px solid #d5d9df;box-sizing:border-box}
-.race-odds-reference .race-odds-trio-title{display:flex;align-items:center;justify-content:center;min-height:42px;padding:6px 4px;font-size:15px;font-weight:900;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.race-odds-reference .race-odds-trio-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-flow:row!important;align-items:start;width:100%;gap:0;border:1px solid #315a9c;background:#fff;box-sizing:border-box}
+.race-odds-reference .race-odds-trio-group{display:block!important;grid-column:auto!important;min-width:0!important;width:100%!important;max-width:100%!important;border:1px solid #d5d9df;box-sizing:border-box}
+.race-odds-reference .race-odds-trio-title{display:flex;align-items:center;justify-content:center;min-height:29px;padding:3px 3px;font-size:12px;font-weight:900;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .race-odds-reference .race-odds-trio-rows{display:block;width:100%}
-.race-odds-reference .race-odds-trio-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(58px,.95fr);min-height:42px;border-top:1px solid #d5d9df;box-sizing:border-box}
-.race-odds-reference .race-odds-trio-row .odds-lane-chip{display:flex;align-items:center;justify-content:center;min-width:0;font-size:16px;font-weight:900;border-right:1px solid #d5d9df}
-.race-odds-reference .race-odds-trio-value{display:flex;align-items:center;justify-content:flex-end;min-width:0;padding:0 8px;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.race-odds-reference .race-odds-trio-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(48px,.9fr);min-height:27px;border-top:1px solid #d5d9df;box-sizing:border-box}
+.race-odds-reference .race-odds-trio-row .odds-lane-chip{display:flex;align-items:center;justify-content:center;min-width:0;font-size:12px;font-weight:900;border-right:1px solid #d5d9df}
+.race-odds-reference .race-odds-trio-value{display:flex;align-items:center;justify-content:flex-end;min-width:0;padding:0 4px;font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .race-odds-reference .race-odds-trio-title.race-odds-l1{color:#202a39}
 .race-odds-reference .race-odds-trio-title.race-odds-l5{color:#202124}
 @media(max-width:600px){.race-odds-reference .race-odds-trio-title{min-height:40px;font-size:12px;padding:5px 2px}.race-odds-reference .race-odds-trio-row{min-height:40px}.race-odds-reference .race-odds-trio-row .odds-lane-chip{font-size:14px}.race-odds-reference .race-odds-trio-value{padding:0 5px;font-size:12px}}
