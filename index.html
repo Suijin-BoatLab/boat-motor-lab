@@ -3224,11 +3224,11 @@ async function renderVenueRaceCards(){
       const response=await fetch(endpoint+refreshQuery,{method:'GET',cache:force?'no-store':'default',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Accept:'application/json'}});
       const payload=await response.json().catch(()=>({}));
       if(!response.ok||!payload.success)throw new Error(payload.error||('取得エラー '+response.status));
-      if(oddsViewRequestSeq!==oddsTypeRequestSeq||activeOddsType!=='3t')return;
       const oddsMap=payload.odds?.trifecta||{};
-      applyOfficialOdds(oddsMap);
+      // 画面を離れた後に届いた応答もキャッシュには保存する。DOM反映だけを最新選択に限定する。
       saveOddsCache(oddsMap);
-      if(activeOddsType==='3t'&&activeOddsView!=='normal'){
+      if(oddsViewRequestSeq===oddsTypeRequestSeq&&activeOddsType==='3t')applyOfficialOdds(oddsMap);
+      if(oddsViewRequestSeq===oddsTypeRequestSeq&&activeOddsType==='3t'&&activeOddsView!=='normal'){
        const host=box.querySelector('.race-odds-scroll');
        if(host){host.dataset.oddsType='3t';host.classList.add('is-popular');host.innerHTML=drawOddsRanking(drawTrifectaRows(),activeOddsView==='high');}
       }
@@ -3478,8 +3478,10 @@ async function renderVenueRaceCards(){
       }
      }
      await loadOfficialOdds();
-     // 通信中に別券種へ移動していた場合、古い応答で盤面を上書きさせない。
+     // 先行通信が別券種への移動中に完了していた場合も、保存された最新値から復元する。
      if(requestSeq!==oddsTypeRequestSeq||activeOddsType!=='3t')return;
+     const latestOddsCache=readOddsCache();
+     if(latestOddsCache?.odds)officialOddsMap=latestOddsCache.odds;
      if(host&&activeOddsView==='normal')applyOfficialOdds(officialOddsMap);
      else if(host&&(activeOddsView==='popular'||activeOddsView==='high')){
       host.classList.add('is-popular');
