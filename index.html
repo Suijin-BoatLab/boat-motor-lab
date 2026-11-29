@@ -723,6 +723,27 @@ table{min-width:520px}
  border-bottom-width:1px!important;
 }
 
+
+/* Compact expanded quinella odds rows; scoped only to 拡連複 (type k). */
+.race-odds-reference .race-odds-scroll[data-odds-type="k"] .race-odds-full-body{
+ grid-auto-rows:20px!important;
+}
+.race-odds-reference .race-odds-scroll[data-odds-type="k"] .race-odds-full-row{
+ height:20px!important;min-height:20px!important;
+}
+.race-odds-reference .race-odds-scroll[data-odds-type="k"] .race-odds-full-values{
+ grid-template-rows:repeat(var(--row-count),20px)!important;
+}
+.race-odds-reference .race-odds-scroll[data-odds-type="k"] .race-odds-full-first{
+ font-size:13px!important;
+}
+.race-odds-reference .race-odds-scroll[data-odds-type="k"] .race-odds-full-row .odds-lane-chip{
+ font-size:12px!important;
+}
+.race-odds-reference .race-odds-scroll[data-odds-type="k"] .race-odds-full-value{
+ padding:0 6px!important;font-size:12px!important;line-height:1!important;
+}
+
 </style>
 </head>
 <body>
