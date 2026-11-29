@@ -2934,7 +2934,18 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
  }
 
  days.sort((a,b)=>a.dayNo-b.dayNo);
- const stats=new Map(),points={1:10,2:8,3:6,4:4,5:2,6:1};
+ const stats=new Map();
+ // レース名に応じた公式得点表。判別できないレースは一般戦の配点を使用。
+ const generalPoints={1:10,2:8,3:6,4:4,5:2,6:1};
+ const selectionPoints={1:11,2:9,3:7,4:5,5:4,6:3};
+ const dreamPoints={1:12,2:10,3:9,4:7,5:6,6:5};
+ const scoringForRace=race=>{
+  const labels=[race?.subtitle,race?.race_name,race?.race_title,race?.race_type,race?.race_class,race?.title]
+   .filter(v=>typeof v==='string').join(' ').replace(/[\\s　]/g,'');
+  if(/ドリーム|ファン選抜/.test(labels))return dreamPoints;
+  if(/特選|選抜戦|選抜/.test(labels))return selectionPoints;
+  return generalPoints;
+ };
  const ensure=(reg,name)=>{
   if(!stats.has(reg))stats.set(reg,{reg,name:name||'—',starts:0,points:0,first:0,top2:0,top3:0,st:[],exhibition:[],courses:[],places:[],precheck:null});
   return stats.get(reg);
@@ -2948,6 +2959,7 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
   for(const [rn,race] of Object.entries(day.races||{})){
    if(!sameEvent(race)||Number(race?.day_number)!==day.dayNo)continue;
    const entrants=race?.racers||{},previewRacers=race?.preview?.racers||{},results=race?.result?.racers||{};
+   const racePoints=scoringForRace(race);
    // 展示タイムは直前情報 preview.racers から取得。結果未確定の当該レースも含める。
    for(const [lane,base] of Object.entries(entrants)){
     const reg=String(base?.number||'').replace(/\D/g,'');
@@ -2967,7 +2979,7 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
     // 失格・F・L・欠場等（place_number 7以上）は0点だが、結果に記録された出走として分母に含める。
     row.starts++;
     if(place<=6){
-     row.points+=points[place]||0;
+     row.points+=racePoints[place]||0;
      if(place===1)row.first++;
      if(place<=2)row.top2++;
      if(place<=3)row.top3++;
@@ -2986,7 +2998,7 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
  const fmt=(v,d=2,suffix='')=>v===null||v===undefined?'—':Number(v).toFixed(d)+suffix;
  const rows=lanes.map(key=>{
   const p=current[key]||{},reg=String(p.number||'').replace(/\D/g,''),x=stats.get(reg)||{starts:0,points:0,first:0,top2:0,top3:0,st:[],exhibition:[],courses:[],places:[],precheck:null};
-  return {lane:Number(p.entry_number||key),name:p.name||'—',reg,rate:null,officialRank:null,st:avg(x.st),exhibition:avg(x.exhibition),precheck:null,first:pct(x.first,x.starts),top2:pct(x.top2,x.starts),top3:pct(x.top3,x.starts),course:avg(x.courses),place:avg(x.places),starts:x.starts};
+  return {lane:Number(p.entry_number||key),name:p.name||'—',reg,rate:x.starts?x.points/x.starts:null,officialRank:null,st:avg(x.st),exhibition:avg(x.exhibition),precheck:null,first:pct(x.first,x.starts),top2:pct(x.top2,x.starts),top3:pct(x.top3,x.starts),course:avg(x.courses),place:avg(x.places),starts:x.starts};
  });
  let officialScoreMeta=null;
  try{
@@ -3019,7 +3031,7 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
  ];
  const header='<thead><tr><th class="racecard-season-racer">選手</th>'+fields.map(f=>'<th>'+f.label+'</th>').join('')+'</tr></thead>';
  const body='<tbody>'+rows.map(x=>'<tr><th scope="row" class="racecard-season-racer"><span class="'+laneClass(x.lane)+'">'+x.lane+'号艇</span><span class="racecard-season-racer-name">'+escapeRaceText(x.name)+'</span><small>'+escapeRaceText(x.reg)+'</small></th>'+fields.map(f=>{const rank=f.rank?x[f.rank]:null;return '<td'+(rank===1?' class="racecard-rank-first"':rank===2?' class="racecard-rank-second"':'')+'>'+f.value(x)+'</td>';}).join('')+'</tr>').join('')+'</tbody>';
- panel.innerHTML='<div class="racecard-scroll-hint">選手名を固定して左右にスワイプできます　›</div><div class="racecard-season-scroll" tabindex="0"><table class="racecard-season-table">'+header+body+'</table></div><p class="small muted">同一シリーズ名・開催日番号で初日から第'+targetDay+'日目まで照合（取得 '+days.length+'/'+targetDay+'日）。得点率・公式順位・出走回数は各場公式ランキングを優先し、未取得時は「—」表示（独自計算で補完しません）。'+(officialScoreMeta?'公式得点率：'+escapeRaceText(officialScoreMeta.seriesName||'開催名未取得')+(officialScoreMeta.eventDay?'・'+escapeRaceText(officialScoreMeta.eventDay):'')+'／'+officialScoreMeta.count+'名'+(officialScoreMeta.updated?'／'+escapeRaceText(officialScoreMeta.updated):''):'公式得点率は未取得。掲載・取得後に自動反映します。')+' 平均STは本番STのF・Lを除外。平均展示は直前情報 preview の展示タイムを使用。前検タイムはこのAPIに項目がないため「—」です。</p>';
+ panel.innerHTML='<div class="racecard-scroll-hint">選手名を固定して左右にスワイプできます　›</div><div class="racecard-season-scroll" tabindex="0"><table class="racecard-season-table">'+header+body+'</table></div><p class="small muted">同一シリーズ名・開催日番号で初日から第'+targetDay+'日目まで照合（取得 '+days.length+'/'+targetDay+'日）。得点率・公式順位・出走回数は各場公式ランキングを優先し、選手別公式値が未取得の場合はレース種別ごとの配点で独自計算（一般戦10・8・6・4・2・1点／特選・選抜11・9・7・5・4・3点／ドリーム・ファン選抜12・10・9・7・6・5点）。'+(officialScoreMeta?'公式得点率：'+escapeRaceText(officialScoreMeta.seriesName||'開催名未取得')+(officialScoreMeta.eventDay?'・'+escapeRaceText(officialScoreMeta.eventDay):'')+'／'+officialScoreMeta.count+'名'+(officialScoreMeta.updated?'／'+escapeRaceText(officialScoreMeta.updated):''):'公式得点率は未取得。掲載・取得後に自動反映します。')+' 平均STは本番STのF・Lを除外。平均展示は直前情報 preview の展示タイムを使用。前検タイムはこのAPIに項目がないため「—」です。</p>';
 }
 async function loadRacecardSeriesHistory({date,venue,races,dayNo}){
  const statusEls=document.querySelectorAll('[id^="racecardSeriesStatus-"]');
