@@ -3450,6 +3450,9 @@ async function renderVenueRaceCards(){
     activeOddsRows=all;
     const host=box.querySelector('.race-odds-scroll');
     if(host){
+     // 3連単専用の横スクロール指定は他券種へ持ち越さない。
+     // 2連単・2連複の人気順／高配当順は上下に全幅で積み重ねる。
+     ['display','flex-direction','flex-wrap','align-items','gap','width','overflow-x','overflow-y'].forEach(property=>host.style.removeProperty(property));
      const rankedView=(type==='3f'||type==='2tf')&&(activeOddsView==='popular'||activeOddsView==='high');
      host.classList.toggle('is-popular',rankedView);
      host.dataset.oddsType=type;
