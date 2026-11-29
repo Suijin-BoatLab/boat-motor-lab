@@ -2318,21 +2318,30 @@ async function renderRaceFrameInfo({race,venue,date,panel}){
  }else{
   try{records=await loadHistory();}catch(error){console.warn('枠別情報の履歴取得に失敗:',error);panel.innerHTML='<p class="frame-info-loading">過去成績を取得できませんでした。時間をおいて再読み込みしてください。</p>';return;}
  }
- // 決まり手は1着艇側に保存されるため、対象選手の出走レースだけをレース単位で照合する。
+ // 決まり手は1着艇側に保存されるため、対象選手の出走日・開催場に属する1着艇を取得して照合する。
  if(!guestPreview){
   try{
-   const raceKeys=[...new Map(records.map(x=>[String(x.race_date)+'|'+String(x.venue_code)+'|'+String(x.race_no),{race_date:String(x.race_date),venue_code:Number(x.venue_code),race_no:Number(x.race_no)}])).values()];
+   const raceKeySet=new Set(records.map(x=>String(x.race_date)+'|'+Number(x.venue_code)+'|'+Number(x.race_no)));
+   const dates=[...new Set(records.map(x=>String(x.race_date)))].sort();
+   const venues=[...new Set(records.map(x=>Number(x.venue_code)).filter(Number.isFinite))];
    const winners=[];
-   for(let i=0;i<raceKeys.length;i+=40){
-    const batchKeys=raceKeys.slice(i,i+40);
-    const filter=batchKeys.map(k=>'and(race_date.eq.'+k.race_date+',venue_code.eq.'+k.venue_code+',race_no.eq.'+k.race_no+')').join(',');
-    const {data,error}=await cloudClient.from('historical_racer_entries').select('race_date,venue_code,race_no,decision_method').eq('user_id',cloudUser.id).eq('finish_rank',1).or(filter);
+   // .or(and(...)) の大量条件に依存せず、日付・場で絞ってから対象レースだけをローカル照合する。
+   for(let i=0;i<dates.length;i+=30){
+    const dateBatch=dates.slice(i,i+30);
+    const {data,error}=await cloudClient.from('historical_racer_entries')
+     .select('race_date,venue_code,race_no,decision_method')
+     .eq('user_id',cloudUser.id)
+     .eq('finish_rank',1)
+     .in('race_date',dateBatch)
+     .in('venue_code',venues);
     if(error)throw error;
     winners.push(...(data||[]));
    }
-   const winnerMethodByRace=new Map(winners.map(x=>[String(x.race_date)+'|'+String(x.venue_code)+'|'+String(x.race_no),x.decision_method]));
+   const winnerMethodByRace=new Map(winners
+    .filter(x=>raceKeySet.has(String(x.race_date)+'|'+Number(x.venue_code)+'|'+Number(x.race_no)))
+    .map(x=>[String(x.race_date)+'|'+Number(x.venue_code)+'|'+Number(x.race_no),x.decision_method]));
    records=records.map(x=>{
-    const key=String(x.race_date)+'|'+String(x.venue_code)+'|'+String(x.race_no);
+    const key=String(x.race_date)+'|'+Number(x.venue_code)+'|'+Number(x.race_no);
     const winnerMethod=winnerMethodByRace.get(key)||null;
     const course=Number(x.actual_course),rank=Number(x.finish_rank);
     let courseDecisionMethod=null;
