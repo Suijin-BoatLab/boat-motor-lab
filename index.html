@@ -3032,12 +3032,17 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
    const snapshotCheckedAt=parseRaceTime(data?.[0]?.source_checked_at);
    // 選択レースの締切後に取得した日次ランキングは未来の成績を含むため採用しない。
    const officialSnapshotValid=Number.isFinite(snapshotCheckedAt)&&cutoffMs!==null&&snapshotCheckedAt<=cutoffMs;
-   if(data?.length&&officialSnapshotValid){
+   if(data?.length){
     const byReg=new Map(data.map(x=>[String(x.racer_registration_no),x]));
-    rows.forEach(x=>{const official=byReg.get(x.reg);if(!official)return;x.rate=Number(official.score_rate);x.officialRank=Number(official.rank);if(official.starts_count!==null&&official.starts_count!==undefined)x.starts=Number(official.starts_count);});
+    // 公式順位は公式順位として表示。締切後取得の得点率・出走回数は未来情報の可能性があるため採用しない。
+    rows.forEach(x=>{const official=byReg.get(x.reg);if(!official)return;
+     if(official.rank!==null&&official.rank!==undefined)x.officialRank=Number(official.rank);
+     if(officialSnapshotValid){
+      if(official.score_rate!==null&&official.score_rate!==undefined)x.rate=Number(official.score_rate);
+      if(official.starts_count!==null&&official.starts_count!==undefined)x.starts=Number(official.starts_count);
+     }
+    });
     officialScoreMeta={count:data.length,seriesName:data[0].series_name,eventDay:data[0].event_day,updated:data[0].source_updated_label,checkedAt:data[0].source_checked_at};
-   }else if(data?.length){
-    officialScoreMeta={count:0,seriesName:data[0].series_name,eventDay:data[0].event_day,updated:'締切後取得のため不採用',checkedAt:data[0].source_checked_at};
    }
   }
  }catch(error){console.warn('公式得点率の取得に失敗:',error);}
