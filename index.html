@@ -2941,16 +2941,18 @@ async function renderVenueRaceCards(){
    // and stop automatically at the race's official betting cutoff.
    if(box._oddsAutoRefreshTimer){clearInterval(box._oddsAutoRefreshTimer);box._oddsAutoRefreshTimer=null;}
    const cutoffAt=race.closed_at?new Date(race.closed_at).getTime():NaN;
-   if(Number.isFinite(cutoffAt)){
+   if(Number.isFinite(cutoffAt)&&Date.now()<cutoffAt){
     box._oddsAutoRefreshTimer=setInterval(()=>{
      if(!box.isConnected){clearInterval(box._oddsAutoRefreshTimer);box._oddsAutoRefreshTimer=null;return;}
      if(Date.now()>=cutoffAt){
       clearInterval(box._oddsAutoRefreshTimer);box._oddsAutoRefreshTimer=null;
-      if(oddsStatus)oddsStatus.textContent+=' ／ 投票締切のため自動更新停止';
+      if(oddsStatus)oddsStatus.textContent+=' ／ 投票締切済み・自動更新停止';
       return;
      }
      if(!box.classList.contains('hidden')&&!document.hidden&&oddsRefresh&&!oddsRefresh.disabled)loadOfficialOdds();
     },60000);
+   }else if(oddsStatus){
+    oddsStatus.textContent+=' ／ 投票締切済み・自動更新停止';
    }
    if(!box.dataset.oddsInitialized){box.dataset.oddsInitialized='true';}
   }else{
