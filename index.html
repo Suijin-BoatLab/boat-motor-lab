@@ -2857,7 +2857,8 @@ async function renderVenueRaceCards(){
  // comes from the player master rather than the often-incomplete race-day feed.
  const profileByReg={};
  const registrationNumbers=[...new Set(Object.values(rs).flatMap(r=>Object.values(r?.racers||{}).map(p=>String(p?.number??p?.registration_number??'').replace(/\D/g,'')).filter(x=>/^\d{4}$/.test(x))))];
- if(cloudClient&&cloudUser&&registrationNumbers.length){
+ const profileLoadPromise=(async()=>{
+  if(!cloudClient||!cloudUser||!registrationNumbers.length)return;
   try{
    for(let i=0;i<registrationNumbers.length;i+=100){
     const batch=registrationNumbers.slice(i,i+100);
@@ -2870,12 +2871,25 @@ async function renderVenueRaceCards(){
      if(reg&&hometown)profileByReg[reg]=hometown;
     });
    }
+   // 出身地の補完は表示後に反映し、出走表の初回表示を待たせない。
+   $('racecardList').querySelectorAll('[data-racer-reg]').forEach(cell=>{
+    const hometown=profileByReg[cell.dataset.racerReg];
+    if(hometown){const branch=cell.dataset.branch||'—';cell.innerHTML=escapeRaceText(branch)+'<br>'+escapeRaceText(hometown);}
+   });
   }catch(error){console.warn('選手マスターの出身地を取得できませんでした:',error);}
- }
+ })();
  $('racecardVenueTitle').textContent=venue;
  const firstRace=rs[String(Object.keys(rs).sort((a,b)=>Number(a)-Number(b))[0])]||{};
- const eventDays=await getVenueEventDays(date,venue);
- const dayItems=eventDays.length?eventDays:[{date,dayNumber:Number(firstRace.day_number)||null,title:firstRace.title||firstRace.subtitle||''}];
+ const dayItems=[{date,dayNumber:Number(firstRace.day_number)||null,title:firstRace.title||firstRace.subtitle||''}];
+ // 開催日一覧は出走表の初回描画を止めない。取得できたら後から選択肢を更新する。
+ getVenueEventDays(date,venue).then(eventDays=>{
+  if(homeVenue!==venue||$('homeDate').value!==date||!eventDays.length)return;
+  $('racecardDaySelect').innerHTML=eventDays.map(item=>{
+   const d=new Date(item.date+'T12:00:00'),weekday=['日','月','火','水','木','金','土'][d.getDay()];
+   const label=(d.getMonth()+1)+'月'+d.getDate()+'日（'+weekday+'）'+(item.dayNumber?' '+item.dayNumber+'日目':'');
+   return '<option value="'+item.date+'" '+(item.date===date?'selected':'')+'>'+escapeRaceText(label)+'</option>';
+  }).join('');
+ }).catch(error=>console.warn('開催日一覧の補完取得に失敗しました:',error));
  $('racecardDaySelect').innerHTML=dayItems.map(item=>{
   const d=new Date(item.date+'T12:00:00'),weekday=['日','月','火','水','木','金','土'][d.getDay()];
   const label=(d.getMonth()+1)+'月'+d.getDate()+'日（'+weekday+'）'+(item.dayNumber?' '+item.dayNumber+'日目':'');
@@ -3021,7 +3035,7 @@ async function renderVenueRaceCards(){
     '<td class="racecard-sticky-lane"><span class="racecard-lane l'+lane+'">'+lane+'</span></td>'+
     '<td class="racecard-racer"><b>'+val(p.name)+'</b><small>'+val(p.number)+'</small><strong>'+val(rank)+'</strong></td>'+
     '<td>'+age+'歳<br>'+weight+'kg</td>'+
-    '<td>'+branch+'<br>'+birth+'</td>'+
+    '<td data-racer-reg="'+escapeRaceText(reg)+'" data-branch="'+branch+'">'+branch+'<br>'+birth+'</td>'+
     '<td>F'+fCount+'<br>L'+lCount+'</td>'+
     '<td>'+rankedValue('average_start_timing',p.average_start_timing??p.avg_start_timing??p.average_st??p.avg_st,avgSt)+'<br>'+rankedValue('predicted_start_timing',p.predicted_start_timing??p.predicted_st??p.expected_start_timing,val(p.predicted_start_timing,p.predicted_st,p.expected_start_timing))+'</td>'+
     '<td>'+rankedValue('national_win_rate',p.national_win_rate,rate(p.national_win_rate))+'<br>'+rankedValue('national_top_2_percent',p.national_top_2_percent,rate(p.national_top_2_percent))+'<br>'+rankedValue('national_top_3_percent',p.national_top_3_percent,rate(p.national_top_3_percent))+'</td>'+
