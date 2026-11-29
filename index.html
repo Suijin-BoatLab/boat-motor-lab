@@ -569,7 +569,7 @@ table{min-width:520px}
 .race-odds-reference .race-odds-toolbar{display:flex;gap:8px;overflow-x:auto;white-space:nowrap;padding:8px 0}
 .race-odds-reference .race-odds-toolbar button{flex:0 0 auto}
 .race-odds-reference .race-odds-meta{display:flex;justify-content:flex-end;font-size:12px;color:#6b7280;padding:4px 0 8px}
-.race-odds-cutoff-badge{display:inline-flex;align-items:center;justify-content:center;margin-left:auto;padding:5px 10px;border:1.5px solid #dc3b35;border-radius:3px;background:#fff;color:#dc3b35;font-size:12px;font-weight:900;white-space:nowrap}.race-odds-cutoff-badge[hidden]{display:none}
+.race-odds-cutoff-row{display:flex;justify-content:flex-end;align-items:center;min-height:0;padding:0 0 8px}.race-odds-cutoff-badge{display:none!important;align-items:center;justify-content:center;padding:5px 10px;border:1.5px solid #dc3b35;border-radius:3px;background:#fff;color:#dc3b35;font-size:12px;font-weight:900;white-space:nowrap}.race-odds-cutoff-badge.is-visible{display:inline-flex!important}
 .race-odds-reference .race-odds-scroll{display:flex;gap:0;width:100%;overflow-x:auto;overflow-y:hidden;align-items:stretch;background:#fff;scrollbar-width:thin}
 .race-odds-reference .race-odds-lane{display:block!important;flex:0 0 126px!important;width:126px!important;min-width:126px!important;max-width:126px!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;overflow:hidden!important;background:#fff!important;box-sizing:border-box!important}
 .race-odds-reference .race-odds-lane-title{height:28px;display:flex;align-items:center;justify-content:center;padding:0 3px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;font-weight:800;border:1px solid #dce2e9!important;border-radius:0!important}
@@ -2910,7 +2910,7 @@ async function renderVenueRaceCards(){
     const label=first+'.'+(racerName?escapeRaceText(racerName):'');
     return '<section class="race-odds-lane"><div class="race-odds-lane-title '+laneClass(first)+'">'+label+'</div><div class="race-odds-grid-head" style="display:grid!important;grid-template-columns:24px 24px minmax(0,1fr)!important;width:100%!important;height:24px!important;background:#eef2f7;color:#64748b;font-size:11px;font-weight:800;text-align:center"><span>2着</span><span>3着</span><span>オッズ</span></div><div class="race-odds-groups" style="display:block!important;width:100%!important">'+groups+'</div></section>';
    }).join('');
-   box.innerHTML='<section class="race-odds-panel race-odds-reference"><div class="race-odds-toolbar"><button class="active" type="button">3連単</button><button type="button" disabled>3連複</button><button type="button" disabled>2連単・2連複</button><button type="button" disabled>拡連複</button><button type="button" disabled>単勝・複勝</button></div><div class="race-odds-toolbar"><button class="active" type="button">通常</button><button type="button" disabled>人気順</button><button type="button" disabled>高配当順</button><button type="button" disabled>合成オッズ</button><button type="button" disabled>フォーメーション</button></div><div class="race-odds-meta"><span class="race-odds-status">公式オッズを取得します…</span><span class="race-odds-cutoff-badge" hidden>締切時オッズ</span><button type="button" class="race-odds-refresh">オッズ更新</button></div><div class="race-odds-scroll">'+laneTables+'</div><p class="race-odds-note">BOAT RACE公式サイトの3連単オッズを表示。発売中の集計オッズであり、投票締切まで変動します。</p><a class="race-odds-official" href="'+officialUrl+'" target="_blank" rel="noopener">公式オッズを開く ↗</a></section>';
+   box.innerHTML='<section class="race-odds-panel race-odds-reference"><div class="race-odds-toolbar"><button class="active" type="button">3連単</button><button type="button" disabled>3連複</button><button type="button" disabled>2連単・2連複</button><button type="button" disabled>拡連複</button><button type="button" disabled>単勝・複勝</button></div><div class="race-odds-toolbar"><button class="active" type="button">通常</button><button type="button" disabled>人気順</button><button type="button" disabled>高配当順</button><button type="button" disabled>合成オッズ</button><button type="button" disabled>フォーメーション</button></div><div class="race-odds-meta"><span class="race-odds-status">公式オッズを取得します…</span><div class="race-odds-cutoff-row"><span class="race-odds-cutoff-badge">締切時オッズ</span></div><button type="button" class="race-odds-refresh">オッズ更新</button></div><div class="race-odds-scroll">'+laneTables+'</div><p class="race-odds-note">BOAT RACE公式サイトの3連単オッズを表示。発売中の集計オッズであり、投票締切まで変動します。</p><a class="race-odds-official" href="'+officialUrl+'" target="_blank" rel="noopener">公式オッズを開く ↗</a></section>';
    const oddsStatus=box.querySelector('.race-odds-status');
    const oddsRefresh=box.querySelector('.race-odds-refresh');
    const cutoffDate=raceCutoffDate(race,date);
@@ -2918,7 +2918,7 @@ async function renderVenueRaceCards(){
    let cutoffReached=Number.isFinite(cutoffAt)&&Date.now()>=cutoffAt;
    let oddsLoaded=false;
    const cutoffBadge=box.querySelector('.race-odds-cutoff-badge');
-   if(cutoffReached&&cutoffBadge)cutoffBadge.hidden=false;
+   if(cutoffReached&&cutoffBadge)cutoffBadge.classList.add('is-visible');
    const withCutoffStatus=message=>cutoffReached?message+' ／ 投票締切済み・自動更新停止':message;
    const loadOfficialOdds=async()=>{
     if(!oddsRefresh||!oddsStatus||(cutoffReached&&oddsLoaded))return;
@@ -2957,7 +2957,7 @@ async function renderVenueRaceCards(){
      if(!box.isConnected){clearInterval(box._oddsAutoRefreshTimer);box._oddsAutoRefreshTimer=null;return;}
      if(Date.now()>=cutoffAt){
       cutoffReached=true;
-      if(cutoffBadge)cutoffBadge.hidden=false;
+      if(cutoffBadge)cutoffBadge.classList.add('is-visible');
       clearInterval(box._oddsAutoRefreshTimer);box._oddsAutoRefreshTimer=null;
       if(oddsStatus)oddsStatus.textContent=withCutoffStatus(oddsStatus.textContent.replace(' ／ 投票締切済み・自動更新停止',''));
       if(oddsRefresh)oddsRefresh.disabled=true;
