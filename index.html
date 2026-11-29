@@ -3086,33 +3086,68 @@ async function renderVenueRaceCards(){
    const cutoffAt=cutoffDate?cutoffDate.getTime():NaN;
    let cutoffReached=Number.isFinite(cutoffAt)&&Date.now()>=cutoffAt;
    let oddsLoaded=false;
+   let oddsRequestInFlight=null;
+   const oddsCacheKey='bml-odds-3t-'+dateKey+'-'+venueCode+'-'+String(n);
    const cutoffBadge=box.querySelector('.race-odds-cutoff-badge');
    if(cutoffReached&&cutoffBadge)cutoffBadge.classList.add('is-visible');
-   const loadOfficialOdds=async()=>{
-    if(!oddsRefresh||(cutoffReached&&oddsLoaded))return;
-    oddsRefresh.disabled=true;
+   const applyOfficialOdds=(oddsMap)=>{
+    const oddsHost=box.querySelector('.race-odds-scroll');if(oddsHost)oddsHost.dataset.oddsType='3t';
+    const viewBar=box.querySelectorAll('.race-odds-toolbar')[1];if(viewBar)viewBar.style.display='';
+    box.querySelectorAll('.race-odds-value[data-combo]').forEach(cell=>{
+     const [a,b,c]=cell.dataset.combo.split('-');
+     const value=oddsMap?.[a]?.[b]?.[c];
+     cell.textContent=value==null||value===''?'—':String(value);
+    });
+   };
+   const readOddsCache=()=>{
     try{
-     const endpoint=SUPABASE_URL+'/functions/v1/get-race-odds?date='+encodeURIComponent(dateKey)+'&venue='+encodeURIComponent(venueCode)+'&race='+encodeURIComponent(String(n))+'&type=3t';
-     window.__BOAT_MOTOR_LAB_ODDS_ENDPOINT__=endpoint;window.__BOAT_MOTOR_LAB_SUPABASE_KEY__=SUPABASE_PUBLISHABLE_KEY;
-     const response=await fetch(endpoint,{method:'GET',cache:'no-store',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Accept:'application/json'}});
-     const payload=await response.json().catch(()=>({}));
-     if(!response.ok||!payload.success)throw new Error(payload.error||('取得エラー '+response.status));
-     const oddsHost=box.querySelector('.race-odds-scroll');if(oddsHost)oddsHost.dataset.oddsType='3t';
-     const viewModes=['normal','popular','high','combined','formation'];viewButtons.forEach((button,i)=>{button.style.display='';});const viewBar=box.querySelectorAll('.race-odds-toolbar')[1];if(viewBar)viewBar.style.display='';
-     const oddsMap=payload.odds?.trifecta||{};
-     let received=0;
-     box.querySelectorAll('.race-odds-value[data-combo]').forEach(cell=>{
-      const [a,b,c]=cell.dataset.combo.split('-');
-      const value=oddsMap?.[a]?.[b]?.[c];
-      cell.textContent=value==null||value===''?'—':String(value);
-      if(value!=null&&value!=='')received++;
-     });
+     const memory=window.__BML_ODDS_CACHE__?.[oddsCacheKey];
+     if(memory?.odds)return memory;
+     const stored=localStorage.getItem(oddsCacheKey);
+     if(stored){const parsed=JSON.parse(stored);if(parsed?.odds)return parsed;}
+    }catch(_){}
+    return null;
+   };
+   const saveOddsCache=(odds)=>{
+    const entry={savedAt:Date.now(),odds};
+    try{
+     window.__BML_ODDS_CACHE__=window.__BML_ODDS_CACHE__||{};
+     window.__BML_ODDS_CACHE__[oddsCacheKey]=entry;
+     localStorage.setItem(oddsCacheKey,JSON.stringify(entry));
+    }catch(_){}
+   };
+   const loadOfficialOdds=async(force=false)=>{
+    if(!oddsRefresh||(cutoffReached&&oddsLoaded))return;
+    const cached=readOddsCache();
+    if(cached?.odds){
+     applyOfficialOdds(cached.odds);
      oddsLoaded=true;
-    }catch(error){
-     oddsLoaded=true;
-    }finally{
-     oddsRefresh.disabled=cutoffReached;
+     // 20秒以内の同一レースデータは即時利用し、不要な通信を発生させない。
+     if(!force&&Date.now()-Number(cached.savedAt||0)<20000)return;
     }
+    if(oddsRequestInFlight)return oddsRequestInFlight;
+    oddsRefresh.disabled=true;
+    oddsRequestInFlight=(async()=>{
+     try{
+      const endpoint=SUPABASE_URL+'/functions/v1/get-race-odds?date='+encodeURIComponent(dateKey)+'&venue='+encodeURIComponent(venueCode)+'&race='+encodeURIComponent(String(n))+'&type=3t';
+      window.__BOAT_MOTOR_LAB_ODDS_ENDPOINT__=endpoint;window.__BOAT_MOTOR_LAB_SUPABASE_KEY__=SUPABASE_PUBLISHABLE_KEY;
+      const response=await fetch(endpoint,{method:'GET',cache:'no-store',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Accept:'application/json'}});
+      const payload=await response.json().catch(()=>({}));
+      if(!response.ok||!payload.success)throw new Error(payload.error||('取得エラー '+response.status));
+      const oddsMap=payload.odds?.trifecta||{};
+      applyOfficialOdds(oddsMap);
+      saveOddsCache(oddsMap);
+      const viewModes=['normal','popular','high','combined','formation'];viewButtons.forEach((button,i)=>{button.style.display='';});
+      oddsLoaded=true;
+     }catch(error){
+      // 取得失敗時も直前のキャッシュ表示は消さない。
+      if(!cached?.odds)oddsLoaded=false;
+     }finally{
+      oddsRequestInFlight=null;
+      oddsRefresh.disabled=cutoffReached;
+     }
+    })();
+    return oddsRequestInFlight;
    };
 
    const oddsPanel=box.querySelector('.race-odds-panel');
@@ -3334,7 +3369,8 @@ async function renderVenueRaceCards(){
    if(oddsRefresh)oddsRefresh.onclick=()=>activeOddsType==='3t'?loadOfficialOdds():loadOddsType(activeOddsType);
    if(cutoffReached&&oddsRefresh)oddsRefresh.disabled=true;
    loadOfficialOdds();
-   // Refresh live trifecta odds every 60 seconds while open; stop at the official cutoff.
+   // Refresh odds once per minute while this race's odds panel is open.
+   // Returning to the same race within 20 seconds uses the local cache immediately.
    if(box._oddsAutoRefreshTimer){clearInterval(box._oddsAutoRefreshTimer);box._oddsAutoRefreshTimer=null;}
    if(Number.isFinite(cutoffAt)&&!cutoffReached){
     box._oddsAutoRefreshTimer=setInterval(()=>{
@@ -3347,7 +3383,7 @@ async function renderVenueRaceCards(){
       return;
      }
      if(!box.classList.contains('hidden')&&!document.hidden&&oddsRefresh&&!oddsRefresh.disabled)loadOfficialOdds();
-    },15000);
+    },60000);
    }
    if(!box.dataset.oddsInitialized){box.dataset.oddsInitialized='true';}
   }else{
