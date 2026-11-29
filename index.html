@@ -3095,7 +3095,9 @@ async function renderVenueRaceCards(){
       html='<p class="home-sub">2連単・2連複の組番とオッズの対応を確認できませんでした。誤表示防止のため表示を停止しました。</p>';
      }else{
       all.push(...rows1,...rows2);
-      html='<h3 class="race-odds-section-title">2連単</h3>'+renderExactaOfficialGrid(rows1)+'<h3 class="race-odds-section-title">2連複</h3>'+renderRacerRoster()+renderFullWidthGroups(rows2,1);
+      // Both 2連単 and 2連複 use the same full-width official-style lane groups.
+      // Do not use the compact two-column exacta cards or the extra racer roster.
+      html='<h3 class="race-odds-section-title">2連単</h3>'+renderFullWidthGroups(rows1,1)+'<h3 class="race-odds-section-title">2連複</h3>'+renderFullWidthGroups(rows2,1);
      }
     }else{
      const rows=(groups[0]||[]).map((combo,j)=>({combo,odds:tables[0]?.values?.[j]??'—'}));
