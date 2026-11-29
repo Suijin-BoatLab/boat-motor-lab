@@ -3080,7 +3080,7 @@ async function renderVenueRaceCards(){
     const label=first+'.'+(racerName?escapeRaceText(racerName):'');
     return '<section class="race-odds-lane"><div class="race-odds-lane-title '+laneClass(first)+'">'+label+'</div><div class="race-odds-grid-head" style="display:grid!important;grid-template-columns:24px 24px minmax(0,1fr)!important;width:100%!important;height:24px!important;background:#eef2f7;color:#64748b;font-size:11px;font-weight:800;text-align:center"><span>2着</span><span>3着</span><span>オッズ</span></div><div class="race-odds-groups" style="display:block!important;width:100%!important">'+groups+'</div></section>';
    }).join('');
-   box.innerHTML='<section class="race-odds-panel race-odds-reference"><div class="race-odds-toolbar"><button class="active" type="button">3連単</button><button type="button">3連複</button><button type="button">2連単・2連複</button><button type="button">拡連複</button><button type="button">単勝・複勝</button></div><div class="race-odds-toolbar"><button class="active" type="button">通常</button><button type="button">人気順</button><button type="button">高配当順</button><button type="button">合成オッズ</button><button type="button">フォーメーション</button></div><div class="race-odds-meta"><div class="race-odds-cutoff-row"><span class="race-odds-cutoff-badge">締切時オッズ</span></div><button type="button" class="race-odds-refresh">オッズ更新</button></div><div class="race-odds-scroll">'+laneTables+'</div><p class="race-odds-note">BOAT RACE公式サイトの3連単オッズを表示。発売中の集計オッズであり、投票締切まで変動します。</p><a class="race-odds-official" href="'+officialUrl+'" target="_blank" rel="noopener">公式オッズを開く ↗</a></section>';
+   box.innerHTML='<section class="race-odds-panel race-odds-reference"><div class="race-odds-toolbar"><button class="active" type="button">3連単</button><button type="button">3連複</button><button type="button">2連単・2連複</button><button type="button">拡連複</button><button type="button">単勝・複勝</button></div><div class="race-odds-toolbar"><button class="active" type="button">通常</button><button type="button">人気順</button><button type="button">高配当順</button><button type="button">フォーメーション</button></div><div class="race-odds-meta"><div class="race-odds-cutoff-row"><span class="race-odds-cutoff-badge">締切時オッズ</span></div><button type="button" class="race-odds-refresh">オッズ更新</button></div><div class="race-odds-scroll">'+laneTables+'</div><p class="race-odds-note">BOAT RACE公式サイトの3連単オッズを表示。発売中の集計オッズであり、投票締切まで変動します。</p><a class="race-odds-official" href="'+officialUrl+'" target="_blank" rel="noopener">公式オッズを開く ↗</a></section>';
    const oddsRefresh=box.querySelector('.race-odds-refresh');
    const cutoffDate=raceCutoffDate(race,date);
    const cutoffAt=cutoffDate?cutoffDate.getTime():NaN;
@@ -3137,7 +3137,7 @@ async function renderVenueRaceCards(){
       const oddsMap=payload.odds?.trifecta||{};
       applyOfficialOdds(oddsMap);
       saveOddsCache(oddsMap);
-      const viewModes=['normal','popular','high','combined','formation'];viewButtons.forEach((button,i)=>{button.style.display='';});
+      const viewModes=['normal','popular','high','formation'];viewButtons.forEach((button,i)=>{button.style.display='';});
       oddsLoaded=true;
      }catch(error){
       // 取得失敗時も直前のキャッシュ表示は消さない。
@@ -3310,8 +3310,8 @@ async function renderVenueRaceCards(){
      };
      note.textContent=notes[type]||'BOAT RACE公式サイトのオッズを表示します。';
     }
-    const viewModes=type==='3t'?['normal','popular','high','combined','formation']:type==='tf'?[]:type==='k'?['normal','formation']:['normal','popular','high','formation'];
-    viewButtons.forEach((button,i)=>{const mode=['normal','popular','high','combined','formation'][i];button.style.display=viewModes.includes(mode)?'':'none';});
+    const viewModes=type==='3t'?['normal','popular','high','formation']:type==='tf'?[]:type==='k'?['normal','formation']:['normal','popular','high','formation'];
+    viewButtons.forEach((button,i)=>{const mode=['normal','popular','high','formation'][i];button.style.display=viewModes.includes(mode)?'':'none';});
     const viewBar=box.querySelectorAll('.race-odds-toolbar')[1];if(viewBar)viewBar.style.display=viewModes.length?'':'none';
    };
    const updateOddsMeta=(type)=>{
@@ -3343,7 +3343,7 @@ async function renderVenueRaceCards(){
     }catch(error){if(host)host.innerHTML='<p class="home-sub">オッズを取得できませんでした。時間をおいて再度お試しください。</p>';}
    };
    typeButtons.forEach((b,i)=>{b.disabled=false;b.onclick=()=>loadOddsType(oddsTypeCodes[i]);});
-   viewButtons.forEach((b,i)=>{const modes=['normal','popular','high','combined','formation'];b.disabled=false;b.dataset.oddsView=modes[i];b.onclick=()=>{
+   viewButtons.forEach((b,i)=>{const modes=['normal','popular','high','formation'];b.disabled=false;b.dataset.oddsView=modes[i];b.onclick=()=>{
     const selectedView=b.dataset.oddsView||modes[i];
     activeOddsView=selectedView;viewButtons.forEach(x=>x.classList.toggle('active',x===b));
     if(activeOddsType==='3t'){
@@ -3353,7 +3353,7 @@ async function renderVenueRaceCards(){
      const rows=allCombos.map(combo=>({combo,odds:oddsByCombo.get(combo)||'—'}));
      const host=box.querySelector('.race-odds-scroll');
      if(selectedView==='normal'){if(host){host.classList.remove('is-popular');host.innerHTML=laneTables;}return;}
-     if(selectedView==='combined'||selectedView==='formation'){if(host){host.classList.remove('is-popular');host.innerHTML='<p class="home-sub">この表示方法は次の更新で対応します。</p>';}return;}
+     if(selectedView==='formation'){if(host){host.classList.remove('is-popular');host.innerHTML='<p class="home-sub">この表示方法は次の更新で対応します。</p>';}return;}
      if(selectedView==='popular'||selectedView==='high'){
       // 人気順は低→高、高配当順は高→低。どちらも同じ全120通り縦一覧。
       if(host){host.dataset.oddsType='3t';host.classList.add('is-popular');host.innerHTML=drawTrifectaPopularity(rows,selectedView==='high');}
