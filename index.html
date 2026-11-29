@@ -554,11 +554,7 @@ table{min-width:520px}
 .race-odds-scroll{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
 .race-odds-lane{flex:0 0 222px;background:#fff;border:1px solid #d8dee8;border-radius:8px;overflow:hidden}
 .race-odds-lane-title{text-align:center;padding:9px;font-weight:900;border-bottom:1px solid #d8dee8}
-.race-odds-lane table{font-size:13px;width:100%;border-collapse:collapse;table-layout:fixed}
-.race-odds-lane col.odds-second{width:18%}.race-odds-lane col.odds-third{width:18%}.race-odds-lane col.odds-price{width:64%}
-.race-odds-lane th,.race-odds-lane td{padding:7px 5px;border:1px solid #e0e5ec;text-align:center;white-space:nowrap;color:#202a39}
-.race-odds-lane td.odds-value{font-variant-numeric:tabular-nums;font-weight:800;color:#202a39;background:#fff}
-.race-odds-lane td.odds-lane-chip{width:auto;min-width:0}
+.race-odds-rows{width:100%;font-size:13px}.race-odds-row{display:grid;grid-template-columns:42px 42px minmax(0,1fr);width:100%;min-height:38px}.race-odds-row>*{display:flex;align-items:center;justify-content:center;min-width:0;padding:7px 4px;border:1px solid #e0e5ec;box-sizing:border-box}.race-odds-row .odds-lane-chip{font-weight:900}.race-odds-row .odds-value{font-variant-numeric:tabular-nums;font-weight:800;color:#202a39;background:#fff}.race-odds-row.odds-header>*{background:#f0f3f7;color:#64748b;font-size:11px;font-weight:800}.race-odds-row .race-odds-empty{color:#8994a5;font-weight:600}
 .race-odds-lane th{background:#f0f3f7;color:#64748b;font-size:11px}
 .race-odds-lane .odds-lane-chip{font-weight:900}
 .race-odds-lane .odds-value{font-weight:800;font-variant-numeric:tabular-nums}
@@ -2883,10 +2879,10 @@ async function renderVenueRaceCards(){
      const thirds=[1,2,3,4,5,6].filter(x=>x!==first&&x!==second);
      thirds.forEach((third,index)=>{
       const odds=race.odds?.trifecta?.[String(first)]?.[String(second)]?.[String(third)];
-      rows.push('<tr><td class="odds-lane-chip '+laneClass(second)+'">'+second+'</td><td class="odds-lane-chip '+laneClass(third)+'">'+third+'</td><td class="odds-value">'+(odds!=null&&odds!==''?escapeRaceText(String(odds)):'<span class="race-odds-empty">—</span>')+'</td></tr>');
+      rows.push('<div class="race-odds-row"><span class="odds-lane-chip '+laneClass(second)+'">'+second+'</span><span class="odds-lane-chip '+laneClass(third)+'">'+third+'</span><span class="odds-value">'+(odds!=null&&odds!==''?escapeRaceText(String(odds)):'<span class="race-odds-empty">—</span>')+'</span></div>');
      });
     });
-    return '<section class="race-odds-lane"><div class="race-odds-lane-title '+laneClass(first)+'">'+first+'号艇 1着固定</div><table><colgroup><col class="odds-second"><col class="odds-third"><col class="odds-price"></colgroup><thead><tr><th>2着</th><th>3着</th><th>オッズ</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></section>';
+    return '<section class="race-odds-lane"><div class="race-odds-lane-title '+laneClass(first)+'">'+first+'号艇 1着固定</div><div class="race-odds-rows"><div class="race-odds-row odds-header"><span>2着</span><span>3着</span><span>オッズ</span></div>'+rows.join('')+'</div></section>';
    }).join('');
    box.innerHTML='<section class="race-odds-panel"><div class="race-odds-toolbar"><button class="active" type="button">3連単</button><button type="button" disabled>3連複</button><button type="button" disabled>2連単・2連複</button><button type="button" disabled>拡連複</button><button type="button" disabled>単勝・複勝</button></div><div class="race-odds-toolbar"><button class="active" type="button">通常</button><button type="button" disabled>人気順</button><button type="button" disabled>高配当順</button><button type="button" disabled>合成オッズ</button><button type="button" disabled>フォーメーション</button></div><div class="race-odds-meta"><span>'+escapeRaceText(venue)+' '+n+'R｜3連単120通り</span><span>取得時刻：未取得</span></div><div class="race-odds-scroll">'+laneTables+'</div><p class="race-odds-note">オッズ数値はまだ接続されていません。空欄を0円・低オッズとして扱わないでください。公式サイトで最新の更新時刻とオッズを確認できます。</p><a class="race-odds-official" href="'+officialUrl+'" target="_blank" rel="noopener">公式オッズを開く ↗</a></section>';
    if(!box.dataset.oddsInitialized){box.dataset.oddsInitialized='true';}
