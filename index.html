@@ -3497,7 +3497,11 @@ loadSchedule();
   }
   function applyView(){
    if(view==="normal"){
-    if(type==="3t"){host.innerHTML=original;return;}
+    if(type==="3t"){
+     const d=payloadCache["3t"];
+     if(d){host.innerHTML=original;host.querySelectorAll(".race-odds-value[data-combo]").forEach(cell=>{const [a,b,c]=cell.dataset.combo.split("-");const v=d.odds?.trifecta?.[a]?.[b]?.[c];cell.textContent=v==null?"—":String(v);});}
+     return;
+    }
     if(payloadCache[type])drawPayloadNormal(type,payloadCache[type]);
     return;
    }
