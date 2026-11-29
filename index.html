@@ -2853,7 +2853,7 @@ async function renderVenueRaceCards(){
  <button type="button" data-score-rate-race="${n}">得点率</button>
  <button type="button" data-prediction-build-race="${n}">予想組み立て</button>
  <button type="button" data-result-race="${n}">結果</button>
- </div><div id="raceFrameInfoPanel-${n}" class="hidden frame-info-panel"></div><div id="raceScoreRateSection-${n}" class="hidden panel"><h3>今節 得点率</h3><p class="small muted" id="raceScoreRateStatus-${n}">今節の結果を集計します。</p><div id="raceScoreRatePanel-${n}"></div></div><div id="raceMotorInlineSection-${n}" class="hidden"><p class="home-sub" id="raceMotorInlineStatus-${n}">このレースの6艇の機力分析を表示します。</p><div id="raceMotorInlinePanel-${n}"></div></div><div id="raceFInfoPanel-${n}" class="hidden"></div><div id="raceShobugakePanel-${n}" class="hidden"></div><div id="raceResultSection-${n}" class="hidden"><p class="home-sub" id="raceResultStatus-${n}">レース終了後に結果・払戻を取得できます。</p><div id="raceResultPanel-${n}"></div></div></article>`;
+ </div><div id="raceOddsPanel-${n}" class="hidden"></div><div id="raceFrameInfoPanel-${n}" class="hidden frame-info-panel"></div><div id="raceScoreRateSection-${n}" class="hidden panel"><h3>今節 得点率</h3><p class="small muted" id="raceScoreRateStatus-${n}">今節の結果を集計します。</p><div id="raceScoreRatePanel-${n}"></div></div><div id="raceMotorInlineSection-${n}" class="hidden"><p class="home-sub" id="raceMotorInlineStatus-${n}">このレースの6艇の機力分析を表示します。</p><div id="raceMotorInlinePanel-${n}"></div></div><div id="raceFInfoPanel-${n}" class="hidden"></div><div id="raceShobugakePanel-${n}" class="hidden"></div><div id="raceResultSection-${n}" class="hidden"><p class="home-sub" id="raceResultStatus-${n}">レース終了後に結果・払戻を取得できます。</p><div id="raceResultPanel-${n}"></div></div></article>`;
  }).join('');
  let inlineMotorRequest=0;$('racecardList').querySelectorAll('[data-race-menu]').forEach(b=>b.onclick=async()=>{
   const n=Number(b.dataset.raceNo),kind=b.dataset.raceMenu;
@@ -2866,9 +2866,10 @@ async function renderVenueRaceCards(){
   }
   const labels={odds:'オッズ',preview:'直前情報',series:'今節成績'};
   const card=$('racecard-'+n);if(!card)return;
-  let box=card.querySelector('.race-menu-notice');
+  let box=kind==='odds'?$('raceOddsPanel-'+n):card.querySelector('.race-menu-notice');
   if(!box){box=document.createElement('div');box.className='race-menu-notice';card.appendChild(box);}
   if(kind==='odds'){
+   const opening=box.classList.contains('hidden');box.classList.toggle('hidden',!opening);if(!opening)return;
    const race=rs[String(n)]||{},dateKey=String(date||'').replace(/-/g,''),venueCode=String(venueCodes[venue]||'').padStart(2,'0');
    const officialUrl='https://www.boatrace.jp/owpc/pc/race/odds3t?rno='+n+'&jcd='+venueCode+'&hd='+dateKey;
    const laneClass=i=>'race-odds-l'+i;
