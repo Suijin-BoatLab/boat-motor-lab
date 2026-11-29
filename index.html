@@ -3247,6 +3247,21 @@ async function renderVenueRaceCards(){
    let activeOddsType='3t',activeOddsView='normal',activeOddsRows=[],typePayloads={};
    let oddsTypeRequestSeq=0;
    const oddsTypeCodes=['3t','3f','2tf','k','tf'];
+   const syncOddsViewControls=(type)=>{
+    const modes=['normal','popular','high','formation'];
+    const available=type==='tf'?[]:type==='k'?['normal','formation']:modes;
+    const viewBar=box.querySelectorAll('.race-odds-toolbar')[1];
+    if(viewBar){
+     if(available.length)viewBar.style.setProperty('display','flex','important');
+     else viewBar.style.setProperty('display','none','important');
+    }
+    viewButtons.forEach((button,i)=>{
+     button.disabled=false;
+     if(available.includes(modes[i]))button.style.setProperty('display','inline-flex','important');
+     else button.style.setProperty('display','none','important');
+     button.classList.toggle('active',modes[i]===activeOddsView);
+    });
+   };
    const comboList=(type)=>{
     if(type==='3f'){const a=[];for(let x=1;x<=6;x++)for(let y=x+1;y<=6;y++)for(let z=y+1;z<=6;z++)a.push(x+'-'+y+'-'+z);return [a];}
     if(type==='2tf'){const a=[],b=[];for(let x=1;x<=6;x++)for(let y=1;y<=6;y++)if(x!==y)a.push(x+'-'+y);for(let x=1;x<=6;x++)for(let y=x+1;y<=6;y++)b.push(x+'-'+y);return [a,b];}
@@ -3429,9 +3444,7 @@ async function renderVenueRaceCards(){
      };
      note.textContent=notes[type]||'BOAT RACE公式サイトのオッズを表示します。';
     }
-    const viewModes=type==='3t'?['normal','popular','high','formation']:type==='tf'?[]:type==='k'?['normal','formation']:['normal','popular','high','formation'];
-    viewButtons.forEach((button,i)=>{const mode=['normal','popular','high','formation'][i];button.style.display=viewModes.includes(mode)?'':'none';});
-    const viewBar=box.querySelectorAll('.race-odds-toolbar')[1];if(viewBar)viewBar.style.display=viewModes.length?'':'none';
+    if(type===activeOddsType)syncOddsViewControls(type);
    };
    const updateOddsMeta=(type)=>{
     const note=box.querySelector('.race-odds-note');
@@ -3455,14 +3468,7 @@ async function renderVenueRaceCards(){
     if(type==='3t'){
      // 別券種から戻った際、隠された表示切替ボタンと3連単の盤面を必ず復元する。
      const host=box.querySelector('.race-odds-scroll');
-     const viewBar=box.querySelectorAll('.race-odds-toolbar')[1];
-     const modes=['normal','popular','high','formation'];
-     if(viewBar)viewBar.style.setProperty('display','flex','important');
-     viewButtons.forEach((button,i)=>{
-      button.style.setProperty('display','inline-flex','important');
-      button.disabled=false;
-      button.classList.toggle('active',modes[i]===activeOddsView);
-     });
+     syncOddsViewControls('3t');
      const cachedTrifecta=readOddsCache();
      if(cachedTrifecta?.odds)officialOddsMap=cachedTrifecta.odds;
      if(host){
