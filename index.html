@@ -2959,20 +2959,19 @@ async function renderVenueRaceCards(){
     }while(historyBatch.length===1000);
    }
   }catch(error){console.warn('モーター・ボート成績の集計に失敗しました:',error);}
-  try{
-   const {data:historyRows,error:historyError}=await cloudClient.from('historical_motor_entries')
+  // 当日履歴と保存済み出走情報は独立した取得なので並列化する。
+  const [historyResult,savedResult]=await Promise.all([
+   cloudClient.from('historical_motor_entries')
     .select('race_no,lane,motor_number,boat_number,exhibition_time,lap_time,half_lap_time,straight_time,turn_time,exhibition_st_raw,exhibition_st,exhibition_st_is_f')
-    .eq('race_date',date).eq('venue_code',venueCodes[venue]);
-   if(historyError)throw historyError;
-   (historyRows||[]).forEach(x=>storedMotorByRaceLane.set(Number(x.race_no)+'|'+Number(x.lane),x));
-  }catch(error){console.warn('当日モーター・ボート履歴の補完データを取得できませんでした:',error);}
-  try{
-   const {data:savedRaces,error:savedError}=await cloudClient.from('race_records')
+    .eq('race_date',date).eq('venue_code',venueCodes[venue]),
+   cloudClient.from('race_records')
     .select('race_no,race_entries(lane,motor_number,motor_place_rate,motor_place2_rate,motor_place3_rate,boat_number,boat_place_rate,boat_place2_rate,boat_place3_rate)')
-    .eq('user_id',cloudUser.id).eq('race_date',date).eq('venue_code',venueCodes[venue]);
-   if(savedError)throw savedError;
-   (savedRaces||[]).forEach(r=>(r.race_entries||[]).forEach(x=>storedEntryByRaceLane.set(Number(r.race_no)+'|'+Number(x.lane),x)));
-  }catch(error){console.warn('保存済みモーター・ボート率の補完データを取得できませんでした:',error);}
+    .eq('user_id',cloudUser.id).eq('race_date',date).eq('venue_code',venueCodes[venue])
+  ]);
+  if(historyResult.error)console.warn('当日モーター・ボート履歴の補完データを取得できませんでした:',historyResult.error);
+  else (historyResult.data||[]).forEach(x=>storedMotorByRaceLane.set(Number(x.race_no)+'|'+Number(x.lane),x));
+  if(savedResult.error)console.warn('保存済みモーター・ボート率の補完データを取得できませんでした:',savedResult.error);
+  else (savedResult.data||[]).forEach(r=>(r.race_entries||[]).forEach(x=>storedEntryByRaceLane.set(Number(r.race_no)+'|'+Number(x.lane),x)));
  }
  $('racecardList').innerHTML=nums.map(n=>{
   const race=rs[String(n)]||{},previewRacers=race.preview?.racers||{};
