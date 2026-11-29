@@ -2940,7 +2940,7 @@ async function renderVenueRaceCards(){
    // Refresh live trifecta odds every 60 seconds while this odds panel is open,
    // and stop automatically at the race's official betting cutoff.
    if(box._oddsAutoRefreshTimer){clearInterval(box._oddsAutoRefreshTimer);box._oddsAutoRefreshTimer=null;}
-   const cutoffAt=race.closed_at?new Date(race.closed_at).getTime():NaN;
+   const cutoffDate=raceCutoffDate(race,date);\n   const cutoffAt=cutoffDate?cutoffDate.getTime():NaN;
    if(Number.isFinite(cutoffAt)&&Date.now()<cutoffAt){
     box._oddsAutoRefreshTimer=setInterval(()=>{
      if(!box.isConnected){clearInterval(box._oddsAutoRefreshTimer);box._oddsAutoRefreshTimer=null;return;}
