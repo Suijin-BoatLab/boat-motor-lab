@@ -2916,7 +2916,7 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
  const parseRaceTime=value=>{
   if(!value)return NaN;
   const raw=String(value).trim().replace(' ','T');
-  const hasZone=/(?:Z|[+-]\\d{2}(?::?\\d{2})?)$/i.test(raw);
+  const hasZone=/(?:Z|[+-][0-9]{2}(:?[0-9]{2})?)$/i.test(raw);
   const parsed=new Date(hasZone?raw:raw+'+09:00').getTime();
   return Number.isFinite(parsed)?parsed:NaN;
  };
