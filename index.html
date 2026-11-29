@@ -2915,8 +2915,10 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
  // 選択レースの締切時点を基準にする。同日結果は締切+30分経過分だけ採用。
  const parseRaceTime=value=>{
   if(!value)return NaN;
-  const raw=String(value).trim().replace(' ','T');
-  const hasZone=/(?:Z|[+-][0-9]{2}(:?[0-9]{2})?)$/i.test(raw);
+  let raw=String(value).trim().replace(' ','T');
+  // PostgreSQLのUTC表記 +00 をJavaScriptで確実に読める +00:00 に正規化。
+  raw=raw.replace(/([+-][0-9]{2})$/,'$1:00');
+  const hasZone=/(?:Z|[+-][0-9]{2}:[0-9]{2})$/i.test(raw);
   const parsed=new Date(hasZone?raw:raw+'+09:00').getTime();
   return Number.isFinite(parsed)?parsed:NaN;
  };
