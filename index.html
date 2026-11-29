@@ -588,8 +588,9 @@ table{min-width:520px}
 .race-odds-reference .race-odds-refresh{border:1px solid #cbd5e1;border-radius:16px;background:#fff;color:#243044;padding:5px 11px;font-size:11px;font-weight:800;white-space:nowrap}.race-odds-reference .race-odds-refresh:disabled{opacity:.55}
 
 /* Official race-site layout for non-trifecta odds */
-.race-odds-reference .race-odds-simple-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;background:#fff;gap:0}
-.race-odds-reference .race-odds-simple-card{min-width:0;border:1px solid #dfe4eb;background:#fff}
+.race-odds-reference .race-odds-scroll[data-odds-type]:not([data-odds-type="3t"]){display:block!important;overflow-x:hidden!important;overflow-y:visible!important;width:100%!important;min-width:0!important;padding:0!important;box-sizing:border-box!important}
+.race-odds-reference .race-odds-simple-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-flow:row;align-content:start;width:100%!important;min-width:100%!important;max-width:100%!important;background:#fff;gap:0;box-sizing:border-box}
+.race-odds-reference .race-odds-simple-card{display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;border:1px solid #dfe4eb;background:#fff;box-sizing:border-box}
 .race-odds-reference .race-odds-simple-title{min-height:34px;display:flex;align-items:center;justify-content:center;padding:5px 4px;font-size:13px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .race-odds-reference .race-odds-simple-rows{padding:0 0 1px}
 .race-odds-reference .race-odds-simple-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(58px,1fr);min-height:38px;border-top:1px solid #dfe4eb}
