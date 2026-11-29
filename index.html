@@ -604,6 +604,21 @@ table{min-width:520px}
 .race-odds-reference .race-odds-trio-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(48px,.9fr);min-height:27px;border-top:1px solid #d5d9df;box-sizing:border-box}
 .race-odds-reference .race-odds-trio-row .odds-lane-chip{display:flex;align-items:center;justify-content:center;min-width:0;font-size:12px;font-weight:900;border-right:1px solid #d5d9df}
 .race-odds-reference .race-odds-trio-value{display:flex;align-items:center;justify-content:flex-end;min-width:0;padding:0 4px;font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* Final 3-renpuku tuning: official compact 2x2 groups and narrow boat chips */
+.race-odds-reference .race-odds-trio-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-flow:row!important;align-items:start!important;gap:0!important}
+.race-odds-reference .race-odds-trio-group{grid-column:span 1!important;width:auto!important;max-width:none!important;min-width:0!important;justify-self:stretch!important}
+.race-odds-reference .race-odds-trio-row{grid-template-columns:25% 25% 50%!important;min-height:27px!important}
+.race-odds-reference .race-odds-trio-row .odds-lane-chip{font-size:11px!important;font-weight:800!important}
+.race-odds-reference .race-odds-trio-value{justify-content:flex-end!important;padding:0 7px!important;font-size:11px!important;font-weight:600!important;color:#202a39!important}
+.race-odds-reference .race-odds-trio-title{min-height:28px!important;font-size:11px!important;font-weight:800!important}
+@media(max-width:600px){
+ .race-odds-reference .race-odds-trio-row{grid-template-columns:25% 25% 50%!important;min-height:26px!important}
+ .race-odds-reference .race-odds-trio-row .odds-lane-chip{font-size:11px!important}
+ .race-odds-reference .race-odds-trio-value{font-size:10px!important;padding:0 5px!important}
+ .race-odds-reference .race-odds-trio-title{min-height:27px!important;font-size:10px!important;padding:2px!important}
+}
+
 .race-odds-reference .race-odds-trio-title.race-odds-l1{color:#202a39}
 .race-odds-reference .race-odds-trio-title.race-odds-l5{color:#202124}
 @media(max-width:600px){.race-odds-reference .race-odds-trio-title{min-height:29px;font-size:11px;padding:3px 2px}.race-odds-reference .race-odds-trio-row{min-height:27px}.race-odds-reference .race-odds-trio-row .odds-lane-chip{font-size:11px}.race-odds-reference .race-odds-trio-value{padding:0 3px;font-size:10px}}
