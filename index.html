@@ -2915,9 +2915,10 @@ async function renderVenueRaceCards(){
    const cutoffDate=raceCutoffDate(race,date);
    const cutoffAt=cutoffDate?cutoffDate.getTime():NaN;
    let cutoffReached=Number.isFinite(cutoffAt)&&Date.now()>=cutoffAt;
+   let oddsLoaded=false;
    const withCutoffStatus=message=>cutoffReached?message+' ／ 投票締切済み・自動更新停止':message;
    const loadOfficialOdds=async()=>{
-    if(!oddsRefresh||!oddsStatus||cutoffReached)return;
+    if(!oddsRefresh||!oddsStatus||(cutoffReached&&oddsLoaded))return;
     oddsRefresh.disabled=true;oddsStatus.textContent='公式オッズを取得中…';
     try{
      const endpoint=SUPABASE_URL+'/functions/v1/get-race-odds?date='+encodeURIComponent(dateKey)+'&venue='+encodeURIComponent(venueCode)+'&race='+encodeURIComponent(String(n));
@@ -2934,20 +2935,18 @@ async function renderVenueRaceCards(){
      });
      const fetched=new Date(payload.fetchedAt||Date.now());
      const fetchedTime=fetched.toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
+     oddsLoaded=true;
      oddsStatus.textContent=withCutoffStatus('公式更新 '+(payload.officialUpdatedAt||'時刻不明')+' ／ 取得 '+fetchedTime+' ／ '+received+'/120通り');
     }catch(error){
+     oddsLoaded=true;
      oddsStatus.textContent=withCutoffStatus('オッズ取得失敗：'+(error instanceof Error?error.message:String(error)));
     }finally{
      oddsRefresh.disabled=cutoffReached;
     }
    };
    if(oddsRefresh)oddsRefresh.onclick=loadOfficialOdds;
-   if(cutoffReached){
-    oddsStatus.textContent=withCutoffStatus('投票締切済み');
-    if(oddsRefresh)oddsRefresh.disabled=true;
-   }else{
-    loadOfficialOdds();
-   }
+   if(cutoffReached&&oddsRefresh)oddsRefresh.disabled=true;
+   loadOfficialOdds();
    // Refresh live trifecta odds every 60 seconds while open; stop at the official cutoff.
    if(box._oddsAutoRefreshTimer){clearInterval(box._oddsAutoRefreshTimer);box._oddsAutoRefreshTimer=null;}
    if(Number.isFinite(cutoffAt)&&!cutoffReached){
