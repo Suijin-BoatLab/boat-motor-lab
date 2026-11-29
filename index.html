@@ -544,6 +544,10 @@ table{min-width:520px}
 .venue-race-page{padding:0 0 24px}.venue-race-top{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;background:#edf0f4;padding:10px 12px;margin:0 -8px}.venue-race-top h1{margin:0;text-align:center;font-size:21px}.venue-back{border:0;background:transparent;color:#27364a;font-weight:800;font-size:14px;white-space:nowrap}.venue-race-top select{width:auto;max-width:150px;padding:8px;border-radius:8px;background:#fff;color:#27364a;border:1px solid #dce2eb;font-size:13px}.venue-race-event{display:flex;align-items:center;gap:10px;padding:13px 12px;border-bottom:1px solid #e2e6ec;background:#fff;color:#202b3b}.venue-grade{background:#8ba1bd;color:#fff;border-radius:5px;padding:5px 9px;font-size:12px;font-weight:850}.venue-race-event strong{font-size:15px}.venue-race-tabs{display:flex;gap:0;border-bottom:1px solid #e1e5eb;background:#fff;margin:0 -8px 12px}.venue-race-tabs button{border:0;background:transparent;padding:12px 18px;font-weight:800;color:#7c8798}.venue-race-tabs button.active{color:#202b3b;border-bottom:3px solid #202b3b}.venue-race-tabs button:disabled{opacity:.5}.race-results-summary{background:#fff;color:#202b3b;border-top:1px solid #e0e5ec;width:100%;max-width:100%;overflow:hidden;min-width:0}.race-results-summary table{display:table;width:100%;max-width:100%;table-layout:fixed;border-collapse:collapse}.race-results-summary table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}.race-results-summary th,.race-results-summary td{padding:8px 3px;text-align:center;border-bottom:1px solid #dfe4ea;white-space:nowrap}.race-results-summary th{font-size:12px;color:#667085;font-weight:800}.race-results-summary td:first-child{font-weight:850;width:12%}.race-results-summary td:nth-child(2){width:32%}.race-results-summary td:nth-child(3){width:22%;font-variant-numeric:tabular-nums}.race-results-summary td:nth-child(4){width:13%}.race-results-summary td:nth-child(5){width:21%}.race-results-summary .combo{display:inline-flex;align-items:center;gap:3px;font-weight:900}.race-results-summary .boat-number{display:inline-grid;place-items:center;width:25px;height:27px;border-radius:3px;font-weight:900}.race-results-summary .boat-1{background:#f1f2f3;color:#222}.race-results-summary .boat-2{background:#171717;color:#fff}.race-results-summary .boat-3{background:#d93636;color:#fff}.race-results-summary .boat-4{background:#1976c9;color:#fff}.race-results-summary .boat-5{background:#ffe22d;color:#222}.race-results-summary .boat-6{background:#06a88e;color:#fff}.race-results-summary .result-open{border:1.5px solid #30343a;background:#fff;border-radius:24px;padding:6px 10px;font-weight:800;color:#202124;font-size:12px}.race-results-summary .pending{color:#a0a8b4}.race-results-note{padding:10px 12px;color:#758092;font-size:11px}.venue-race-page .panel{border-radius:0;margin:0 0 12px;background:#fff;color:#202b3b;border-color:#e0e5ec;box-shadow:none}.venue-race-page .racecard-heading{padding:10px 12px;margin:0;background:#f6f7f9}.venue-race-page .racecard-heading h2{font-size:20px;margin:0;color:#202b3b}.venue-race-page .racecard-meta{font-size:13px;color:#4d5869}.venue-race-page .racecard-table{min-width:0;width:100%;font-size:14px}.venue-race-page .racecard-table th,.venue-race-page .racecard-table td{padding:10px 5px}.venue-race-page .racecard-table th:nth-child(3),.venue-race-page .racecard-table th:nth-child(5),.venue-race-page .racecard-table th:nth-child(6),.venue-race-page .racecard-table th:nth-child(8),.venue-race-page .racecard-table td:nth-child(3),.venue-race-page .racecard-table td:nth-child(5),.venue-race-page .racecard-table td:nth-child(6),.venue-race-page .racecard-table td:nth-child(8){display:none}.venue-race-page .racecard-table td:nth-child(2){color:#1472c5;font-weight:800}.venue-race-menu{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:14px 12px;background:#f7f8fa}.venue-race-menu button{border:1.5px solid #30343a;background:#fff;border-radius:28px;padding:10px 4px;color:#202124;font-weight:800;font-size:13px;min-height:44px}.venue-race-menu button:active,.venue-race-menu button.active{background:#edf3ff;border-color:#3267d5;color:#2458b8}.race-menu-notice{padding:12px;background:#f3f6fb;color:#66758a;font-size:13px;border-top:1px solid #e2e7ef}
 @media(max-width:600px){.venue-race-top h1{font-size:19px}.venue-race-top select{max-width:130px}.venue-race-event strong{font-size:14px}.venue-race-page .racecard-table{font-size:13px}.venue-race-page .racecard-table th,.venue-race-page .racecard-table td{padding:9px 3px}.venue-race-menu{gap:7px;padding:12px 9px}.venue-race-menu button{font-size:12px;min-height:42px;padding:8px 2px}}
 
+/* Normal trifecta view: show all six lanes in a responsive two-column grid instead of leaving a single narrow lane visible. */
+.race-odds-reference .race-odds-scroll[data-odds-type="3t"]:not(.is-popular){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:start;gap:8px;width:100%!important;min-width:0!important;max-width:100%!important;overflow:visible!important;padding:0!important;box-sizing:border-box!important}
+.race-odds-reference .race-odds-scroll[data-odds-type="3t"]:not(.is-popular)>.race-odds-lane{display:block!important;flex:none!important;width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box!important}
+@media(max-width:360px){.race-odds-reference .race-odds-scroll[data-odds-type="3t"]:not(.is-popular){grid-template-columns:minmax(0,1fr)!important}}
 /* Race odds panel: mobile-first wide trifecta matrix */
 .race-odds-panel{padding:12px;background:#f5f7fb;color:#202a39;border:1px solid #d9e0ea;border-radius:12px;margin-top:12px}
 .race-odds-toolbar{display:flex;gap:8px;overflow-x:auto;padding:3px 0 9px}
@@ -3169,6 +3173,7 @@ async function renderVenueRaceCards(){
    const cutoffBadge=box.querySelector('.race-odds-cutoff-badge');
    if(cutoffReached&&cutoffBadge)cutoffBadge.classList.add('is-visible');
    const applyOfficialOdds=(oddsMap)=>{
+    if(activeOddsType!=='3t')return;
     officialOddsMap=oddsMap&&typeof oddsMap==='object'?oddsMap:{};
     const oddsHost=box.querySelector('.race-odds-scroll');if(oddsHost)oddsHost.dataset.oddsType='3t';
     const viewBar=box.querySelectorAll('.race-odds-toolbar')[1];if(viewBar)viewBar.style.display='';
@@ -3196,10 +3201,12 @@ async function renderVenueRaceCards(){
     }catch(_){}
    };
    const loadOfficialOdds=async(force=false)=>{
+    const oddsViewRequestSeq=oddsTypeRequestSeq;
     if(!oddsRefresh||(cutoffReached&&oddsLoaded))return;
     if(!force&&oddsPrefetchPromises[oddsCacheKey]){
      await oddsPrefetchPromises[oddsCacheKey];
     }
+    if(oddsViewRequestSeq!==oddsTypeRequestSeq||activeOddsType!=='3t')return;
     const cached=readOddsCache();
     if(cached?.odds){
      applyOfficialOdds(cached.odds);
@@ -3217,6 +3224,7 @@ async function renderVenueRaceCards(){
       const response=await fetch(endpoint+refreshQuery,{method:'GET',cache:force?'no-store':'default',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Accept:'application/json'}});
       const payload=await response.json().catch(()=>({}));
       if(!response.ok||!payload.success)throw new Error(payload.error||('取得エラー '+response.status));
+      if(oddsViewRequestSeq!==oddsTypeRequestSeq||activeOddsType!=='3t')return;
       const oddsMap=payload.odds?.trifecta||{};
       applyOfficialOdds(oddsMap);
       saveOddsCache(oddsMap);
@@ -3241,6 +3249,7 @@ async function renderVenueRaceCards(){
    const typeButtons=[...box.querySelectorAll('.race-odds-toolbar')][0]?.querySelectorAll('button')||[];
    const viewButtons=[...box.querySelectorAll('.race-odds-toolbar')][1]?.querySelectorAll('button')||[];
    let activeOddsType='3t',activeOddsView='normal',activeOddsRows=[],typePayloads={};
+   let oddsTypeRequestSeq=0;
    const oddsTypeCodes=['3t','3f','2tf','k','tf'];
    const comboList=(type)=>{
     if(type==='3f'){const a=[];for(let x=1;x<=6;x++)for(let y=x+1;y<=6;y++)for(let z=y+1;z<=6;z++)a.push(x+'-'+y+'-'+z);return [a];}
@@ -3443,6 +3452,7 @@ async function renderVenueRaceCards(){
     if(officialLink&&paths[type])officialLink.href='https://www.boatrace.jp/owpc/pc/race/'+paths[type]+'?rno='+encodeURIComponent(String(n))+'&jcd='+encodeURIComponent(venueCode)+'&hd='+encodeURIComponent(dateKey);
    };
    const loadOddsType=async(type)=>{
+    const requestSeq=++oddsTypeRequestSeq;
     activeOddsType=type;
     typeButtons.forEach((b,i)=>b.classList.toggle('active',oddsTypeCodes[i]===type));
     updateOddsMeta(type);
@@ -3469,20 +3479,21 @@ async function renderVenueRaceCards(){
     const cached=readTypedCache();
     if(cached?.payload){
      typePayloads[type]=cached.payload;
-     renderOtherOdds(type,cached.payload);
+     if(requestSeq===oddsTypeRequestSeq&&activeOddsType===type)renderOtherOdds(type,cached.payload);
      if(Date.now()-Number(cached.savedAt||0)<20000)return;
-    }else if(host){
+    }else if(host&&requestSeq===oddsTypeRequestSeq&&activeOddsType===type){
      host.innerHTML='<p class="home-sub">オッズを取得しています…</p>';
     }
-    if(typePayloads[type]&&host)renderOtherOdds(type,typePayloads[type]);
+    if(typePayloads[type]&&host&&requestSeq===oddsTypeRequestSeq&&activeOddsType===type)renderOtherOdds(type,typePayloads[type]);
     try{
      const endpoint=SUPABASE_URL+'/functions/v1/get-race-odds?date='+encodeURIComponent(dateKey)+'&venue='+encodeURIComponent(venueCode)+'&race='+encodeURIComponent(String(n))+'&type='+encodeURIComponent(type);
      const response=await fetch(endpoint,{method:'GET',cache:'default',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Accept:'application/json'}});
      const payload=await response.json().catch(()=>({}));
      if(!response.ok||!payload.success)throw new Error(payload.error||('取得エラー '+response.status));
-     typePayloads[type]=payload;saveTypedCache(payload);renderOtherOdds(type,payload);
+     typePayloads[type]=payload;saveTypedCache(payload);
+     if(requestSeq===oddsTypeRequestSeq&&activeOddsType===type)renderOtherOdds(type,payload);
     }catch(error){
-     if(host&&!cached?.payload)host.innerHTML='<p class="home-sub">オッズを取得できませんでした。時間をおいて再度お試しください。</p>';
+     if(requestSeq===oddsTypeRequestSeq&&activeOddsType===type&&host&&!cached?.payload)host.innerHTML='<p class="home-sub">オッズを取得できませんでした。時間をおいて再度お試しください。</p>';
     }
    };
    typeButtons.forEach((b,i)=>{b.disabled=false;b.onclick=()=>loadOddsType(oddsTypeCodes[i]);});
