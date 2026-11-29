@@ -3025,7 +3025,7 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
  let officialScoreMeta=null;
  try{
   if(cloudClient){
-   const regList=rows.map(x=>x.reg).filter(x=>/^\\d{4}$/.test(x));
+   const regList=rows.map(x=>x.reg).filter(x=>/^\d{4}$/.test(x));
    const normalizedDate=String(date||'').slice(0,10);
    const venueCode=Number(venueCodes[venue]);
    let {data,error}=await cloudClient.from('official_series_score_snapshots')
@@ -3046,7 +3046,7 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
    const officialSnapshotValid=Number.isFinite(snapshotCheckedAt)&&cutoffMs!==null&&snapshotCheckedAt<=cutoffMs;
    if(data?.length){
     const byReg=new Map();
-    data.forEach(item=>{const reg=String(item.racer_registration_no||'').replace(/\\D/g,'');if(!byReg.has(reg))byReg.set(reg,item);});
+    data.forEach(item=>{const reg=String(item.racer_registration_no||'').replace(/\D/g,'');if(!byReg.has(reg))byReg.set(reg,item);});
     rows.forEach(x=>{const official=byReg.get(String(x.reg).replace(/\\D/g,''));if(!official)return;
      if(official.rank!==null&&official.rank!==undefined)x.officialRank=Number(official.rank);
      if(officialSnapshotValid){
