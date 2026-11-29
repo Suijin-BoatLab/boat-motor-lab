@@ -2910,8 +2910,7 @@ async function renderVenueRaceCards(){
     const label=first+'.'+(racerName?escapeRaceText(racerName):'');
     return '<section class="race-odds-lane"><div class="race-odds-lane-title '+laneClass(first)+'">'+label+'</div><div class="race-odds-grid-head" style="display:grid!important;grid-template-columns:24px 24px minmax(0,1fr)!important;width:100%!important;height:24px!important;background:#eef2f7;color:#64748b;font-size:11px;font-weight:800;text-align:center"><span>2着</span><span>3着</span><span>オッズ</span></div><div class="race-odds-groups" style="display:block!important;width:100%!important">'+groups+'</div></section>';
    }).join('');
-   box.innerHTML='<section class="race-odds-panel race-odds-reference"><div class="race-odds-toolbar"><button class="active" type="button">3連単</button><button type="button" disabled>3連複</button><button type="button" disabled>2連単・2連複</button><button type="button" disabled>拡連複</button><button type="button" disabled>単勝・複勝</button></div><div class="race-odds-toolbar"><button class="active" type="button">通常</button><button type="button" disabled>人気順</button><button type="button" disabled>高配当順</button><button type="button" disabled>合成オッズ</button><button type="button" disabled>フォーメーション</button></div><div class="race-odds-meta"><span class="race-odds-status">公式オッズを取得します…</span><div class="race-odds-cutoff-row"><span class="race-odds-cutoff-badge">締切時オッズ</span></div><button type="button" class="race-odds-refresh">オッズ更新</button></div><div class="race-odds-scroll">'+laneTables+'</div><p class="race-odds-note">BOAT RACE公式サイトの3連単オッズを表示。発売中の集計オッズであり、投票締切まで変動します。</p><a class="race-odds-official" href="'+officialUrl+'" target="_blank" rel="noopener">公式オッズを開く ↗</a></section>';
-   const oddsStatus=box.querySelector('.race-odds-status');
+   box.innerHTML='<section class="race-odds-panel race-odds-reference"><div class="race-odds-toolbar"><button class="active" type="button">3連単</button><button type="button" disabled>3連複</button><button type="button" disabled>2連単・2連複</button><button type="button" disabled>拡連複</button><button type="button" disabled>単勝・複勝</button></div><div class="race-odds-toolbar"><button class="active" type="button">通常</button><button type="button" disabled>人気順</button><button type="button" disabled>高配当順</button><button type="button" disabled>合成オッズ</button><button type="button" disabled>フォーメーション</button></div><div class="race-odds-meta"><div class="race-odds-cutoff-row"><span class="race-odds-cutoff-badge">締切時オッズ</span></div><button type="button" class="race-odds-refresh">オッズ更新</button></div><div class="race-odds-scroll">'+laneTables+'</div><p class="race-odds-note">BOAT RACE公式サイトの3連単オッズを表示。発売中の集計オッズであり、投票締切まで変動します。</p><a class="race-odds-official" href="'+officialUrl+'" target="_blank" rel="noopener">公式オッズを開く ↗</a></section>';
    const oddsRefresh=box.querySelector('.race-odds-refresh');
    const cutoffDate=raceCutoffDate(race,date);
    const cutoffAt=cutoffDate?cutoffDate.getTime():NaN;
@@ -2919,10 +2918,9 @@ async function renderVenueRaceCards(){
    let oddsLoaded=false;
    const cutoffBadge=box.querySelector('.race-odds-cutoff-badge');
    if(cutoffReached&&cutoffBadge)cutoffBadge.classList.add('is-visible');
-   const withCutoffStatus=message=>cutoffReached?message+' ／ 投票締切済み・自動更新停止':message;
    const loadOfficialOdds=async()=>{
-    if(!oddsRefresh||!oddsStatus||(cutoffReached&&oddsLoaded))return;
-    oddsRefresh.disabled=true;oddsStatus.textContent='公式オッズを取得中…';
+    if(!oddsRefresh||(cutoffReached&&oddsLoaded))return;
+    oddsRefresh.disabled=true;
     try{
      const endpoint=SUPABASE_URL+'/functions/v1/get-race-odds?date='+encodeURIComponent(dateKey)+'&venue='+encodeURIComponent(venueCode)+'&race='+encodeURIComponent(String(n));
      const response=await fetch(endpoint,{method:'GET',cache:'no-store',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Accept:'application/json'}});
@@ -2936,13 +2934,9 @@ async function renderVenueRaceCards(){
       cell.textContent=value==null||value===''?'—':String(value);
       if(value!=null&&value!=='')received++;
      });
-     const fetched=new Date(payload.fetchedAt||Date.now());
-     const fetchedTime=fetched.toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
      oddsLoaded=true;
-     oddsStatus.textContent=withCutoffStatus('取得 '+fetchedTime+' ／ '+received+'/120通り');
     }catch(error){
      oddsLoaded=true;
-     oddsStatus.textContent=withCutoffStatus('オッズ取得失敗：'+(error instanceof Error?error.message:String(error)));
     }finally{
      oddsRefresh.disabled=cutoffReached;
     }
@@ -2959,7 +2953,6 @@ async function renderVenueRaceCards(){
       cutoffReached=true;
       if(cutoffBadge)cutoffBadge.classList.add('is-visible');
       clearInterval(box._oddsAutoRefreshTimer);box._oddsAutoRefreshTimer=null;
-      if(oddsStatus)oddsStatus.textContent=withCutoffStatus(oddsStatus.textContent.replace(' ／ 投票締切済み・自動更新停止',''));
       if(oddsRefresh)oddsRefresh.disabled=true;
       return;
      }
