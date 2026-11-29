@@ -582,6 +582,8 @@ table{min-width:520px}
 .race-odds-reference .race-odds-value .race-odds-empty{color:#a0a8b5}
 .race-odds-reference .race-odds-l1{background:#f1f1f1!important;color:#202a39!important}.race-odds-reference .race-odds-l2{background:#000!important;color:#fff!important}.race-odds-reference .race-odds-l3{background:#d32f2f!important;color:#fff!important}.race-odds-reference .race-odds-l4{background:#176fc1!important;color:#fff!important}.race-odds-reference .race-odds-l5{background:#ffeb3b!important;color:#202124!important}.race-odds-reference .race-odds-l6{background:#009e83!important;color:#fff!important}
 .race-odds-reference .race-odds-note{padding:10px;font-size:11px}
+
+.race-odds-reference .race-odds-refresh{border:1px solid #cbd5e1;border-radius:16px;background:#fff;color:#243044;padding:5px 11px;font-size:11px;font-weight:800;white-space:nowrap}.race-odds-reference .race-odds-refresh:disabled{opacity:.55}
 </style>
 </head>
 <body>
@@ -2899,15 +2901,42 @@ async function renderVenueRaceCards(){
     const groups=secondLanes.map(second=>{
      const thirds=[1,2,3,4,5,6].filter(x=>x!==first&&x!==second);
      const combos=thirds.map(third=>{
-      const odds=race.odds?.trifecta?.[String(first)]?.[String(second)]?.[String(third)];
-      return '<div class="race-odds-combo" style="display:grid!important;grid-template-columns:24px minmax(0,1fr)!important;width:100%!important;height:27px!important;min-width:0!important"><span class="race-odds-third '+laneClass(third)+'" style="width:24px!important;min-width:24px!important">'+third+'</span><span class="race-odds-value" style="display:flex!important;min-width:0!important;width:100%!important;justify-content:flex-end!important">'+(odds!=null&&odds!==''?escapeRaceText(String(odds)):'<span class="race-odds-empty">—</span>')+'</span></div>';
+      const combo=first+'-'+second+'-'+third;
+      return '<div class="race-odds-combo" style="display:grid!important;grid-template-columns:24px minmax(0,1fr)!important;width:100%!important;height:27px!important;min-width:0!important"><span class="race-odds-third '+laneClass(third)+'" style="width:24px!important;min-width:24px!important">'+third+'</span><span class="race-odds-value" data-combo="'+combo+'" style="display:flex!important;min-width:0!important;width:100%!important;justify-content:flex-end!important"><span class="race-odds-empty">—</span></span></div>';
      }).join('');
      return '<div class="race-odds-group" style="display:grid!important;grid-template-columns:24px minmax(0,1fr)!important;width:100%!important;height:108px!important"><span class="race-odds-second '+laneClass(second)+'" style="width:24px!important;min-width:24px!important">'+second+'</span><div class="race-odds-combos" style="display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:repeat(4,27px)!important;width:100%!important;min-width:0!important">'+combos+'</div></div>';
     }).join('');
     const label=first+'.'+(racerName?escapeRaceText(racerName):'');
     return '<section class="race-odds-lane"><div class="race-odds-lane-title '+laneClass(first)+'">'+label+'</div><div class="race-odds-grid-head" style="display:grid!important;grid-template-columns:24px 24px minmax(0,1fr)!important;width:100%!important;height:24px!important;background:#eef2f7;color:#64748b;font-size:11px;font-weight:800;text-align:center"><span>2着</span><span>3着</span><span>オッズ</span></div><div class="race-odds-groups" style="display:block!important;width:100%!important">'+groups+'</div></section>';
    }).join('');
-   box.innerHTML='<section class="race-odds-panel race-odds-reference"><div class="race-odds-toolbar"><button class="active" type="button">3連単</button><button type="button" disabled>3連複</button><button type="button" disabled>2連単・2連複</button><button type="button" disabled>拡連複</button><button type="button" disabled>単勝・複勝</button></div><div class="race-odds-toolbar"><button class="active" type="button">通常</button><button type="button" disabled>人気順</button><button type="button" disabled>高配当順</button><button type="button" disabled>合成オッズ</button><button type="button" disabled>フォーメーション</button></div><div class="race-odds-meta"><span>オッズ更新時刻：未取得</span></div><div class="race-odds-scroll">'+laneTables+'</div><p class="race-odds-note">オッズ数値は未接続です。公式サイトで最新のオッズをご確認ください。</p><a class="race-odds-official" href="'+officialUrl+'" target="_blank" rel="noopener">公式オッズを開く ↗</a></section>';
+   box.innerHTML='<section class="race-odds-panel race-odds-reference"><div class="race-odds-toolbar"><button class="active" type="button">3連単</button><button type="button" disabled>3連複</button><button type="button" disabled>2連単・2連複</button><button type="button" disabled>拡連複</button><button type="button" disabled>単勝・複勝</button></div><div class="race-odds-toolbar"><button class="active" type="button">通常</button><button type="button" disabled>人気順</button><button type="button" disabled>高配当順</button><button type="button" disabled>合成オッズ</button><button type="button" disabled>フォーメーション</button></div><div class="race-odds-meta"><span class="race-odds-status">公式オッズを取得します…</span><button type="button" class="race-odds-refresh">オッズ更新</button></div><div class="race-odds-scroll">'+laneTables+'</div><p class="race-odds-note">BOAT RACE公式サイトの3連単オッズを表示。発売中の集計オッズであり、投票締切まで変動します。</p><a class="race-odds-official" href="'+officialUrl+'" target="_blank" rel="noopener">公式オッズを開く ↗</a></section>';
+   const oddsStatus=box.querySelector('.race-odds-status');
+   const oddsRefresh=box.querySelector('.race-odds-refresh');
+   const loadOfficialOdds=async()=>{
+    if(!oddsRefresh||!oddsStatus)return;
+    oddsRefresh.disabled=true;oddsStatus.textContent='公式オッズを取得中…';
+    try{
+     const endpoint=SUPABASE_URL+'/functions/v1/get-race-odds?date='+encodeURIComponent(dateKey)+'&venue='+encodeURIComponent(venueCode)+'&race='+encodeURIComponent(String(n));
+     const response=await fetch(endpoint,{method:'GET',cache:'no-store',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Accept:'application/json'}});
+     const payload=await response.json().catch(()=>({}));
+     if(!response.ok||!payload.success)throw new Error(payload.error||('取得エラー '+response.status));
+     const oddsMap=payload.odds?.trifecta||{};
+     let received=0;
+     box.querySelectorAll('.race-odds-value[data-combo]').forEach(cell=>{
+      const [a,b,c]=cell.dataset.combo.split('-');
+      const value=oddsMap?.[a]?.[b]?.[c];
+      cell.textContent=value==null||value===''?'—':String(value);
+      if(value!=null&&value!=='')received++;
+     });
+     const fetched=new Date(payload.fetchedAt||Date.now());
+     const fetchedTime=fetched.toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
+     oddsStatus.textContent='公式更新 '+(payload.officialUpdatedAt||'時刻不明')+' ／ 取得 '+fetchedTime+' ／ '+received+'/120通り';
+    }catch(error){
+     oddsStatus.textContent='オッズ取得失敗：'+(error instanceof Error?error.message:String(error));
+    }finally{oddsRefresh.disabled=false;}
+   };
+   if(oddsRefresh)oddsRefresh.onclick=loadOfficialOdds;
+   loadOfficialOdds();
    if(!box.dataset.oddsInitialized){box.dataset.oddsInitialized='true';}
   }else{
    box.textContent=labels[kind]+'は、次の段階でデータ接続するよ。';
