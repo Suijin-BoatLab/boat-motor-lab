@@ -563,6 +563,25 @@ table{min-width:520px}
 .race-odds-official{display:inline-flex;align-items:center;justify-content:center;border-radius:24px;background:#2563c7;color:#fff!important;text-decoration:none;font-weight:800;padding:11px 17px;margin-top:8px}
 .race-odds-l1{background:#fff}.race-odds-l2{background:#222;color:#fff!important}.race-odds-l3{background:#d83232;color:#fff!important}.race-odds-l4{background:#176fc1;color:#fff!important}.race-odds-l5{background:#ffeb3b;color:#202124!important}.race-odds-l6{background:#009e83;color:#fff!important}
 @media(max-width:600px){.race-odds-panel{padding:9px}.race-odds-lane{flex-basis:210px}.race-odds-lane th,.race-odds-lane td{padding:7px 4px}}
+
+/* Official-style odds matrix: compact boat columns */
+.race-odds-reference{display:block;width:100%;background:#f5f7fb;padding:0;margin:0;overflow:hidden}
+.race-odds-reference .race-odds-toolbar{display:flex;gap:8px;overflow-x:auto;white-space:nowrap;padding:8px 0}
+.race-odds-reference .race-odds-toolbar button{flex:0 0 auto}
+.race-odds-reference .race-odds-meta{display:flex;justify-content:flex-end;font-size:12px;color:#6b7280;padding:4px 0 8px}
+.race-odds-reference .race-odds-scroll{display:flex;gap:0;width:100%;overflow-x:auto;overflow-y:hidden;align-items:stretch;background:#fff;scrollbar-width:thin}
+.race-odds-reference .race-odds-lane{display:block!important;flex:0 0 126px!important;width:126px!important;min-width:126px!important;max-width:126px!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;overflow:hidden!important;background:#fff!important;box-sizing:border-box!important}
+.race-odds-reference .race-odds-lane-title{height:28px;display:flex;align-items:center;justify-content:center;padding:0 3px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;font-weight:800;border:1px solid #dce2e9!important;border-radius:0!important}
+.race-odds-reference .race-odds-groups{display:block;width:100%}
+.race-odds-reference .race-odds-group{display:grid;grid-template-columns:24px minmax(0,1fr);width:100%;height:108px;border-bottom:1px solid #dce2e9;box-sizing:border-box}
+.race-odds-reference .race-odds-second{display:flex;align-items:center;justify-content:center;border:1px solid #dce2e9;font-size:13px;font-weight:800;box-sizing:border-box}
+.race-odds-reference .race-odds-combos{display:grid;grid-template-rows:repeat(4,27px);min-width:0}
+.race-odds-reference .race-odds-combo{display:grid;grid-template-columns:24px minmax(0,1fr);min-width:0;height:27px}
+.race-odds-reference .race-odds-third{display:flex;align-items:center;justify-content:center;border:1px solid #dce2e9;font-size:12px;font-weight:800;box-sizing:border-box}
+.race-odds-reference .race-odds-value{display:flex;align-items:center;justify-content:flex-end;padding:0 5px;border:1px solid #dce2e9;border-left:0;background:#fff;color:#202a39;font-size:12px;font-variant-numeric:tabular-nums;box-sizing:border-box;min-width:0}
+.race-odds-reference .race-odds-value .race-odds-empty{color:#a0a8b5}
+.race-odds-reference .race-odds-l1{background:#f1f1f1!important;color:#202a39!important}.race-odds-reference .race-odds-l2{background:#000!important;color:#fff!important}.race-odds-reference .race-odds-l3{background:#d32f2f!important;color:#fff!important}.race-odds-reference .race-odds-l4{background:#176fc1!important;color:#fff!important}.race-odds-reference .race-odds-l5{background:#ffeb3b!important;color:#202124!important}.race-odds-reference .race-odds-l6{background:#009e83!important;color:#fff!important}
+.race-odds-reference .race-odds-note{padding:10px;font-size:11px}
 </style>
 </head>
 <body>
@@ -2872,19 +2891,23 @@ async function renderVenueRaceCards(){
    const race=rs[String(n)]||{},dateKey=String(date||'').replace(/-/g,''),venueCode=String(venueCodes[venue]||'').padStart(2,'0');
    const officialUrl='https://www.boatrace.jp/owpc/pc/race/odds3t?rno='+n+'&jcd='+venueCode+'&hd='+dateKey;
    const laneClass=i=>'race-odds-l'+i;
+   const raceRacers=race.racers||{};
    const laneTables=Array.from({length:6},(_,firstIndex)=>{
-    const first=firstIndex+1,secondLanes=[1,2,3,4,5,6].filter(x=>x!==first);
-    const rows=[];
-    secondLanes.forEach(second=>{
+    const first=firstIndex+1,firstRacer=raceRacers[String(first)]||{};
+    const racerName=firstRacer.name||firstRacer.racer_name||firstRacer.player_name||'';
+    const secondLanes=[1,2,3,4,5,6].filter(x=>x!==first);
+    const groups=secondLanes.map(second=>{
      const thirds=[1,2,3,4,5,6].filter(x=>x!==first&&x!==second);
-     thirds.forEach((third,index)=>{
+     const combos=thirds.map(third=>{
       const odds=race.odds?.trifecta?.[String(first)]?.[String(second)]?.[String(third)];
-      rows.push('<div class="race-odds-row"><span class="odds-lane-chip '+laneClass(second)+'">'+second+'</span><span class="odds-lane-chip '+laneClass(third)+'">'+third+'</span><span class="odds-value">'+(odds!=null&&odds!==''?escapeRaceText(String(odds)):'<span class="race-odds-empty">—</span>')+'</span></div>');
-     });
-    });
-    return '<section class="race-odds-lane"><div class="race-odds-lane-title '+laneClass(first)+'">'+first+'号艇 1着固定</div><div class="race-odds-rows"><div class="race-odds-row odds-header"><span>2着</span><span>3着</span><span>オッズ</span></div>'+rows.join('')+'</div></section>';
+      return '<div class="race-odds-combo"><span class="race-odds-third '+laneClass(third)+'">'+third+'</span><span class="race-odds-value">'+(odds!=null&&odds!==''?escapeRaceText(String(odds)):'<span class="race-odds-empty">—</span>')+'</span></div>';
+     }).join('');
+     return '<div class="race-odds-group"><span class="race-odds-second '+laneClass(second)+'">'+second+'</span><div class="race-odds-combos">'+combos+'</div></div>';
+    }).join('');
+    const label=first+'.'+(racerName?escapeRaceText(racerName):'');
+    return '<section class="race-odds-lane"><div class="race-odds-lane-title '+laneClass(first)+'">'+label+'</div><div class="race-odds-groups">'+groups+'</div></section>';
    }).join('');
-   box.innerHTML='<section class="race-odds-panel"><div class="race-odds-toolbar"><button class="active" type="button">3連単</button><button type="button" disabled>3連複</button><button type="button" disabled>2連単・2連複</button><button type="button" disabled>拡連複</button><button type="button" disabled>単勝・複勝</button></div><div class="race-odds-toolbar"><button class="active" type="button">通常</button><button type="button" disabled>人気順</button><button type="button" disabled>高配当順</button><button type="button" disabled>合成オッズ</button><button type="button" disabled>フォーメーション</button></div><div class="race-odds-meta"><span>'+escapeRaceText(venue)+' '+n+'R｜3連単120通り</span><span>取得時刻：未取得</span></div><div class="race-odds-scroll">'+laneTables+'</div><p class="race-odds-note">オッズ数値はまだ接続されていません。空欄を0円・低オッズとして扱わないでください。公式サイトで最新の更新時刻とオッズを確認できます。</p><a class="race-odds-official" href="'+officialUrl+'" target="_blank" rel="noopener">公式オッズを開く ↗</a></section>';
+   box.innerHTML='<section class="race-odds-panel race-odds-reference"><div class="race-odds-toolbar"><button class="active" type="button">3連単</button><button type="button" disabled>3連複</button><button type="button" disabled>2連単・2連複</button><button type="button" disabled>拡連複</button><button type="button" disabled>単勝・複勝</button></div><div class="race-odds-toolbar"><button class="active" type="button">通常</button><button type="button" disabled>人気順</button><button type="button" disabled>高配当順</button><button type="button" disabled>合成オッズ</button><button type="button" disabled>フォーメーション</button></div><div class="race-odds-meta"><span>オッズ更新時刻：未取得</span></div><div class="race-odds-scroll">'+laneTables+'</div><p class="race-odds-note">オッズ数値は未接続です。公式サイトで最新のオッズをご確認ください。</p><a class="race-odds-official" href="'+officialUrl+'" target="_blank" rel="noopener">公式オッズを開く ↗</a></section>';
    if(!box.dataset.oddsInitialized){box.dataset.oddsInitialized='true';}
   }else{
    box.textContent=labels[kind]+'は、次の段階でデータ接続するよ。';
