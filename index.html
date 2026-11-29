@@ -3461,8 +3461,14 @@ async function renderVenueRaceCards(){
      const host=box.querySelector('.race-odds-scroll');
      const viewBar=box.querySelectorAll('.race-odds-toolbar')[1];
      const modes=['normal','popular','high','formation'];
-     viewButtons.forEach((button,i)=>{button.style.display='';button.classList.toggle('active',modes[i]===activeOddsView);});
-     if(viewBar)viewBar.style.display='';
+     if(viewBar)viewBar.style.setProperty('display','flex','important');
+     viewButtons.forEach((button,i)=>{
+      button.style.setProperty('display','inline-flex','important');
+      button.disabled=false;
+      button.classList.toggle('active',modes[i]===activeOddsView);
+     });
+     const cachedTrifecta=readOddsCache();
+     if(cachedTrifecta?.odds)officialOddsMap=cachedTrifecta.odds;
      if(host){
       host.dataset.oddsType='3t';
       if(activeOddsView==='normal'){
@@ -3477,16 +3483,7 @@ async function renderVenueRaceCards(){
        host.innerHTML='<p class="home-sub">この表示方法は次の更新で対応します。</p>';
       }
      }
-     await loadOfficialOdds();
-     // 先行通信が別券種への移動中に完了していた場合も、保存された最新値から復元する。
-     if(requestSeq!==oddsTypeRequestSeq||activeOddsType!=='3t')return;
-     const latestOddsCache=readOddsCache();
-     if(latestOddsCache?.odds)officialOddsMap=latestOddsCache.odds;
-     if(host&&activeOddsView==='normal')applyOfficialOdds(officialOddsMap);
-     else if(host&&(activeOddsView==='popular'||activeOddsView==='high')){
-      host.classList.add('is-popular');
-      host.innerHTML=drawOddsRanking(drawTrifectaRows(),activeOddsView==='high');
-     }
+     loadOfficialOdds().catch(error=>console.warn('3連単オッズ再表示:',error));
      return;
     }
     const host=box.querySelector('.race-odds-scroll');
