@@ -3472,6 +3472,11 @@ async function renderVenueRaceCards(){
    box.textContent=labels[kind]+'は、次の段階でデータ接続するよ。';
   }
  });
+ // DB補完中に先に開かれていたオッズ画面は、完成版カードへ差し替えた後に取得処理を再開する。
+ $('racecardList').querySelectorAll('[data-race-menu="odds"]').forEach(b=>{
+  const panel=$('raceOddsPanel-'+b.dataset.raceNo);
+  if(panel&&!panel.classList.contains('hidden')){panel.classList.add('hidden');b.click();}
+ });
  $('racecardList').querySelectorAll('[data-score-rate-race]').forEach(b=>b.onclick=async()=>{
   const n=Number(b.dataset.scoreRateRace),section=$('raceScoreRateSection-'+n),status=$('raceScoreRateStatus-'+n),panel=$('raceScoreRatePanel-'+n);
   if(!section||!status||!panel)return;
