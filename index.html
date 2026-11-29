@@ -589,18 +589,28 @@ table{min-width:520px}
 
 /* Official race-site layout for non-trifecta odds */
 .race-odds-reference .race-odds-scroll[data-odds-type]:not([data-odds-type="3t"]){display:block!important;overflow-x:hidden!important;overflow-y:visible!important;width:100%!important;min-width:0!important;padding:0!important;box-sizing:border-box!important}
-.race-odds-reference .race-odds-simple-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-flow:row;align-content:start;width:100%!important;min-width:100%!important;max-width:100%!important;background:#fff;gap:0;box-sizing:border-box}
-.race-odds-reference .race-odds-simple-card{display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;border:1px solid #dfe4eb;background:#fff;box-sizing:border-box}
-.race-odds-reference .race-odds-simple-title{min-height:34px;display:flex;align-items:center;justify-content:center;padding:5px 4px;font-size:13px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.race-odds-reference .race-odds-simple-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-flow:row;align-content:start;width:100%!important;min-width:100%!important;max-width:100%!important;background:#fff;gap:10px 8px;box-sizing:border-box}
+.race-odds-reference .race-odds-simple-card{display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;border:1px solid #315a9c;background:#fff;box-sizing:border-box}
+.race-odds-reference .race-odds-simple-title{min-height:38px;display:flex;align-items:center;justify-content:center;padding:5px 4px;font-size:15px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .race-odds-reference .race-odds-simple-rows{padding:0 0 1px}
-.race-odds-reference .race-odds-simple-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(58px,1fr);min-height:38px;border-top:1px solid #dfe4eb}
+.race-odds-reference .race-odds-simple-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(58px,1fr);min-height:38px;border-top:1px solid #d5d9df}
 .race-odds-reference .race-odds-simple-combo{display:flex;align-items:stretch;min-width:0}
-.race-odds-reference .race-odds-simple-combo .odds-lane-chip{display:flex;align-items:center;justify-content:center;flex:1 1 0;min-width:0;font-weight:900;border-right:1px solid #dfe4eb}
-.race-odds-reference .race-odds-simple-value{display:flex;align-items:center;justify-content:flex-end;padding:0 8px;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.race-odds-reference .race-odds-simple-combo .odds-lane-chip{display:flex;align-items:center;justify-content:center;flex:1 1 0;min-width:0;font-weight:900;border-right:1px solid #d5d9df}
+.race-odds-reference .race-odds-simple-value{display:flex;align-items:center;justify-content:flex-end;padding:0 10px;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.race-odds-reference .race-odds-full-list{display:block!important;width:100%;border:1px solid #315a9c;background:#fff}
+.race-odds-reference .race-odds-full-group{display:block;width:100%;border-bottom:1px solid #d5d9df}
+.race-odds-reference .race-odds-full-title{display:flex;align-items:center;justify-content:center;min-height:42px;padding:6px 8px;font-size:16px;font-weight:900;text-align:center}
+.race-odds-reference .race-odds-full-body{display:grid;grid-template-columns:42px minmax(0,1fr) 86px;align-items:stretch}
+.race-odds-reference .race-odds-full-first{display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:900;border-right:1px solid #d5d9df}
+.race-odds-reference .race-odds-full-rows{min-width:0}
+.race-odds-reference .race-odds-full-row{display:grid;grid-template-columns:repeat(var(--combo-count,2),minmax(0,1fr));min-height:42px;border-bottom:1px solid #d5d9df}
+.race-odds-reference .race-odds-full-row:last-child{border-bottom:0}
+.race-odds-reference .race-odds-full-row .odds-lane-chip{display:flex;align-items:center;justify-content:center;font-weight:900;border-right:1px solid #d5d9df}
+.race-odds-reference .race-odds-full-value{display:flex;align-items:center;justify-content:flex-end;padding:0 10px;border-left:1px solid #d5d9df;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .race-odds-reference .race-odds-section-title{font-size:17px;font-weight:900;margin:16px 0 7px;padding:0 2px;color:#202b3b}
 .race-odds-reference .race-odds-win-table{width:100%;background:#fff;border-top:1px solid #dfe4eb}
 .race-odds-reference .race-odds-win-head,.race-odds-reference .race-odds-win-row{display:grid;grid-template-columns:44px minmax(0,1.5fr) minmax(55px,1fr) minmax(70px,1fr);align-items:center;text-align:center;min-height:46px;border-bottom:1px solid #dfe4eb}
-.race-odds-reference .race-odds-win-head{font-weight:900;color:#68758a;background:#f3f5f8}
+.race-odds-reference .race-odds-win-head{font-weight:900;color:#fff;background:#315a9c}
 .race-odds-reference .race-odds-win-row>*{padding:8px 4px;min-width:0}
 .race-odds-reference .race-odds-win-row b{color:#326fc0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .race-odds-reference .race-odds-win-lane{height:100%;display:flex;align-items:center;justify-content:center;font-weight:900}
@@ -3021,30 +3031,33 @@ async function renderVenueRaceCards(){
     };
     const renderWinPlace=(tables)=>{
      const win=tables[0]?.values||[],place=tables[1]?.values||[];
-     return '<div class="race-odds-win-table"><div class="race-odds-win-head"><span>枠</span><span>レーサー</span><span>単勝</span><span>複勝</span></div>'+Array.from({length:6},(_,i)=>{
+     return '<div class="race-odds-win-table"><div class="race-odds-win-head"><span></span><span>レーサー</span><span>単勝</span><span>複勝</span></div>'+Array.from({length:6},(_,i)=>{
       const lane=i+1,r=raceRacers[String(lane)]||{},name=r.name||r.racer_name||r.player_name||'—';
       return '<div class="race-odds-win-row"><span class="race-odds-win-lane race-odds-l'+lane+'">'+lane+'</span><b>'+escapeRaceText(name)+'</b><span>'+escapeRaceText(win[i]??'—')+'</span><span>'+escapeRaceText(place[i]??'—')+'</span></div>';
+     }).join('')+'</div>';
+    };
+    const renderFullWidthGroups=(rows,comboCount)=>{
+     const byLane=new Map();
+     rows.forEach(row=>{const nums=String(row.combo).split('-').map(Number);const first=nums[0];if(!byLane.has(first))byLane.set(first,[]);byLane.get(first).push({...row,nums});});
+     return '<div class="race-odds-full-list">'+[...byLane.entries()].sort((a,b)=>a[0]-b[0]).map(([first,items])=>{
+      const racer=raceRacers[String(first)]||{},name=racer.name||racer.racer_name||racer.player_name||'';
+      const body=items.map(row=>'<div class="race-odds-full-row" style="--combo-count:'+comboCount+'">'+row.nums.slice(1).map(lane=>'<span class="odds-lane-chip race-odds-l'+lane+'">'+lane+'</span>').join('')+'</div>').join('');
+      const values=items.map(row=>'<div class="race-odds-full-value">'+escapeRaceText(row.odds||'—')+'</div>').join('');
+      return '<section class="race-odds-full-group"><div class="race-odds-full-title race-odds-l'+first+'">'+escapeRaceText(name)+'</div><div class="race-odds-full-body"><div class="race-odds-full-first race-odds-l'+first+'" style="grid-row:span '+items.length+'">'+first+'</div><div class="race-odds-full-rows">'+body+'</div><div class="race-odds-full-values">'+values+'</div></div></section>';
      }).join('')+'</div>';
     };
     let html='';
     if(type==='tf')html=renderWinPlace(tables);
     else if(type==='2tf'){
-     // The official 2連単 table is extracted in the same lane-combination
-     // order as comboList('2tf'): 1-2, 1-3 ... 6-5.
+     // Keep 2連単 as the official two-column lane cards.
      const rows1=(groups[0]||[]).map((combo,j)=>({combo,odds:tables[0]?.values?.[j]??'—'}));
      const rows2=(groups[1]||[]).map((combo,j)=>({combo,odds:tables[1]?.values?.[j]??'—'}));
      all.push(...rows1,...rows2);
-     html=renderLaneGrid(rows1,'2連単')+renderLaneGrid(rows2,'2連複');
+     html=renderLaneGrid(rows1,'2連単')+'<h3 class="race-odds-section-title">2連複</h3>'+renderFullWidthGroups(rows2,1);
     }else{
-     let rows;
-     if(type==='3f'){
-      // The official 3連複 page's 20 oddsPoint cells are in ascending
-      // combination order, matching comboList('3f') exactly.
-      rows=(groups[0]||[]).map((combo,j)=>({combo,odds:tables[0]?.values?.[j]??'—'}));
-     }else{
-      rows=(groups[0]||[]).map((combo,j)=>({combo,odds:tables[0]?.values?.[j]??'—'}));
-     }
-     all.push(...rows);html=renderLaneGrid(rows,labels[0]);
+     const rows=(groups[0]||[]).map((combo,j)=>({combo,odds:tables[0]?.values?.[j]??'—'}));
+     all.push(...rows);
+     html=type==='3f'?renderFullWidthGroups(rows,2):renderFullWidthGroups(rows,1);
     }
     if(type==='tf')all.push(...(groups[0]||[]).map((combo,j)=>({combo,odds:tables[0]?.values?.[j]??'—'})));
     activeOddsRows=all;
