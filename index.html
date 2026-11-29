@@ -3172,8 +3172,9 @@ async function renderVenueRaceCards(){
      return '<section class="race-odds-simple-card"><div class="race-odds-simple-title race-odds-l'+first+'">'+first+'.'+escapeRaceText(name)+'</div><div class="race-odds-simple-rows">'+body+'</div></section>';
     }).join('')+'</div>';
    };
-   const drawTrifectaPopularity=(rows,descending=false)=>{
-    // 3連単の人気順・高配当順は、6艇別に分割せず全120組を一括順位付けする。
+   const drawOddsRanking=(rows,descending=false)=>{
+    // 3連単は全120通り、3連複は全20通りを同じ縦型ランキングで表示する。
+    // どちらも艇別カードには分割せず、実オッズの数値で全組番を一括ソートする。
     const sorted=[...rows].sort((a,b)=>{
      const av=oddsNumber(a.odds),bv=oddsNumber(b.odds);
      if(av==null&&bv==null)return String(a.combo).localeCompare(String(b.combo));
@@ -3292,7 +3293,13 @@ async function renderVenueRaceCards(){
       html='<p class="home-sub">公式の組番とオッズの対応を検証できませんでした。誤表示防止のため表示を停止しました。</p>';
      }else{
       all.push(...rows);
-      html=type==='3f'&&(activeOddsView==='popular'||activeOddsView==='high')?drawTrifectaPopularity(rows,activeOddsView==='high'):type==='3f'?renderFullWidthGroups(rows,2):renderFullWidthGroups(rows,1);
+      // 3連複の人気順・高配当順は、全20通りを3連単と同じ順位・組番・オッズ一覧にする。
+      // 通常表示だけは従来の公式風・艇別レイアウトを維持する。
+      if(type==='3f'&&(activeOddsView==='popular'||activeOddsView==='high')){
+       html=drawOddsRanking(rows,activeOddsView==='high');
+      }else{
+       html=type==='3f'?renderFullWidthGroups(rows,2):renderFullWidthGroups(rows,1);
+      }
      }
     }
     if(type==='tf')all.push(...(groups[0]||[]).map((combo,j)=>({combo,odds:tables[0]?.values?.[j]??'—'})));
@@ -3356,7 +3363,7 @@ async function renderVenueRaceCards(){
      if(selectedView==='formation'){if(host){host.classList.remove('is-popular');host.innerHTML='<p class="home-sub">この表示方法は次の更新で対応します。</p>';}return;}
      if(selectedView==='popular'||selectedView==='high'){
       // 人気順は低→高、高配当順は高→低。どちらも同じ全120通り縦一覧。
-      if(host){host.dataset.oddsType='3t';host.classList.add('is-popular');host.innerHTML=drawTrifectaPopularity(rows,selectedView==='high');}
+      if(host){host.dataset.oddsType='3t';host.classList.add('is-popular');host.innerHTML=drawOddsRanking(rows,selectedView==='high');}
       return;
      }
      const sorted=rows.filter(x=>x.odds&&x.odds!=='—').sort((a,b)=>(oddsNumber(b.odds)??-Infinity)-(oddsNumber(a.odds)??-Infinity));
