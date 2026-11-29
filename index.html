@@ -755,7 +755,22 @@ table{min-width:520px}
  padding:0 6px!important;font-size:12px!important;line-height:1!important;
 }
 
-.race-preview-panel{margin-top:14px;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}.race-preview-tabs{display:grid;grid-template-columns:1fr 1fr;gap:0;padding:12px;background:#f3f5f8}.race-preview-tabs button{min-height:54px;border:1px solid #dce1e8;background:#fff;color:#9aa4b2;font-weight:800;font-size:15px;border-radius:12px}.race-preview-tabs button.active{background:#222;color:#fff;border-color:#222}.race-preview-panel h3{margin:20px 14px 10px;font-size:17px}.race-preview-table{width:100%;min-width:640px}.race-preview-table th,.race-preview-table td{padding:12px 9px;text-align:center;vertical-align:middle}.race-preview-table .preview-racer-name{text-align:left;color:#3973bd;font-weight:800;white-space:nowrap}.race-preview-table .racecard-lane{min-width:42px}.preview-env-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0 14px 16px}.preview-env-item{display:flex;justify-content:space-between;gap:8px;padding:16px 12px;background:#f1f3f7;border-radius:9px}.preview-env-item span{color:#64748b}.preview-env-item b{color:#202938}@media(max-width:380px){.preview-env-grid{grid-template-columns:1fr}}</style>
+.race-preview-panel{margin-top:14px;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}.race-preview-tabs{display:grid;grid-template-columns:1fr 1fr;gap:0;padding:12px;background:#f3f5f8}.race-preview-tabs button{min-height:54px;border:1px solid #dce1e8;background:#fff;color:#9aa4b2;font-weight:800;font-size:15px;border-radius:12px}.race-preview-tabs button.active{background:#222;color:#fff;border-color:#222}.race-preview-panel h3{margin:20px 14px 10px;font-size:17px}.race-preview-table{width:100%;min-width:640px}.race-preview-table th,.race-preview-table td{padding:12px 9px;text-align:center;vertical-align:middle}.race-preview-table .preview-racer-name{text-align:left;color:#3973bd;font-weight:800;white-space:nowrap}.race-preview-table .racecard-lane{min-width:42px}.preview-env-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0 14px 16px}.preview-env-item{display:flex;justify-content:space-between;gap:8px;padding:16px 12px;background:#f1f3f7;border-radius:9px}.preview-env-item span{color:#64748b}.preview-env-item b{color:#202938}@media(max-width:380px){.preview-env-grid{grid-template-columns:1fr}}
+/* Preview panel: fit the iPhone viewport instead of inheriting the 1420px racecard table width. */
+.race-preview-panel .racecard-wide-scroll{width:100%;max-width:100%;overflow-x:auto;}
+.race-preview-panel .race-preview-table{width:100%!important;min-width:0!important;max-width:100%!important;table-layout:fixed!important;border-collapse:collapse!important;font-size:12px!important;}
+.race-preview-panel .race-preview-table th,.race-preview-panel .race-preview-table td{padding:10px 3px!important;font-size:12px!important;line-height:1.35!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;}
+.race-preview-panel .race-preview-table th:first-child,.race-preview-panel .race-preview-table td:first-child{width:34px!important;min-width:34px!important;}
+.race-preview-panel .race-preview-table .preview-racer-name{width:29%!important;text-align:left!important;font-size:12px!important;white-space:normal!important;overflow-wrap:anywhere!important;}
+.race-preview-panel [data-preview-pane="official"] .race-preview-table th:nth-child(3),.race-preview-panel [data-preview-pane="official"] .race-preview-table td:nth-child(3){width:17%!important;}
+.race-preview-panel [data-preview-pane="official"] .race-preview-table th:nth-child(4),.race-preview-panel [data-preview-pane="official"] .race-preview-table td:nth-child(4){width:14%!important;}
+.race-preview-panel [data-preview-pane="official"] .race-preview-table th:nth-child(5),.race-preview-panel [data-preview-pane="official"] .race-preview-table td:nth-child(5){width:26%!important;}
+.race-preview-panel [data-preview-pane="original"] .race-preview-table th:not(:first-child):not(:nth-child(2)),.race-preview-panel [data-preview-pane="original"] .race-preview-table td:not(:first-child):not(:nth-child(2)){width:14%!important;font-variant-numeric:tabular-nums;}
+.race-preview-panel [data-preview-pane="original"] .race-preview-table .preview-racer-name{width:30%!important;}
+.race-preview-panel h3{margin:18px 12px 10px!important;font-size:16px!important;}
+.race-preview-tabs{padding:10px!important;}
+.race-preview-tabs button{min-height:50px!important;font-size:14px!important;}
+</style>
 </head>
 <body>
 <header><div class="brand">BOAT <span>MOTOR</span> LAB</div><div class="sub">MOTOR PERFORMANCE & RACE HISTORY</div><nav><button class="active" data-tab="home">🚩<br>開催一覧</button><button data-tab="targets">🎯<br>狙い目レース</button><button data-tab="prediction">🎯<br>予想</button><button data-tab="entry">✍️<br>データ入力</button><button data-tab="analysis">📊<br>機力分析</button><button data-tab="history">🗂️<br>記録一覧</button><button data-tab="fHistory">🚩<br>F情報</button><button data-tab="backtest">🎯<br>検証</button><button data-tab="backup">☁️<br>保存・設定</button></nav></header>
@@ -3173,11 +3188,28 @@ async function renderVenueRaceCards(){
     if(status)status.textContent='オリジナル展示データを読み込んでいます…';
     try{
      const cached=storedMotorByRaceLane;
-     const hasCached=[...Array(6)].some((_,i)=>cached.has(n+'|'+(i+1)));
-     if(!hasCached&&cloudClient){
+     let rows=[...Array(6)].map((_,i)=>cached.get(n+'|'+(i+1))).filter(Boolean);
+     let hasOriginal=rows.some(row=>row.lap_time!=null||row.half_lap_time!=null||row.straight_time!=null||row.turn_time!=null);
+     // 未収集のレースは、表示時にBOATCASTから自動取得して保存する。
+     // 既存の値はEdge Function側で空欄のみ補完し、保存済みデータを保持する。
+     if(!hasOriginal&&cloudClient&&cloudUser){
+      if(status)status.textContent='BOATCASTからオリジナル展示データを取得しています…';
+      const {data:collectData,error:collectError}=await cloudClient.functions.invoke('collect-original-exhibition',{body:{date,targets:[{venue_code:venueCodes[venue],race_no:n}]}});
+      if(collectError)throw new Error(collectError.message||'オリジナル展示の取得に失敗しました');
+      const item=collectData?.summary?.[0];
+      if(item?.status==='error')throw new Error(item.message||'BOATCASTから取得できませんでした');
+      if(item?.status==='not_published')throw new Error('このレースのオリジナル展示データはBOATCAST未掲載です');
+      if(item?.status==='unsupported_metrics')throw new Error(item.message||'この競艇場は対象外です');
       const {data,error}=await cloudClient.from('historical_motor_entries').select('race_no,lane,exhibition_time,lap_time,half_lap_time,straight_time,turn_time').eq('race_date',date).eq('venue_code',venueCodes[venue]).eq('race_no',n);
       if(error)throw error;
       (data||[]).forEach(row=>cached.set(Number(row.race_no)+'|'+Number(row.lane),row));
+      rows=(data||[]);
+      hasOriginal=rows.some(row=>row.lap_time!=null||row.half_lap_time!=null||row.straight_time!=null||row.turn_time!=null);
+     }else if(!rows.length&&cloudClient){
+      const {data,error}=await cloudClient.from('historical_motor_entries').select('race_no,lane,exhibition_time,lap_time,half_lap_time,straight_time,turn_time').eq('race_date',date).eq('venue_code',venueCodes[venue]).eq('race_no',n);
+      if(error)throw error;
+      (data||[]).forEach(row=>cached.set(Number(row.race_no)+'|'+Number(row.lane),row));
+      rows=data||[];
      }
      let count=0;
      box.querySelectorAll('[data-original-field]').forEach(cell=>{
@@ -3186,7 +3218,7 @@ async function renderVenueRaceCards(){
       cell.textContent=fmtPreview(value);
       if(value!==undefined&&value!==null&&value!=='')count++;
      });
-     if(status)status.textContent=count?'取得済みのオリジナル展示データを表示しています。':'このレースのオリジナル展示データはまだ保存されていません。';
+     if(status)status.textContent=count?'BOATCASTのオリジナル展示データを表示しています。':(cloudUser?'このレースのオリジナル展示データは未掲載、または取得できませんでした。':'取得にはログイン状態が必要です。');
      box.dataset.originalLoaded='true';
     }catch(error){if(status)status.textContent='オリジナル展示データを取得できませんでした：'+(error.message||'取得エラー');}
    };
