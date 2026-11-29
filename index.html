@@ -2901,7 +2901,7 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
     if(ex!==null&&ex>0)row.exhibition.push(ex);
     const course=number(rr.course_number);
     if(course!==null&&course>=1&&course<=6)row.courses.push(course);
-    const pre=number(base.preliminary_time??base.pre_race_time??base.pre_time);
+    const pre=number(base.pre_exhibition_time??base.preliminary_time??base.pre_race_time??base.pre_time);
     if(pre!==null&&pre>0)row.precheck=pre;
     stats.set(reg,row);
    }
@@ -2916,13 +2916,14 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
   const p=current[key]||{},reg=String(p.number||'').replace(/\D/g,''),x=stats.get(reg)||{starts:0,points:0,first:0,top2:0,top3:0,st:[],exhibition:[],courses:[],places:[],precheck:null};
   return {lane:Number(p.entry_number||key),name:p.name||'—',reg,rate:x.starts?x.points/x.starts:null,st:avg(x.st),exhibition:avg(x.exhibition),precheck:x.precheck,first:pct(x.first,x.starts),top2:pct(x.top2,x.starts),top3:pct(x.top3,x.starts),course:avg(x.courses),place:avg(x.places),starts:x.starts};
  });
+ rows.forEach(x=>{x.rateRank=x.rate===null?null:rows.filter(y=>y.rate!==null&&y.rate>x.rate).length+1;x.stRank=x.st===null?null:rows.filter(y=>y.st!==null&&y.st<x.st).length+1;});
  const laneClass=n=>'racecard-lane l'+n;
  const section=(title,values)=>'<tr class="racecard-series-section"><th colspan="7">'+title+'</th></tr><tr><th class="racecard-series-label">'+title+'</th>'+values.map(v=>'<td>'+v+'</td>').join('')+'</tr>';
  const head='<thead><tr><th>項目</th>'+rows.map(x=>'<th><span class="'+laneClass(x.lane)+'">'+x.lane+'号艇</span><br>'+escapeRaceText(x.name)+'<small>'+escapeRaceText(x.reg)+'</small></th>').join('')+'</tr></thead>';
  const row=(label,key,formatter)=>'<tr><th class="racecard-series-label">'+label+'</th>'+rows.map(x=>'<td>'+formatter(x[key],x)+'</td>').join('')+'</tr>';
  panel.innerHTML='<div class="racecard-scroll-hint">左右にスワイプして6艇を比較できます　›</div><div class="racecard-season-scroll" tabindex="0"><table class="racecard-season-table">'+head+'<tbody>'+
- '<tr class="racecard-season-group"><th colspan="7">今節 得点率</th></tr>'+row('順位・得点率','rate',(v,x)=>v===null?'—':fmt(v,2)+'<small>'+x.starts+'走</small>')+
- '<tr class="racecard-season-group"><th colspan="7">今節 スタート</th></tr>'+row('平均ST','st',v=>fmt(v))+
+ '<tr class="racecard-season-group"><th colspan="7">今節 得点率</th></tr>'+row('順位・得点率','rate',(v,x)=>v===null?'—':fmt(v,2)+'<small>'+x.rateRank+'位｜'+x.starts+'走</small>')+
+ '<tr class="racecard-season-group"><th colspan="7">今節 スタート</th></tr>'+row('平均ST・ST順位','st',(v,x)=>v===null?'—':fmt(v)+'<small>'+x.stRank+'位</small>')+
  '<tr class="racecard-season-group"><th colspan="7">展示・前検</th></tr>'+row('平均展示タイム','exhibition',v=>fmt(v))+
  row('前検タイム','precheck',v=>fmt(v))+
  '<tr class="racecard-season-group"><th colspan="7">勝率</th></tr>'+
