@@ -3047,7 +3047,7 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
    if(data?.length){
     const byReg=new Map();
     data.forEach(item=>{const reg=String(item.racer_registration_no||'').replace(/\D/g,'');if(!byReg.has(reg))byReg.set(reg,item);});
-    rows.forEach(x=>{const official=byReg.get(String(x.reg).replace(/\\D/g,''));if(!official)return;
+    rows.forEach(x=>{const official=byReg.get(String(x.reg).replace(/\D/g,''));if(!official)return;
      if(official.rank!==null&&official.rank!==undefined)x.officialRank=Number(official.rank);
      if(officialSnapshotValid){
       if(official.score_rate!==null&&official.score_rate!==undefined)x.rate=Number(official.score_rate);
