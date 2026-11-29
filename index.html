@@ -597,6 +597,17 @@ table{min-width:520px}
 .race-odds-reference .race-odds-simple-combo{display:flex;align-items:stretch;min-width:0}
 .race-odds-reference .race-odds-simple-combo .odds-lane-chip{display:flex;align-items:center;justify-content:center;flex:1 1 0;min-width:0;font-weight:900;border-right:1px solid #d5d9df}
 .race-odds-reference .race-odds-simple-value{display:flex;align-items:center;justify-content:flex-end;padding:0 10px;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.race-odds-reference .race-odds-popular-list{display:block;width:100%;background:#fff;border-top:1px solid #dfe3e8}
+.race-odds-reference .race-odds-popular-head,.race-odds-reference .race-odds-popular-row{display:grid;grid-template-columns:22% minmax(0,1fr) 22%;align-items:center;width:100%;min-height:42px;box-sizing:border-box;border-bottom:1px solid #dfe3e8;text-align:center}
+.race-odds-reference .race-odds-popular-head{min-height:38px;background:#f5f7fa;color:#667085;font-size:12px;font-weight:800}
+.race-odds-reference .race-odds-popular-row{font-size:14px;font-weight:750;color:#202a39}
+.race-odds-reference .race-odds-popular-rank{white-space:nowrap}
+.race-odds-reference .race-odds-popular-combo{display:flex;align-items:center;justify-content:center;gap:5px;min-width:0}
+.race-odds-reference .race-odds-popular-chip{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;flex:0 0 28px;border-radius:4px;font-size:14px;font-weight:900}
+.race-odds-reference .race-odds-popular-dash{font-size:14px;font-weight:700;color:#303846}
+.race-odds-reference .race-odds-popular-value{padding-right:12px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:600px){.race-odds-reference .race-odds-popular-head,.race-odds-reference .race-odds-popular-row{grid-template-columns:20% minmax(0,1fr) 22%;min-height:43px}.race-odds-reference .race-odds-popular-chip{width:27px;height:27px;flex-basis:27px}.race-odds-reference .race-odds-popular-combo{gap:4px}.race-odds-reference .race-odds-popular-value{padding-right:9px}}
+
 .race-odds-reference .race-odds-full-list{display:block!important;width:100%;border:1px solid #315a9c;background:#fff}
 .race-odds-reference .race-odds-full-group{display:block;width:100%;border-bottom:1px solid #d5d9df}
 .race-odds-reference .race-odds-full-title{display:flex;align-items:center;justify-content:center;min-height:42px;padding:6px 8px;font-size:16px;font-weight:900;text-align:center}
@@ -3126,6 +3137,20 @@ async function renderVenueRaceCards(){
      return '<section class="race-odds-simple-card"><div class="race-odds-simple-title race-odds-l'+first+'">'+first+'.'+escapeRaceText(name)+'</div><div class="race-odds-simple-rows">'+body+'</div></section>';
     }).join('')+'</div>';
    };
+   const drawTrifectaPopularity=(rows)=>{
+    const sorted=[...rows].sort((a,b)=>{
+     const av=oddsNumber(a.odds),bv=oddsNumber(b.odds);
+     if(av==null&&bv==null)return String(a.combo).localeCompare(String(b.combo));
+     if(av==null)return 1;if(bv==null)return -1;
+     return av-bv||String(a.combo).localeCompare(String(b.combo));
+    });
+    const chip=(lane)=>'<span class="race-odds-popular-chip race-odds-l'+lane+'">'+lane+'</span>';
+    return '<div class="race-odds-popular-list"><div class="race-odds-popular-head"><span>順位</span><span>組番</span><span>オッズ</span></div>'+sorted.map((row,index)=>{
+     const lanes=String(row.combo).split('-').map(Number);
+     const combo=lanes.map(chip).join('<span class="race-odds-popular-dash">－</span>');
+     return '<div class="race-odds-popular-row"><span class="race-odds-popular-rank">'+(index+1)+'位</span><span class="race-odds-popular-combo">'+combo+'</span><span class="race-odds-popular-value">'+escapeRaceText(row.odds||'—')+'</span></div>';
+    }).join('')+'</div>';
+   };
    const drawOddsRows=(rows,view)=>{
     let list=[...rows];
     if(view==='popular')list.sort((a,b)=>(oddsNumber(a.odds)??Infinity)-(oddsNumber(b.odds)??Infinity));
@@ -3288,7 +3313,7 @@ async function renderVenueRaceCards(){
      const rows=[...box.querySelectorAll('.race-odds-value[data-combo]')].map(el=>({combo:el.dataset.combo,odds:el.textContent.trim()})).filter(x=>x.odds&&x.odds!=='—');
      if(activeOddsView==='normal'){const host=box.querySelector('.race-odds-scroll');if(host)host.innerHTML=laneTables;return;}
      if(activeOddsView==='combined'||activeOddsView==='formation'){const host=box.querySelector('.race-odds-scroll');if(host)host.innerHTML='<p class="home-sub">この表示方法は次の更新で対応します。</p>';return;}
-     const sorted=[...rows];if(activeOddsView==='popular')sorted.sort((a,b)=>(oddsNumber(a.odds)??Infinity)-(oddsNumber(b.odds)??Infinity));if(activeOddsView==='high')sorted.sort((a,b)=>(oddsNumber(b.odds)??-Infinity)-(oddsNumber(a.odds)??-Infinity));const host=box.querySelector('.race-odds-scroll');if(host){host.dataset.oddsType='3t';host.innerHTML=drawOddsLaneCards(sorted);}return;
+     const sorted=[...rows];if(activeOddsView==='popular')sorted.sort((a,b)=>(oddsNumber(a.odds)??Infinity)-(oddsNumber(b.odds)??-Infinity));if(activeOddsView==='high')sorted.sort((a,b)=>(oddsNumber(b.odds)??-Infinity)-(oddsNumber(a.odds)??-Infinity));const host=box.querySelector('.race-odds-scroll');if(host){host.dataset.oddsType='3t';host.innerHTML=activeOddsView==='popular'?drawTrifectaPopularity(sorted):drawOddsLaneCards(sorted);}return;
     }
     if(typePayloads[activeOddsType])renderOtherOdds(activeOddsType,typePayloads[activeOddsType]);
    };});
