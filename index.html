@@ -604,6 +604,8 @@ table{min-width:520px}
 .race-odds-reference .race-odds-win-row b{color:#326fc0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .race-odds-reference .race-odds-win-lane{height:100%;display:flex;align-items:center;justify-content:center;font-weight:900}
 @media(max-width:600px){.race-odds-reference .race-odds-simple-title{font-size:12px}.race-odds-reference .race-odds-simple-row{min-height:40px}.race-odds-reference .race-odds-simple-value{padding:0 6px;font-size:12px}.race-odds-reference .race-odds-win-head,.race-odds-reference .race-odds-win-row{grid-template-columns:38px minmax(0,1.35fr) minmax(48px,.8fr) minmax(64px,1fr);font-size:12px}}
+
+.race-odds-reference .race-odds-scroll[data-odds-type]:not([data-odds-type="3t"]){display:block;overflow-x:hidden;overflow-y:visible;width:100%;padding:0}
 </style>
 </head>
 <body>
@@ -2946,6 +2948,8 @@ async function renderVenueRaceCards(){
      const response=await fetch(endpoint,{method:'GET',cache:'no-store',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Accept:'application/json'}});
      const payload=await response.json().catch(()=>({}));
      if(!response.ok||!payload.success)throw new Error(payload.error||('取得エラー '+response.status));
+     const oddsHost=box.querySelector('.race-odds-scroll');if(oddsHost)oddsHost.dataset.oddsType='3t';
+     const viewModes=['normal','popular','high','combined','formation'];viewButtons.forEach((button,i)=>{button.style.display='';});const viewBar=box.querySelectorAll('.race-odds-toolbar')[1];if(viewBar)viewBar.style.display='';
      const oddsMap=payload.odds?.trifecta||{};
      let received=0;
      box.querySelectorAll('.race-odds-value[data-combo]').forEach(cell=>{
@@ -3026,7 +3030,10 @@ async function renderVenueRaceCards(){
     if(type==='tf')all.push(...(groups[0]||[]).map((combo,j)=>({combo,odds:tables[0]?.values?.[j]??'—'})));
     activeOddsRows=all;
     const host=box.querySelector('.race-odds-scroll');
-    if(host)host.innerHTML=html||'<p class="home-sub">オッズデータがありません。</p>';
+    if(host){host.dataset.oddsType=type;host.innerHTML=html||'<p class="home-sub">オッズデータがありません。</p>';}
+    const viewModes=type==='3t'?['normal','popular','high','combined','formation']:type==='tf'?[]:type==='k'?['normal','formation']:['normal','popular','high','formation'];
+    viewButtons.forEach((button,i)=>{const mode=['normal','popular','high','combined','formation'][i];button.style.display=viewModes.includes(mode)?'':'none';});
+    const viewBar=box.querySelectorAll('.race-odds-toolbar')[1];if(viewBar)viewBar.style.display=viewModes.length?'':'none';
    };
    const loadOddsType=async(type)=>{
     activeOddsType=type;
