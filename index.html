@@ -3029,42 +3029,41 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
    const normalizedDate=String(date||'').slice(0,10);
    const venueCode=Number(venueCodes[venue]);
    let {data,error}=await cloudClient.from('official_series_score_snapshots')
-    .select('race_date,rank,racer_registration_no,score_rate,starts_count,series_name,event_day,source_updated_label,source_checked_at')
-    .eq('race_date',normalizedDate).eq('venue_code',venueCode).order('rank',{ascending:true});
+    .select('race_date,rank,racer_registration_no,racer_name,score_rate,starts_count,series_name,event_day,source_updated_label,source_checked_at')
+    .eq('race_date',normalizedDate).eq('venue_code',venueCode).in('racer_registration_no',regList);
    if(error)throw error;
-   // 日付文字列の形式差などで完全一致が空になった場合、同じ場・開催日番号の登録番号一致で再照合する。
-   // 選択中の6選手が当日スナップショットに含まれているかを登録番号で確認。
-   // 一部選手が欠けている場合も、開催日番号と登録番号で不足分を補完する。
-   const presentRegs=new Set((data||[]).map(item=>String(item.racer_registration_no||'').replace(/\D/g,'')));
-   const missingRegs=regList.filter(reg=>!presentRegs.has(reg));
+   data=data||[];
+   const normalizeReg=value=>String(value??'').replace(/[^0-9]/g,'');
+   const presentRegs=new Set(data.map(item=>normalizeReg(item.racer_registration_no)));
+   const missingRegs=regList.filter(reg=>!presentRegs.has(normalizeReg(reg)));
    if(missingRegs.length){
     const fallback=await cloudClient.from('official_series_score_snapshots')
-     .select('race_date,rank,racer_registration_no,score_rate,starts_count,series_name,event_day,source_updated_label,source_checked_at')
+     .select('race_date,rank,racer_registration_no,racer_name,score_rate,starts_count,series_name,event_day,source_updated_label,source_checked_at')
      .eq('venue_code',venueCode).eq('event_day',targetDay+'日目').in('racer_registration_no',missingRegs)
      .lte('race_date',normalizedDate).order('race_date',{ascending:false}).order('rank',{ascending:true}).limit(100);
     if(fallback.error)throw fallback.error;
-    const seen=new Set((data||[]).map(item=>String(item.racer_registration_no||'').replace(/\D/g,'')));
+    const seen=new Set(data.map(item=>normalizeReg(item.racer_registration_no)));
     for(const item of (fallback.data||[])){
-     const reg=String(item.racer_registration_no||'').replace(/\D/g,'');
+     const reg=normalizeReg(item.racer_registration_no);
      if(!seen.has(reg)){data.push(item);seen.add(reg);}
     }
    }
+   const officialByReg=new Map();
+   data.forEach(item=>{const reg=normalizeReg(item.racer_registration_no);if(reg&&!officialByReg.has(reg))officialByReg.set(reg,item);});
+   rows.forEach(x=>{const official=officialByReg.get(normalizeReg(x.reg));if(official&&official.rank!==null&&official.rank!==undefined)x.officialRank=Number(official.rank);});
+   var officialRankMatched=rows.filter(x=>x.officialRank!==null&&x.officialRank!==undefined).length;
    const snapshotCheckedAt=parseRaceTime(data?.[0]?.source_checked_at);
    // 選択レース締切後に取得した日次得点率は未来情報の可能性があるため採用しない。
    const officialSnapshotValid=Number.isFinite(snapshotCheckedAt)&&cutoffMs!==null&&snapshotCheckedAt<=cutoffMs;
    if(data?.length){
-    const byReg=new Map();
-    data.forEach(item=>{const reg=String(item.racer_registration_no||'').replace(/\D/g,'');if(!byReg.has(reg))byReg.set(reg,item);});
-    rows.forEach(x=>{const official=byReg.get(String(x.reg).replace(/\D/g,''));if(!official)return;
-     if(official.rank!==null&&official.rank!==undefined)x.officialRank=Number(official.rank);
+    rows.forEach(x=>{const official=officialByReg.get(String(x.reg??'').replace(/[^0-9]/g,''));if(!official)return;
      if(officialSnapshotValid){
       if(official.score_rate!==null&&official.score_rate!==undefined)x.rate=Number(official.score_rate);
       if(official.starts_count!==null&&official.starts_count!==undefined)x.starts=Number(official.starts_count);
      }
     });
-    officialScoreMeta={count:data.length,seriesName:data[0].series_name,eventDay:data[0].event_day,updated:data[0].source_updated_label,checkedAt:data[0].source_checked_at};
-   }
-  }
+    officialScoreMeta={count:data.length,matched:officialRankMatched||0,seriesName:data[0].series_name,eventDay:data[0].event_day,updated:data[0].source_updated_label,checkedAt:data[0].source_checked_at};
+   }  }
  }catch(error){console.warn('公式得点率の取得に失敗:',error);}
  const rankOf=(key,direction)=>rows.map(x=>x[key]).filter(v=>v!==null&&v!==undefined&&Number.isFinite(v)).sort((a,b)=>direction==='asc'?a-b:b-a);
  const rankFor=(value,key,direction)=>value===null||value===undefined?null:rankOf(key,direction).filter(v=>direction==='asc'?v<value:v>value).length+1;
@@ -3083,7 +3082,8 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
  ];
  const header='<thead><tr><th class="racecard-season-racer">選手</th>'+fields.map(f=>'<th>'+f.label+'</th>').join('')+'</tr></thead>';
  const body='<tbody>'+rows.map(x=>'<tr><th scope="row" class="racecard-season-racer"><span class="'+laneClass(x.lane)+'">'+x.lane+'号艇</span><span class="racecard-season-racer-name">'+escapeRaceText(x.name)+'</span><small>'+escapeRaceText(x.reg)+'</small></th>'+fields.map(f=>{const rank=f.rank?x[f.rank]:null;return '<td'+(rank===1?' class="racecard-rank-first"':rank===2?' class="racecard-rank-second"':'')+'>'+f.value(x)+'</td>';}).join('')+'</tr>').join('')+'</tbody>';
- panel.innerHTML='<div class="racecard-scroll-hint">選手名を固定して左右にスワイプできます　›</div><div class="racecard-season-scroll" tabindex="0"><table class="racecard-season-table">'+header+body+'</table></div><p class="small muted">データ取得タイミングにより公式と多少異なることがあります。</p>';
+ const rankStatus=officialScoreMeta?'公式順位照合：'+(officialScoreMeta.matched||0)+'／'+rows.length+'艇（'+escapeRaceText(String(date||''))+'・'+escapeRaceText(String(venue||''))+'）':(cloudClient?'公式順位データを照合できませんでした。':'クラウド接続準備中のため公式順位は未取得です。');
+ panel.innerHTML='<div class="racecard-scroll-hint">選手名を固定して左右にスワイプできます　›</div><div class="racecard-season-scroll" tabindex="0"><table class="racecard-season-table">'+header+body+'</table></div><p class="small muted">'+rankStatus+'</p><p class="small muted">データ取得タイミングにより公式と多少異なることがあります。</p>';
 }
 async function loadRacecardSeriesHistory({date,venue,races,dayNo}){
  const statusEls=document.querySelectorAll('[id^="racecardSeriesStatus-"]');
