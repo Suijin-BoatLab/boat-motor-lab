@@ -834,6 +834,22 @@ html,body{max-width:100%;overflow-x:hidden!important;}
 .racecard-season-table .racecard-season-group th{background:#2855d9;color:#fff;text-align:center;font-size:13px}
 .racecard-season-table td{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}
 @media(max-width:600px){.racecard-season-table{font-size:12px}.racecard-season-table th,.racecard-season-table td{min-width:96px;padding:9px 5px}.racecard-season-table thead th:first-child,.racecard-season-table .racecard-series-label{min-width:82px}.racecard-season-table td{font-size:14px}}
+
+/* 今節成績：選手を縦軸、成績項目を横軸に配置 */
+.racecard-season-table{width:max-content;min-width:1100px;table-layout:auto}
+.racecard-season-table th,.racecard-season-table td{min-width:98px;max-width:none;white-space:nowrap;text-align:center}
+.racecard-season-table thead th{background:#2b55d7;color:#fff;min-width:100px}
+.racecard-season-table thead th:first-child,.racecard-season-table tbody th.racecard-season-player{position:sticky;left:0;z-index:3;min-width:150px;width:150px;max-width:150px;text-align:left;background:#f1f4fa;color:#202b3b;box-shadow:2px 0 3px rgba(22,40,72,.1)}
+.racecard-season-table thead th:first-child{z-index:4;background:#2b55d7;color:#fff;text-align:center}
+.racecard-season-table tbody tr:nth-child(even) td{background:#f5f8fc}
+.racecard-season-table tbody tr:nth-child(even) th.racecard-season-player{background:#e9eef7}
+.racecard-season-player-inner{display:flex;align-items:center;gap:7px}
+.racecard-season-player-inner .racecard-lane{flex:0 0 28px;width:28px;height:32px;border-radius:5px}
+.racecard-season-player-inner b{display:block;font-size:12px;line-height:1.35;white-space:normal}
+.racecard-season-player-inner small{display:block;margin-top:3px;color:#69778c;font-size:10px}
+.racecard-season-table td{height:58px;font-size:14px}
+.racecard-season-table td small{color:#718096}
+@media(max-width:600px){.racecard-season-table thead th:first-child,.racecard-season-table tbody th.racecard-season-player{min-width:140px;width:140px;max-width:140px}.racecard-season-table th,.racecard-season-table td{min-width:94px}}
 </style>
 </head>
 <body>
@@ -2918,18 +2934,21 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
  });
  rows.forEach(x=>{x.rateRank=x.rate===null?null:rows.filter(y=>y.rate!==null&&y.rate>x.rate).length+1;x.stRank=x.st===null?null:rows.filter(y=>y.st!==null&&y.st<x.st).length+1;});
  const laneClass=n=>'racecard-lane l'+n;
- const section=(title,values)=>'<tr class="racecard-series-section"><th colspan="7">'+title+'</th></tr><tr><th class="racecard-series-label">'+title+'</th>'+values.map(v=>'<td>'+v+'</td>').join('')+'</tr>';
- const head='<thead><tr><th>項目</th>'+rows.map(x=>'<th><span class="'+laneClass(x.lane)+'">'+x.lane+'号艇</span><br>'+escapeRaceText(x.name)+'<small>'+escapeRaceText(x.reg)+'</small></th>').join('')+'</tr></thead>';
- const row=(label,key,formatter)=>'<tr><th class="racecard-series-label">'+label+'</th>'+rows.map(x=>'<td>'+formatter(x[key],x)+'</td>').join('')+'</tr>';
- panel.innerHTML='<div class="racecard-scroll-hint">左右にスワイプして6艇を比較できます　›</div><div class="racecard-season-scroll" tabindex="0"><table class="racecard-season-table">'+head+'<tbody>'+
- '<tr class="racecard-season-group"><th colspan="7">今節 得点率</th></tr>'+row('順位・得点率','rate',(v,x)=>v===null?'—':fmt(v,2)+'<small>'+x.rateRank+'位｜'+x.starts+'走</small>')+
- '<tr class="racecard-season-group"><th colspan="7">今節 スタート</th></tr>'+row('平均ST・ST順位','st',(v,x)=>v===null?'—':fmt(v)+'<small>'+x.stRank+'位</small>')+
- '<tr class="racecard-season-group"><th colspan="7">展示・前検</th></tr>'+row('平均展示タイム','exhibition',v=>fmt(v))+
- row('前検タイム','precheck',v=>fmt(v))+
- '<tr class="racecard-season-group"><th colspan="7">勝率</th></tr>'+
- row('1着率','first',v=>fmt(v,1,'%'))+row('2連対率','top2',v=>fmt(v,1,'%'))+row('3連対率','top3',v=>fmt(v,1,'%'))+
- row('平均進入','course',v=>fmt(v))+row('平均着順','place',v=>fmt(v))+
- '</tbody></table></div><p class="small muted">取得できた今節 '+days.length+'日分の確定結果を集計。平均STはFを除外。前検タイムは公開データに項目がある場合のみ表示します。未取得・未確定は「—」です。</p>';
+ const columns=[
+  {label:'得点率',key:'rate',fmt:(v,x)=>v===null?'—':fmt(v)+'<small>'+x.rateRank+'位｜'+x.starts+'走</small>'},
+  {label:'平均ST',key:'st',fmt:(v)=>fmt(v)},
+  {label:'ST順位',key:'stRank',fmt:(v)=>v===null?'—':v+'位'},
+  {label:'平均展示',key:'exhibition',fmt:(v)=>fmt(v)},
+  {label:'前検タイム',key:'precheck',fmt:(v)=>fmt(v)},
+  {label:'1着率',key:'first',fmt:(v)=>fmt(v,1,'%')},
+  {label:'2連対率',key:'top2',fmt:(v)=>fmt(v,1,'%')},
+  {label:'3連対率',key:'top3',fmt:(v)=>fmt(v,1,'%')},
+  {label:'平均進入',key:'course',fmt:(v)=>fmt(v)},
+  {label:'平均着順',key:'place',fmt:(v)=>fmt(v)}
+ ];
+ const head='<thead><tr><th class="racecard-season-player">選手</th>'+columns.map(c=>'<th>'+c.label+'</th>').join('')+'</tr></thead>';
+ const body=rows.map(x=>'<tr><th class="racecard-season-player"><div class="racecard-season-player-inner"><span class="'+laneClass(x.lane)+'">'+x.lane+'</span><span><b>'+escapeRaceText(x.name)+'</b><small>'+escapeRaceText(x.reg)+'</small></span></div></th>'+columns.map(c=>'<td>'+c.fmt(x[c.key],x)+'</td>').join('')+'</tr>').join('');
+ panel.innerHTML='<div class="racecard-scroll-hint">選手名を固定して左右にスワイプできます　›</div><div class="racecard-season-scroll" tabindex="0"><table class="racecard-season-table">'+head+'<tbody>'+body+'</tbody></table></div><p class="small muted">取得できた今節 '+days.length+'日分の確定結果を集計。平均STはFを除外。前検タイムは公開データに項目がある場合のみ表示します。未取得・未確定は「—」です。</p>';
 }
 async function loadRacecardSeriesHistory({date,venue,races,dayNo}){
  const statusEls=document.querySelectorAll('[id^="racecardSeriesStatus-"]');
