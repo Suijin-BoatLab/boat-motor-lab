@@ -3138,6 +3138,7 @@ async function renderVenueRaceCards(){
     }).join('')+'</div>';
    };
    const drawTrifectaPopularity=(rows)=>{
+    // 3連単人気順は6艇別に分割しない。全120組を一つの配列にして全体順位を付ける。
     const sorted=[...rows].sort((a,b)=>{
      const av=oddsNumber(a.odds),bv=oddsNumber(b.odds);
      if(av==null&&bv==null)return String(a.combo).localeCompare(String(b.combo));
@@ -3145,10 +3146,10 @@ async function renderVenueRaceCards(){
      return av-bv||String(a.combo).localeCompare(String(b.combo));
     });
     const chip=(lane)=>'<span class="race-odds-popular-chip race-odds-l'+lane+'">'+lane+'</span>';
-    return '<div class="race-odds-popular-list"><div class="race-odds-popular-head"><span>順位</span><span>組番</span><span>オッズ</span></div>'+sorted.map((row,index)=>{
+    return '<div class="race-odds-popular-list" style="display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box!important"><div class="race-odds-popular-head" style="display:grid!important;grid-template-columns:20% minmax(0,1fr) 22%!important;width:100%!important;box-sizing:border-box!important"><span>順位</span><span>組番</span><span>オッズ</span></div>'+sorted.map((row,index)=>{
      const lanes=String(row.combo).split('-').map(Number);
      const combo=lanes.map(chip).join('<span class="race-odds-popular-dash">－</span>');
-     return '<div class="race-odds-popular-row"><span class="race-odds-popular-rank">'+(index+1)+'位</span><span class="race-odds-popular-combo">'+combo+'</span><span class="race-odds-popular-value">'+escapeRaceText(row.odds||'—')+'</span></div>';
+     return '<div class="race-odds-popular-row" style="display:grid!important;grid-template-columns:20% minmax(0,1fr) 22%!important;width:100%!important;box-sizing:border-box!important"><span class="race-odds-popular-rank">'+(index+1)+'位</span><span class="race-odds-popular-combo">'+combo+'</span><span class="race-odds-popular-value">'+escapeRaceText(row.odds||'—')+'</span></div>';
     }).join('')+'</div>';
    };
    const drawOddsRows=(rows,view)=>{
@@ -3307,13 +3308,23 @@ async function renderVenueRaceCards(){
     }catch(error){if(host)host.innerHTML='<p class="home-sub">オッズを取得できませんでした。時間をおいて再度お試しください。</p>';}
    };
    typeButtons.forEach((b,i)=>{b.disabled=false;b.onclick=()=>loadOddsType(oddsTypeCodes[i]);});
-   viewButtons.forEach((b,i)=>{const modes=['normal','popular','high','combined','formation'];b.disabled=false;b.onclick=()=>{
-    activeOddsView=modes[i];viewButtons.forEach((x,j)=>x.classList.toggle('active',j===i));
+   viewButtons.forEach((b,i)=>{const modes=['normal','popular','high','combined','formation'];b.disabled=false;b.dataset.oddsView=modes[i];b.onclick=()=>{
+    const selectedView=b.dataset.oddsView||modes[i];
+    activeOddsView=selectedView;viewButtons.forEach(x=>x.classList.toggle('active',x===b));
     if(activeOddsType==='3t'){
-     const rows=[...box.querySelectorAll('.race-odds-value[data-combo]')].map(el=>({combo:el.dataset.combo,odds:el.textContent.trim()})).filter(x=>x.odds&&x.odds!=='—');
-     if(activeOddsView==='normal'){const host=box.querySelector('.race-odds-scroll');if(host){host.classList.remove('is-popular');host.innerHTML=laneTables;}return;}
-     if(activeOddsView==='combined'||activeOddsView==='formation'){const host=box.querySelector('.race-odds-scroll');if(host){host.classList.remove('is-popular');host.innerHTML='<p class="home-sub">この表示方法は次の更新で対応します。</p>';}return;}
-     const sorted=[...rows];if(activeOddsView==='popular')sorted.sort((a,b)=>(oddsNumber(a.odds)??Infinity)-(oddsNumber(b.odds)??-Infinity));if(activeOddsView==='high')sorted.sort((a,b)=>(oddsNumber(b.odds)??-Infinity)-(oddsNumber(a.odds)??-Infinity));const host=box.querySelector('.race-odds-scroll');if(host){host.dataset.oddsType='3t';host.classList.toggle('is-popular',activeOddsView==='popular');host.innerHTML=activeOddsView==='popular'?drawTrifectaPopularity(sorted):drawOddsLaneCards(sorted);}return;
+     // DOMの表示順・艇別グループ順には依存せず、全120通りの組番キーから値を再構成する。
+     const oddsByCombo=new Map([...box.querySelectorAll('.race-odds-value[data-combo]')].map(el=>[el.dataset.combo,el.textContent.trim()]));
+     const allCombos=[];for(let first=1;first<=6;first++)for(let second=1;second<=6;second++)if(second!==first)for(let third=1;third<=6;third++)if(third!==first&&third!==second)allCombos.push(first+'-'+second+'-'+third);
+     const rows=allCombos.map(combo=>({combo,odds:oddsByCombo.get(combo)||'—'}));
+     const host=box.querySelector('.race-odds-scroll');
+     if(selectedView==='normal'){if(host){host.classList.remove('is-popular');host.innerHTML=laneTables;}return;}
+     if(selectedView==='combined'||selectedView==='formation'){if(host){host.classList.remove('is-popular');host.innerHTML='<p class="home-sub">この表示方法は次の更新で対応します。</p>';}return;}
+     if(selectedView==='popular'){
+      if(host){host.dataset.oddsType='3t';host.classList.add('is-popular');host.innerHTML=drawTrifectaPopularity(rows);}
+      return;
+     }
+     const sorted=rows.filter(x=>x.odds&&x.odds!=='—').sort((a,b)=>(oddsNumber(b.odds)??-Infinity)-(oddsNumber(a.odds)??-Infinity));
+     if(host){host.dataset.oddsType='3t';host.classList.remove('is-popular');host.innerHTML=drawOddsLaneCards(sorted);}return;
     }
     if(typePayloads[activeOddsType])renderOtherOdds(activeOddsType,typePayloads[activeOddsType]);
    };});
