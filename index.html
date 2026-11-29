@@ -3084,17 +3084,17 @@ async function renderVenueRaceCards(){
   el.innerHTML=stat&&stat.starts?stat.starts+'走<br>2連 '+(stat.top2/stat.starts*100).toFixed(1)+'%<br>3連 '+(stat.top3/stat.starts*100).toFixed(1)+'%':'—';
  });
  updateHistoryCells();
- })();
+ })().catch(error=>console.warn('機材履歴の非同期補完に失敗しました:',error));
  
  renderRaceCards();
  let inlineMotorRequest=0;$('racecardList').querySelectorAll('[data-race-menu]').forEach(b=>b.onclick=async()=>{
   const n=Number(b.dataset.raceNo),kind=b.dataset.raceMenu;
-  if(kind==='entry'){const section=$('raceEntrySection-'+n);if(!section)return;const opening=section.classList.contains('hidden');section.classList.toggle('hidden',!opening);b.setAttribute('aria-expanded',String(opening));b.classList.toggle('active',opening);if(opening)section.scrollIntoView({behavior:'smooth',block:'nearest'});return;}
+  if(kind==='entry'){const section=$('raceEntrySection-'+n);if(!section)return;const opening=section.classList.contains('hidden');section.classList.toggle('hidden',!opening);b.setAttribute('aria-expanded',String(opening));b.classList.toggle('active',opening);return;}
   if(kind==='frame'){
    const panel=$('raceFrameInfoPanel-'+n);if(!panel)return;
    const opening=panel.classList.contains('hidden');panel.classList.toggle('hidden',!opening);b.setAttribute('aria-expanded',String(opening));b.classList.toggle('active',opening);
    if(opening&&panel.dataset.loaded!=='true'){await renderRaceFrameInfo({race:rs[String(n)]||{},venue:homeVenue,date,panel});panel.dataset.loaded='true';}
-   if(opening)panel.scrollIntoView({behavior:'smooth',block:'nearest'});return;
+   return;
   }
   const labels={odds:'オッズ',preview:'直前情報',series:'今節成績'};
   const card=$('racecard-'+n);if(!card)return;
