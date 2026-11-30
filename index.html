@@ -1318,7 +1318,7 @@ async function showRacerRaceCourseDetail(r,lane,course,venue){
   }while(batch.length===1000);
   const esc=racerMasterEsc;
   const validST=x=>x.actual_st!==null&&x.actual_st!==undefined&&x.actual_st!==''&&!x.actual_st_is_f&&Number.isFinite(Number(x.actual_st));
-  const renderRows=items=>items.length?'<table class="rcm-table"><thead><tr><th>日</th><th>場</th><th>枠</th><th>進</th><th>着</th><th>決</th><th>ST（順）</th><th>組番</th></tr></thead><tbody>'+items.slice(0,10).map(x=>'<tr><td>'+esc(x.race_date)+'</td><td>'+esc(x.venue_name||'—')+'<br>'+esc(x.race_no)+'R</td><td>'+esc(x.lane??'—')+'</td><td>'+esc(x.actual_course??'—')+'</td><td>'+esc(x.finish_rank??'—')+'</td><td>'+esc(x.decision_method||'—')+'</td><td>'+esc(x.actual_st_raw||x.actual_st||'—')+'</td><td>—</td></tr>').join('')+'</tbody></table>':'<p style="padding:12px">該当する保存済み履歴はありません。</p>';
+  const renderRows=items=>items.length?'<table class="rcm-table"><thead><tr><th>日</th><th>場・R</th><th>枠</th><th>進</th><th>着</th><th>決</th><th>ST</th></tr></thead><tbody>'+items.slice(0,10).map(x=>'<tr><td>'+esc(x.race_date)+'</td><td>'+esc(x.venue_name||'—')+'<br>'+esc(x.race_no)+'R</td><td>'+esc(x.lane??'—')+'</td><td>'+esc(x.actual_course??'—')+'</td><td>'+esc(x.finish_rank??'—')+'</td><td>'+esc(x.decision_method||'—')+'</td><td>'+esc(x.actual_st_raw||x.actual_st||'—')+'</td></tr>').join('')+'</tbody></table>':'<p style="padding:12px">該当する保存済み履歴はありません。</p>';
   const frameRows=all.filter(x=>Number(x.lane)===Number(lane));
   const courseRows=all.filter(x=>Number(x.actual_course)===Number(course));
   $('rcmFrameRows').innerHTML=renderRows(frameRows);
