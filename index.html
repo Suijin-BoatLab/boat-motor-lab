@@ -3275,7 +3275,7 @@ async function renderRaceScoreRate({venue,date,entrants,race,section,status,pane
   }
   if(!selected.length){status.textContent='このレースの出走選手と公式得点率データを照合できませんでした。出走表を再読み込みしてからお試しください。';return;}
   const laneClass=n=>'racecard-lane l'+n;
-  const oneDecimal=v=>v===null||v===undefined||v===''?'—':Number.isFinite(Number(v))?Number(v).toFixed(1):fmt(v);
+  const oneDecimal=v=>{if(v===null||v===undefined||String(v).trim()==='')return '—';const n=Number.parseFloat(String(v).replace(/,/g,''));return Number.isFinite(n)?n.toFixed(1):fmt(v)};
   const metricRows=[
    ['順位',x=>x.official.rank===null||x.official.rank===undefined?'—':Number(x.official.rank)+'位'],
    ['得点',x=>oneDecimal(x.official.total_points)],
