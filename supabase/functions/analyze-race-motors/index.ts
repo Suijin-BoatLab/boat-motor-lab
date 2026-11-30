@@ -354,7 +354,7 @@ Deno.serve(async(req:Request)=>{
     };
     return {maintenance_id:event.id,maintenance_date:event.maintenance_date,maintenance_type:event.maintenance_type,maintenance_detail:event.maintenance_detail,racer_name:event.racer_name,racer_registration_no:event.racer_registration_no,race_no:event.race_no,lane:event.lane,source_type:event.source,source_url:event.source_url,comparison:{last3:{exhibition_time:compare("exhibition_time",3),straight_time:compare("straight_time",3),turn_time:compare("turn_time",3)},last10:{exhibition_time:compare("exhibition_time",10),straight_time:compare("straight_time",10),turn_time:compare("turn_time",10)}},comparison_note:"整備日当日の走行は前後関係が不明なため除外。整備後・整備前とも必要走数に達した指標のみ比較"};
    };
-   const maintenanceAnalysis={events:maintenanceEvents.slice(0,10),latest:latestMaintenance?maintenanceCompare(latestMaintenance):null,events_count:maintenanceEvents.length};
+   const maintenanceAnalysis={events:maintenanceEvents,latest:latestMaintenance?maintenanceCompare(latestMaintenance):null,events_count:maintenanceEvents.length};
    const windows=[7,30,90,180].map(days=>{
     const minDate=new Date(Date.parse(date+"T00:00:00Z")-days*86400000).toISOString().slice(0,10);
     const sample=rows.filter(x=>x.race_date>=minDate);
