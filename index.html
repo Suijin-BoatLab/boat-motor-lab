@@ -4967,7 +4967,8 @@ async function loadSavedRaceResultsForVenue(date,venue){
   const n=Number(row.race_no),panel=$('raceResultPanel-'+n),status=$('raceResultStatus-'+n);
   if(!panel||!status)continue;
   panel.innerHTML=renderDetailedRaceResult(row,date,venue);
-  status.textContent='自動取得済み：着順 '+entries.length+'艇・払戻 '+payouts.length+'件';
+  const savedSource=row.source_data||{},savedEntries=Array.isArray(savedSource.entries)?savedSource.entries:[],savedPayouts=Array.isArray(savedSource.payouts)?savedSource.payouts:[];
+  status.textContent='自動取得済み：着順 '+savedEntries.length+'艇・払戻 '+savedPayouts.length+'件';
  }
 }
 let savedResultRefreshBusy=false;
