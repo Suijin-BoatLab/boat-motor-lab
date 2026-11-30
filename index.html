@@ -3189,9 +3189,18 @@ async function renderRaceScoreRate({venue,date,entrants,section,status,panel}){
   // 選択中レースの出走表にいる6選手だけを、出走表と同じ艇番順で表示する。
   const entrantSource=entrants||{};
   const entrantsByLane=new Map();
-  Object.entries(entrantSource).forEach(([key,entrant])=>{
+  const entrantPairs=Object.entries(entrantSource).sort((a,b)=>{
+   const an=Number(a[0]),bn=Number(b[0]);
+   return Number.isFinite(an)&&Number.isFinite(bn)?an-bn:String(a[0]).localeCompare(String(b[0]));
+  });
+  entrantPairs.forEach(([key,entrant],index)=>{
    const lane=Number(entrant?.entry_number||key);
-   if(Number.isInteger(lane)&&lane>=1&&lane<=6)entrantsByLane.set(lane,entrant);
+   if(Number.isInteger(lane)&&lane>=1&&lane<=6&&!entrantsByLane.has(lane))entrantsByLane.set(lane,entrant);
+   else if(entrantsByLane.size<6){
+    for(let fallbackLane=1;fallbackLane<=6;fallbackLane++){
+     if(!entrantsByLane.has(fallbackLane)){entrantsByLane.set(fallbackLane,entrant);break;}
+    }
+   }
   });
   const normalizeReg=value=>String(value??'').replace(/\D/g,'');
   const officialByReg=new Map();
