@@ -230,9 +230,9 @@ Deno.serve(async(req:Request)=>{
   timings.racer_history_fetch_ms=Date.now()-stageAt;stageAt=Date.now();
   const maintenanceByMotor=new Map<number,any[]>();
   if(motorNumbers.length){
-   const {data:maintenanceRows,error:maintenanceError}=await supabase.from("motor_maintenance_events")
-    .select("id,venue_code,venue_name,motor_number,maintenance_date,maintenance_type,maintenance_detail,source_type")
-    .eq("user_id",auth.user.id).eq("venue_code",venueCode).in("motor_number",motorNumbers)
+   const {data:maintenanceRows,error:maintenanceError}=await supabase.from("motor_maintenance_source_events")
+    .select("id,venue_code,venue_name,motor_number,maintenance_date,maintenance_type,maintenance_detail,racer_name,racer_registration_no,race_no,lane,source,source_url")
+    .eq("venue_code",venueCode).in("motor_number",motorNumbers)
     .lte("maintenance_date",date).order("maintenance_date",{ascending:false}).limit(500);
    if(maintenanceError)return json({error:"モーター整備履歴取得失敗: "+maintenanceError.message},500);
    for(const row of maintenanceRows??[]){const list=maintenanceByMotor.get(Number(row.motor_number))??[];list.push(row);maintenanceByMotor.set(Number(row.motor_number),list);}
@@ -304,7 +304,7 @@ Deno.serve(async(req:Request)=>{
      const delta=aa!==null&&bb!==null?Number((bb-aa).toFixed(3)):null;
      return {before_average:bb===null?null:Number(bb.toFixed(3)),after_average:aa===null?null:Number(aa.toFixed(3)),improvement_delta:delta,before_count:b.length,after_count:a.length,trend:classifyChange(delta)};
     };
-    return {maintenance_id:event.id,maintenance_date:event.maintenance_date,maintenance_type:event.maintenance_type,maintenance_detail:event.maintenance_detail,source_type:event.source_type,comparison:{last3:{exhibition_time:compare("exhibition_time",3),straight_time:compare("straight_time",3),turn_time:compare("turn_time",3)},last10:{exhibition_time:compare("exhibition_time",10),straight_time:compare("straight_time",10),turn_time:compare("turn_time",10)}},comparison_note:"整備日当日の走行は前後関係が不明なため除外。整備後・整備前とも必要走数に達した指標のみ比較"};
+    return {maintenance_id:event.id,maintenance_date:event.maintenance_date,maintenance_type:event.maintenance_type,maintenance_detail:event.maintenance_detail,racer_name:event.racer_name,racer_registration_no:event.racer_registration_no,race_no:event.race_no,lane:event.lane,source_type:event.source,source_url:event.source_url,comparison:{last3:{exhibition_time:compare("exhibition_time",3),straight_time:compare("straight_time",3),turn_time:compare("turn_time",3)},last10:{exhibition_time:compare("exhibition_time",10),straight_time:compare("straight_time",10),turn_time:compare("turn_time",10)}},comparison_note:"整備日当日の走行は前後関係が不明なため除外。整備後・整備前とも必要走数に達した指標のみ比較"};
    };
    const maintenanceAnalysis={events:maintenanceEvents.slice(0,10),latest:latestMaintenance?maintenanceCompare(latestMaintenance):null,events_count:maintenanceEvents.length};
    const windows=[7,30,90,180].map(days=>{
