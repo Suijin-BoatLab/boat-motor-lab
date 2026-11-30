@@ -1391,7 +1391,7 @@ async function showRacerRaceCourseDetail(r,lane,course,venue){
   for(let i=0;i<raceKeys.length;i+=15){
    const chunk=raceKeys.slice(i,i+15);
    const filters=chunk.map(x=>'and(race_date.eq.'+x.race_date+',venue_code.eq.'+x.venue_code+',race_no.eq.'+x.race_no+')').join(',');
-   const {data:payoutRows,error:payoutError}=await cloudClient.from('race_payout_results').select('race_date,venue_code,race_no,result_combination,popularity,payout_yen,result_status,source_data').eq('user_id',cloudUser.id).or(filters).limit(100);
+   const {data:payoutRows,error:payoutError}=await cloudClient.from('race_payout_results').select('race_date,venue_code,race_no,result_combination,popularity,payout_yen,result_status,source_data,decision_method').eq('user_id',cloudUser.id).or(filters).limit(100);
    if(payoutError)throw payoutError;
    (payoutRows||[]).forEach(p=>payoutMap.set(String(p.race_date)+'|'+String(p.venue_code)+'|'+String(p.race_no),p));
   }
@@ -1407,7 +1407,7 @@ async function showRacerRaceCourseDetail(r,lane,course,venue){
    const stRows=entries.map(e=>({boat:Number(e.boat??e.lane),st:Number(e.st??e.actual_st),isF:String(e.st_flag??'').toUpperCase().includes('F')})).filter(e=>e.boat>=1&&e.boat<=6&&!e.isF&&Number.isFinite(e.st));
    const own=stRows.find(e=>e.boat===Number(x.lane)),rank=own?1+stRows.filter(e=>e.st<own.st).length:'—';
    const lane=Number(x.lane);
-   return '<tr><td>'+esc(x.race_date)+'</td><td>'+esc(x.venue_name||'—')+'<br>'+esc(x.race_no)+'R</td><td><span class="rcm-lane-badge" style="background:'+laneColor(lane)+';color:'+laneText(lane)+';'+(lane===1?'border:1px solid #3996bd;':'')+'">'+esc(x.lane??'—')+'</span></td><td>'+esc(x.actual_course??'—')+'</td><td>'+esc(x.finish_rank??'—')+'</td><td>'+esc(x.decision_method||x.source_data?.decision_method||'—')+'</td><td>'+esc(x.actual_st_raw||x.actual_st||'—')+'<small>('+rank+')</small></td><td><span class="rcm-combo">'+renderCombo(combo)+'</span></td></tr>';
+   return '<tr><td>'+esc(x.race_date)+'</td><td>'+esc(x.venue_name||'—')+'<br>'+esc(x.race_no)+'R</td><td><span class="rcm-lane-badge" style="background:'+laneColor(lane)+';color:'+laneText(lane)+';'+(lane===1?'border:1px solid #3996bd;':'')+'">'+esc(x.lane??'—')+'</span></td><td>'+esc(x.actual_course??'—')+'</td><td>'+esc(x.finish_rank??'—')+'</td><td>'+esc(x.decision_method||x.source_data?.decision_method||p?.decision_method||'—')+'</td><td>'+esc(x.actual_st_raw||x.actual_st||'—')+'<small>('+rank+')</small></td><td><span class="rcm-combo">'+renderCombo(combo)+'</span></td></tr>';
   }).join('')+'</tbody></table>':'<p style="padding:12px">該当する保存済み履歴はありません。</p>';
   const frameRows=all.filter(x=>Number(x.lane)===Number(lane));
   const courseRows=all.filter(x=>Number(x.actual_course)===Number(course));
