@@ -597,7 +597,28 @@ table{min-width:520px}
  #racerCourseModal .rcm-table th:nth-child(1),#racerCourseModal .rcm-table td:nth-child(1){font-size:8px}
  #racerCourseModal .rcm-section{font-size:14px}
 }
-</style>
+
+#racerCourseModal .rcm-table{font-size:9px;table-layout:fixed;min-width:0}
+#racerCourseModal .rcm-table th,#racerCourseModal .rcm-table td{padding:4px 1px;white-space:normal;overflow-wrap:anywhere}
+#racerCourseModal .rcm-table th:nth-child(1),#racerCourseModal .rcm-table td:nth-child(1){width:16%}
+#racerCourseModal .rcm-table th:nth-child(2),#racerCourseModal .rcm-table td:nth-child(2){width:15%}
+#racerCourseModal .rcm-table th:nth-child(3),#racerCourseModal .rcm-table td:nth-child(3){width:7%}
+#racerCourseModal .rcm-table th:nth-child(4),#racerCourseModal .rcm-table td:nth-child(4){width:7%}
+#racerCourseModal .rcm-table th:nth-child(5),#racerCourseModal .rcm-table td:nth-child(5){width:7%}
+#racerCourseModal .rcm-table th:nth-child(6),#racerCourseModal .rcm-table td:nth-child(6){width:13%}
+#racerCourseModal .rcm-table th:nth-child(7),#racerCourseModal .rcm-table td:nth-child(7){width:13%}
+#racerCourseModal .rcm-table th:nth-child(8),#racerCourseModal .rcm-table td:nth-child(8){width:22%}
+#racerCourseModal .rcm-table td small{display:block;font-size:8px;line-height:1.1}
+#racerCourseModal .rcm-lane-badge{display:inline-flex;align-items:center;justify-content:center;width:17px;height:20px;font-size:12px;font-weight:900;border:1px solid #bbb}
+#racerCourseModal .rcm-combo{display:flex;align-items:center;justify-content:center;gap:1px;white-space:nowrap}
+#racerCourseModal .rcm-combo-ball{display:inline-flex;align-items:center;justify-content:center;width:15px;height:18px;font-size:11px;font-weight:900;border:1px solid #aaa}
+#racerCourseModal .rcm-combo-sep{font-size:8px;font-weight:800}
+@media(max-width:390px){
+ #racerCourseModal .rcm-table{font-size:8px}
+ #racerCourseModal .rcm-table th,#racerCourseModal .rcm-table td{padding:3px 0}
+ #racerCourseModal .rcm-lane-badge{width:15px;height:18px}
+ #racerCourseModal .rcm-combo-ball{width:13px;height:17px;font-size:10px}
+}</style>
 </head>
 <body>
 <header><div class="brand">BOAT <span>MOTOR</span> LAB</div><div class="sub">MOTOR PERFORMANCE & RACE HISTORY</div><nav><button class="active" data-tab="home">🚩<br>開催一覧</button><button data-tab="targets">🎯<br>狙い目レース</button><button data-tab="prediction">🎯<br>予想</button><button data-tab="entry">✍️<br>データ入力</button><button data-tab="analysis">📊<br>機力分析</button><button data-tab="history">🗂️<br>記録一覧</button><button data-tab="fHistory">🚩<br>F情報</button><button data-tab="backtest">🎯<br>検証</button><button data-tab="backup">☁️<br>保存・設定</button></nav></header>
@@ -1008,7 +1029,29 @@ async function showRacerRaceCourseDetail(r,lane,course,venue){
   }while(batch.length===1000);
   const esc=racerMasterEsc;
   const validST=x=>x.actual_st!==null&&x.actual_st!==undefined&&x.actual_st!==''&&!x.actual_st_is_f&&Number.isFinite(Number(x.actual_st));
-  const renderRows=items=>items.length?'<table class="rcm-table"><thead><tr><th>日</th><th>場・R</th><th>枠</th><th>進</th><th>着</th><th>決</th><th>ST</th></tr></thead><tbody>'+items.slice(0,10).map(x=>'<tr><td>'+esc(x.race_date)+'</td><td>'+esc(x.venue_name||'—')+'<br>'+esc(x.race_no)+'R</td><td>'+esc(x.lane??'—')+'</td><td>'+esc(x.actual_course??'—')+'</td><td>'+esc(x.finish_rank??'—')+'</td><td>'+esc(x.decision_method||'—')+'</td><td>'+esc(x.actual_st_raw||x.actual_st||'—')+'</td></tr>').join('')+'</tbody></table>':'<p style="padding:12px">該当する保存済み履歴はありません。</p>';
+  const raceKeys=[...new Map(all.map(x=>[String(x.race_date)+'|'+String(x.venue_code)+'|'+String(x.race_no),x])).values()];
+  const payoutMap=new Map();
+  for(let i=0;i<raceKeys.length;i+=15){
+   const chunk=raceKeys.slice(i,i+15);
+   const filters=chunk.map(x=>'and(race_date.eq.'+x.race_date+',venue_code.eq.'+x.venue_code+',race_no.eq.'+x.race_no+')').join(',');
+   const {data:payoutRows,error:payoutError}=await cloudClient.from('race_payout_results').select('race_date,venue_code,race_no,result_combination,popularity,payout_yen,result_status,source_data').eq('user_id',cloudUser.id).or(filters).limit(100);
+   if(payoutError)throw payoutError;
+   (payoutRows||[]).forEach(p=>payoutMap.set(String(p.race_date)+'|'+String(p.venue_code)+'|'+String(p.race_no),p));
+  }
+  const laneColor=n=>({1:'#fff',2:'#111827',3:'#e83d32',4:'#1648df',5:'#f4df28',6:'#16833d'}[Number(n)]||'#ddd');
+  const laneText=n=>Number(n)===1?'#111':Number(n)===5?'#111':'#fff';
+  const renderCombo=combo=>{
+   const nums=String(combo||'').match(/[1-6]/g)||[];
+   return nums.length?nums.map((n,i)=>(i?'<span class="rcm-combo-sep">-</span>':'')+'<span class="rcm-combo-ball" style="background:'+laneColor(n)+';color:'+laneText(n)+';'+(n==='1'?'border:1px solid #3996bd;':'')+'">'+n+'</span>').join(''):'—';
+  };
+  const renderRows=items=>items.length?'<table class="rcm-table"><thead><tr><th>日</th><th>場・R</th><th>枠</th><th>進</th><th>着</th><th>決</th><th>ST<br>(順)</th><th>組番</th></tr></thead><tbody>'+items.slice(0,10).map(x=>{
+   const key=String(x.race_date)+'|'+String(x.venue_code)+'|'+String(x.race_no),p=payoutMap.get(key),combo=p?.result_combination||p?.source_data?.payouts?.find?.(v=>v.bet_type==='trifecta')?.combo||'';
+   const entries=Array.isArray(p?.source_data?.entries)?p.source_data.entries:[];
+   const stRows=entries.map(e=>({boat:Number(e.boat??e.lane),st:Number(e.st??e.actual_st),isF:String(e.st_flag??'').toUpperCase().includes('F')})).filter(e=>e.boat>=1&&e.boat<=6&&!e.isF&&Number.isFinite(e.st));
+   const own=stRows.find(e=>e.boat===Number(x.lane)),rank=own?1+stRows.filter(e=>e.st<own.st).length:'—';
+   const lane=Number(x.lane);
+   return '<tr><td>'+esc(x.race_date)+'</td><td>'+esc(x.venue_name||'—')+'<br>'+esc(x.race_no)+'R</td><td><span class="rcm-lane-badge" style="background:'+laneColor(lane)+';color:'+laneText(lane)+';'+(lane===1?'border:1px solid #3996bd;':'')+'">'+esc(x.lane??'—')+'</span></td><td>'+esc(x.actual_course??'—')+'</td><td>'+esc(x.finish_rank??'—')+'</td><td>'+esc(x.decision_method||'—')+'</td><td>'+esc(x.actual_st_raw||x.actual_st||'—')+'<small>('+rank+')</small></td><td><span class="rcm-combo">'+renderCombo(combo)+'</span></td></tr>';
+  }).join('')+'</tbody></table>':'<p style="padding:12px">該当する保存済み履歴はありません。</p>';
   const frameRows=all.filter(x=>Number(x.lane)===Number(lane));
   const courseRows=all.filter(x=>Number(x.actual_course)===Number(course));
   $('rcmFrameRows').innerHTML=renderRows(frameRows);
