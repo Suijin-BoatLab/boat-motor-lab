@@ -1418,7 +1418,7 @@ async function loadRacerMaster(page=0){
  $('racerMasterNext')?.addEventListener('click',()=>loadRacerMaster(racerMasterPage+1));
 }
 async function showRacerRaceCourseDetail(r,lane,course,venue){
- const reg=String(r.racer_registration_no||'').replace(/\\D/g,'');
+ const reg=String(r.racer_registration_no||'').replace(/\D/g,'');
  const modal=$('racerCourseModal')||document.createElement('div');
  modal.id='racerCourseModal';modal.className='is-open';
  if(!modal.isConnected)document.body.appendChild(modal);
@@ -3189,7 +3189,7 @@ async function renderRaceScoreRate({venue,date,races,raceNo,section,status,panel
   // 選択中レースの出走表にいる6選手だけを、出走表と同じ艇番順で表示する。
   const selectedRace=races?.[String(raceNo)]||{};
   const entrants=selectedRace.racers||{};
-  const normalizeReg=value=>String(value??'').replace(/\\D/g,'');
+  const normalizeReg=value=>String(value??'').replace(/\D/g,'');
   const officialByReg=new Map();
   data.forEach(x=>{const reg=normalizeReg(x.racer_registration_no);if(reg)officialByReg.set(reg,x);});
   const selected=[];
@@ -3197,7 +3197,7 @@ async function renderRaceScoreRate({venue,date,races,raceNo,section,status,panel
    const entrant=entrants[String(lane)]||entrants[lane];
    if(!entrant)continue;
    const reg=normalizeReg(entrant.number||entrant.registration_number||entrant.registration_no);
-   if(!/^\\d{4}$/.test(reg))continue;
+   if(!/^\d{4}$/.test(reg))continue;
    const official=officialByReg.get(reg);
    selected.push({lane,reg,name:entrant.name||official?.racer_name||'—',racerClass:entrant.class||entrant.racer_class||official?.racer_class||'—',official:official||{}});
   }
