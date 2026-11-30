@@ -48,13 +48,29 @@ Deno.serve(async(req:Request)=>{
   const body=await req.json(),date=String(body?.date??""),venue=Number(body?.venue_code),race=Number(body?.race_no);
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isInteger(venue)||!venues[venue]||!Number.isInteger(race)||race<1||race>12)return json({error:"日付・競艇場・レース番号を確認してください"},400);
   const compact=date.replaceAll("-","");
-  const url=`https://boatrace-db.jp/api/race/${compact}/${venues[venue]}/${race}/`;
-  const response=await fetch(url,{headers:{Accept:"application/json"},signal:AbortSignal.timeout(12000)});
-  if(response.status===404)return json({error:"結果データがまだ公開されていません",source_url:url},404);
-  if(!response.ok)return json({error:"結果データ取得失敗 HTTP "+response.status,source_url:url},502);
-  const sourceData=await response.json();
+  // まず日付単位の公開データを1回取得し、対象レースを抽出する。
+  // 個別レースAPIへの連続アクセスを避け、HTTP 429の発生を抑える。
+  const url=`https://boatraceopenapi.github.io/api/v1/${date.slice(0,4)}/${compact}.json`;
+  const response=await fetch(url,{headers:{Accept:"application/json"},signal:AbortSignal.timeout(20000)});
+  if(response.status===404)return json({error:"開催データがまだ公開されていません",source_url:url},404);
+  if(!response.ok)return json({error:"開催データ取得失敗 HTTP "+response.status,source_url:url},502);
+  const daily=await response.json();
+  const raceData=daily?.programs?.stadiums?.[String(venue)]?.races?.[String(race)];
+  const result=raceData?.result;
+  if(!result||typeof result!=="object")return json({error:"このレースの結果はまだ公開されていません",source_url:url},404);
+  const racers=result.racers&&typeof result.racers==="object"?result.racers as Record<string,AnyObj>:{};
+  const entries=Object.entries(racers).map(([key,e])=>{
+   const boat=Number(e.entry_number??key),place=Number(e.place_number),st=Number(e.start_timing);
+   const rank=Number.isInteger(place)&&place>=1&&place<=6?place:null;
+   return {rank,result_code:rank===null?(e.place_number_source??(e.place_number==null?"—":String(e.place_number))):null,boat,name:e.name??"—",course:e.course_number??"—",st:Number.isFinite(st)?st:null,st_flag:typeof e.start_timing_source==="string"&&e.start_timing_source.trim()?e.start_timing_source.trim():(Number.isFinite(st)?(st<0?"F."+Math.round(Math.abs(st)*100).toString().padStart(2,"0"):st.toFixed(2)):"—"),regno:e.number==null?null:String(e.number),race_time:e.race_time??e.time??e.result_time??e.finish_time??e.resultTime??e["レースタイム"]??e["タイム"]??null};
+  }).filter(e=>Number.isInteger(e.boat)&&e.boat>=1&&e.boat<=6).sort((a,b)=>a.boat-b.boat);
+  const labels:Record<string,string>={win:"単勝",place:"複勝",exacta:"2連単",quinella:"2連複",quinella_place:"拡連複",wide:"拡連複",trifecta:"3連単",trio:"3連複"};
+  const payouts:AnyObj[]=[];
+  const payoutGroups=result.payouts&&typeof result.payouts==="object"?result.payouts as Record<string,unknown>:{};
+  for(const [type,items] of Object.entries(payoutGroups))if(Array.isArray(items))for(const item of items as AnyObj[])payouts.push({bet_type:type,bet_label:labels[type]??type,combo:item.combination??"—",amount:item.amount??null,popularity:item.popularity??null,label:item.label??null});
+  const sourceData={source:"BOAT RACE Open API",race:{date,pid:venue,rno:race,name:raceData.title??null,remarks:result.remarks??null,kimarite:result.technique_number_source??(result.technique_number==null?null:String(result.technique_number))},entries,payouts,raw_result:result};
   const decision=parseDecision(sourceData);
-  const row={user_id:auth.user.id,race_date:date,venue_code:venue,race_no:race,source_name:"boatrace-db.jp",source_data:sourceData,result_status:"fetched",decision_method:decision.method,winning_racer_registration_no:decision.registration,winning_course:decision.course,decision_parse_status:decision.status,decision_parsed_at:new Date().toISOString(),fetched_at:new Date().toISOString(),updated_at:new Date().toISOString()};
+  const row={user_id:auth.user.id,race_date:date,venue_code:venue,race_no:race,source_name:"boatraceopenapi-v1",source_data:sourceData,result_status:"fetched",decision_method:decision.method,winning_racer_registration_no:decision.registration,winning_course:decision.course,decision_parse_status:decision.status,decision_parsed_at:new Date().toISOString(),fetched_at:new Date().toISOString(),updated_at:new Date().toISOString()};
   const {data:saved,error:saveError}=await supabase.from("race_payout_results").upsert(row,{onConflict:"user_id,race_date,venue_code,race_no"}).select("id,race_date,venue_code,race_no,result_status,fetched_at").single();
   if(saveError)return json({error:"取得データの保存に失敗: "+saveError.message},500);
   return json({success:true,saved,decision_parse_status:decision.status,decision_method:decision.method,winning_racer_registration_no:decision.registration,winning_course:decision.course,source_url:url,source_data:sourceData,notice:"データ提供：艇愛ボートレースDB"});
