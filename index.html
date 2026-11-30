@@ -875,6 +875,29 @@ html,body{max-width:100%;overflow-x:hidden!important;}
  .score-rate-points table{font-size:9px;width:100%!important;min-width:100%!important;table-layout:fixed!important}
  .score-rate-points th,.score-rate-points td{padding:6px 1px;font-size:9px}
 }
+/* 今節得点率：横幅は維持し、縦方向の余白と文字サイズを拡大 */
+.score-rate-matrix{width:100%;min-width:0;table-layout:fixed}
+.score-rate-matrix th,.score-rate-matrix td{padding:14px 3px}
+.score-rate-matrix thead th:not(.score-rate-matrix-label){height:154px;padding:12px 3px;vertical-align:middle}
+.score-rate-matrix .score-rate-lane{
+ display:flex;align-items:center;justify-content:center;
+ width:46px;height:36px;min-width:46px;box-sizing:border-box;
+ margin:0 auto 10px;padding:0;border-radius:10px;
+ white-space:nowrap;line-height:1;font-size:13px;font-weight:900;
+}
+.score-rate-matrix thead th>span:not(.score-rate-lane){min-height:42px;display:flex;align-items:center;justify-content:center;font-size:13px;line-height:1.35;font-weight:900;overflow-wrap:anywhere}
+.score-rate-matrix thead th>small{min-height:30px;margin-top:6px;font-size:10px;line-height:1.35;display:block}
+.score-rate-matrix td{font-size:15px;line-height:1.5;font-weight:800}
+.score-rate-matrix th.score-rate-matrix-label{padding:12px 5px;font-size:13px;line-height:1.4}
+@media(max-width:600px){
+ .score-rate-matrix th,.score-rate-matrix td{padding:13px 2px}
+ .score-rate-matrix thead th:not(.score-rate-matrix-label){height:164px;padding:12px 2px}
+ .score-rate-matrix .score-rate-lane{width:44px;height:36px;min-width:44px;margin-bottom:9px;font-size:12px}
+ .score-rate-matrix thead th>span:not(.score-rate-lane){min-height:48px;font-size:12px;line-height:1.4}
+ .score-rate-matrix thead th>small{min-height:32px;font-size:9px;line-height:1.35}
+ .score-rate-matrix td{font-size:14px;line-height:1.5}
+ .score-rate-matrix th.score-rate-matrix-label{font-size:12px;line-height:1.45}
+}
 .racecard-season-panel{margin-top:12px;padding:10px;background:#f7f8fb;border:1px solid #dfe4ec;border-radius:10px;overflow:hidden}
 .racecard-season-scroll{width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;background:#fff;border:1px solid #dfe4ec}
 .racecard-season-table{border-collapse:collapse;width:max-content;min-width:100%;table-layout:fixed;text-align:center;font-size:12px;color:#202b3b;background:#fff}
