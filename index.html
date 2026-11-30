@@ -3199,7 +3199,7 @@ async function renderRaceScoreRate({venue,date,races,raceNo,section,status,panel
    const reg=normalizeReg(entrant.number||entrant.registration_number||entrant.registration_no);
    if(!/^\\d{4}$/.test(reg))continue;
    const official=officialByReg.get(reg);
-   if(official)selected.push({lane,reg,name:entrant.name||official.racer_name||'—',racerClass:entrant.class||entrant.racer_class||official.racer_class||'—',official});
+   selected.push({lane,reg,name:entrant.name||official?.racer_name||'—',racerClass:entrant.class||entrant.racer_class||official?.racer_class||'—',official:official||{}});
   }
   if(!selected.length){
    status.textContent='このレースの出走選手と公式得点率データを照合できませんでした。出走表を再読み込みしてからお試しください。';
