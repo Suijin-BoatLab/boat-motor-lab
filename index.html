@@ -1069,12 +1069,12 @@ async function showRacerRaceCourseDetail(r,lane,course,venue){
  const modal=$('racerCourseModal')||document.createElement('div');
  modal.id='racerCourseModal';modal.className='is-open';
  if(!modal.isConnected)document.body.appendChild(modal);
- modal.innerHTML='<button class="rcm-closebar" type="button" id="rcmClose">閉じる</button><div class="rcm-body"><div class="rcm-section">ⓘ 基本情報</div><table class="rcm-info"><tr><th>選手情報</th><td colspan="2">'+racerMasterEsc(reg)+' '+racerMasterEsc(r.racer_name)+' '+racerMasterEsc(r.registration_term||'')+'期</td></tr><tr><th>支部・出身</th><td colspan="2">'+racerMasterEsc(r.branch||'未取得')+'支部 / '+racerMasterEsc(r.hometown||'未取得')+'</td></tr></table><div class="rcm-section">ⓘ 期別成績</div><p id="rcmTermLabel" style="padding:8px">保存済み履歴から集計</p><div id="rcmTermStats"></div><div class="rcm-section">ⓘ 枠別直近10走</div><div class="rcm-tabs" id="rcmFrameTabs"><button class="active" type="button" data-rcm-filter="all">総合</button><button type="button" data-rcm-filter="local">当地</button><button type="button" disabled>SG/G1</button><button type="button" disabled>女子戦</button></div><p id="rcmFrameFilterLabel" style="padding:0 8px">今回と同じ <b>'+lane+'枠</b> で出走した直近10走</p><div class="rcm-table-wrap" id="rcmFrameRows">読み込み中…</div><div class="rcm-section">ⓘ 艇番別直近10走</div><div class="rcm-tabs" id="rcmCourseTabs"><button class="active" type="button" data-rcm-filter="all">総合</button><button type="button" data-rcm-filter="local">当地</button><button type="button" disabled>女子戦</button></div><p id="rcmCourseFilterLabel" style="padding:0 8px">今回と同じ <b>'+course+'コース</b> に進入した直近10走</p><div class="rcm-table-wrap" id="rcmCourseRows">読み込み中…</div><p class="rcm-note">※登録番号で選手を識別しています。履歴はアプリに保存済みのデータのみを表示します。未取得データは0として扱いません。</p></div>';
+ modal.innerHTML='<button class="rcm-closebar" type="button" id="rcmClose">閉じる</button><div class="rcm-body"><div class="rcm-section">ⓘ 基本情報</div><table class="rcm-info"><tr><th>選手情報</th><td colspan="2">'+racerMasterEsc(reg)+' '+racerMasterEsc(r.racer_name)+' '+racerMasterEsc(r.registration_term||'')+'期</td></tr><tr><th>支部・出身</th><td colspan="2">'+racerMasterEsc(r.branch||'未取得')+'支部 / '+racerMasterEsc(r.hometown||'未取得')+'</td></tr></table><div class="rcm-section">ⓘ 期別成績</div><p id="rcmTermLabel" style="padding:8px">保存済み履歴から集計</p><div id="rcmTermStats"></div><div class="rcm-section">ⓘ 枠別直近10走</div><div class="rcm-tabs" id="rcmFrameTabs"><button class="active" type="button" data-rcm-filter="all">総合</button><button type="button" data-rcm-filter="local">当地</button><button type="button" data-rcm-filter="grade">SG/G1</button><button type="button" data-rcm-filter="women">女子戦</button></div><p id="rcmFrameFilterLabel" style="padding:0 8px">今回と同じ <b>'+lane+'枠</b> で出走した直近10走</p><div class="rcm-table-wrap" id="rcmFrameRows">読み込み中…</div><div class="rcm-section">ⓘ 艇番別直近10走</div><div class="rcm-tabs" id="rcmCourseTabs"><button class="active" type="button" data-rcm-filter="all">総合</button><button type="button" data-rcm-filter="local">当地</button><button type="button" data-rcm-filter="grade">SG/G1</button><button type="button" data-rcm-filter="women">女子戦</button></div><p id="rcmCourseFilterLabel" style="padding:0 8px">今回と同じ <b>'+course+'コース</b> に進入した直近10走</p><div class="rcm-table-wrap" id="rcmCourseRows">読み込み中…</div><p class="rcm-note">※登録番号で選手を識別しています。履歴はアプリに保存済みのデータのみを表示します。未取得データは0として扱いません。</p></div>';
  $('rcmClose').onclick=()=>modal.classList.remove('is-open');
  try{
   const all=[];let offset=0,batch=[];
   do{
-   const {data,error}=await cloudClient.from('historical_racer_entries').select('race_date,venue_code,venue_name,race_no,lane,actual_course,finish_rank,actual_st,actual_st_raw,actual_st_is_f,decision_method,source_data').eq('user_id',cloudUser.id).eq('racer_registration_no',reg).order('race_date',{ascending:false}).order('race_no',{ascending:false}).range(offset,offset+999);
+   const {data,error}=await cloudClient.from('historical_racer_entries').select('race_date,venue_code,venue_name,race_no,lane,actual_course,finish_rank,actual_st,actual_st_raw,actual_st_is_f,decision_method,source_data,grade_number').eq('user_id',cloudUser.id).eq('racer_registration_no',reg).order('race_date',{ascending:false}).order('race_no',{ascending:false}).range(offset,offset+999);
    if(error)throw error;
    batch=data||[];all.push(...batch);offset+=batch.length;
   }while(batch.length===1000);
@@ -1111,16 +1111,57 @@ async function showRacerRaceCourseDetail(r,lane,course,venue){
    return (Number.isFinite(currentVenueCode)&&currentVenueCode>0&&x.venue_code!==null&&x.venue_code!==undefined&&x.venue_code!==''&&Number.isFinite(rowCode)&&rowCode===currentVenueCode)
     ||String(x.venue_name||'').trim()===String(venue||'').trim();
   };
+  // SG/G1: stored race grade number 1=SG, 2=G1. Women's races require six confirmed female entrants.
+  const raceKey=x=>String(x.race_date)+'|'+Number(x.venue_code)+'|'+Number(x.race_no);
+  const raceKeyRows=[...new Map(all.map(x=>[raceKey(x),x])).values()];
+  const participantRows=[];
+  for(let i=0;i<raceKeyRows.length;i+=10){
+   const filters=raceKeyRows.slice(i,i+10).map(x=>'and(race_date.eq.'+x.race_date+',venue_code.eq.'+x.venue_code+',race_no.eq.'+x.race_no+')').join(',');
+   let partOffset=0,partBatch=[];
+   do{
+    const {data,error}=await cloudClient.from('historical_racer_entries').select('race_date,venue_code,race_no,racer_registration_no').eq('user_id',cloudUser.id).or(filters).range(partOffset,partOffset+999);
+    if(error)throw error;
+    partBatch=data||[];participantRows.push(...partBatch);partOffset+=partBatch.length;
+   }while(partBatch.length===1000);
+  }
+  const participantRegs=[...new Set(participantRows.map(x=>String(x.racer_registration_no||'')).filter(Boolean))];
+  const genderByReg=new Map();
+  for(let i=0;i<participantRegs.length;i+=400){
+   const {data,error}=await cloudClient.from('racer_master').select('racer_registration_no,gender').eq('user_id',cloudUser.id).in('racer_registration_no',participantRegs.slice(i,i+400));
+   if(error)throw error;
+   (data||[]).forEach(x=>genderByReg.set(String(x.racer_registration_no),String(x.gender||'').trim().toLowerCase()));
+  }
+  const participantsByRace=new Map();
+  participantRows.forEach(x=>{
+   const key=raceKey(x),regNo=String(x.racer_registration_no||'');
+   if(!participantsByRace.has(key))participantsByRace.set(key,new Set());
+   if(regNo)participantsByRace.get(key).add(regNo);
+  });
+  const womensRaceKeys=new Set();
+  participantsByRace.forEach((regs,key)=>{
+   if(regs.size!==6)return;
+   const genders=[...regs].map(regNo=>genderByReg.get(regNo)||'');
+   if(genders.every(g=>/^(女|女性|f|female|woman|women)$/.test(g)))womensRaceKeys.add(key);
+  });
+  all.forEach(x=>{
+   const raw=JSON.stringify(x.source_data||{});
+   if(/オールレディース|ヴィーナスシリーズ|レディース|女子戦|女子レーサー/.test(raw))womensRaceKeys.add(raceKey(x));
+  });
   const updateRecentRows=(kind,filter)=>{
    const isFrame=kind==='frame',baseRows=isFrame?frameRows:courseRows;
    const rowsEl=$(isFrame?'rcmFrameRows':'rcmCourseRows');
    const labelEl=$(isFrame?'rcmFrameFilterLabel':'rcmCourseFilterLabel');
    const tabsEl=$(isFrame?'rcmFrameTabs':'rcmCourseTabs');
-   const shown=filter==='local'?baseRows.filter(isLocalVenue):baseRows;
+   let shown=baseRows;
+   if(filter==='local')shown=baseRows.filter(isLocalVenue);
+   else if(filter==='grade')shown=baseRows.filter(x=>[1,2].includes(Number(x.grade_number)));
+   else if(filter==='women')shown=baseRows.filter(x=>womensRaceKeys.has(raceKey(x)));
    rowsEl.innerHTML=renderRows(shown);
+   const filterNames={all:'総合',local:'当地',grade:'SG/G1',women:'女子戦'};
+   const prefix=filter==='all'?'':filterNames[filter]+'の';
    labelEl.innerHTML=isFrame
-    ?(filter==='local'?'<b>'+esc(venue)+'</b>で今回と同じ <b>'+lane+'枠</b> の直近10走':'今回と同じ <b>'+lane+'枠</b> で出走した直近10走')
-    :(filter==='local'?'<b>'+esc(venue)+'</b>で今回と同じ <b>'+course+'コース</b> に進入した直近10走':'今回と同じ <b>'+course+'コース</b> に進入した直近10走');
+    ?(filter==='local'?'<b>'+esc(venue)+'</b>で今回と同じ <b>'+lane+'枠</b> の直近10走':prefix+'今回と同じ <b>'+lane+'枠</b> で出走した直近10走')
+    :(filter==='local'?'<b>'+esc(venue)+'</b>で今回と同じ <b>'+course+'コース</b> に進入した直近10走':prefix+'今回と同じ <b>'+course+'コース</b> に進入した直近10走');
    tabsEl.querySelectorAll('[data-rcm-filter]').forEach(btn=>btn.classList.toggle('active',btn.dataset.rcmFilter===filter));
   };
   ['frame','course'].forEach(kind=>{
