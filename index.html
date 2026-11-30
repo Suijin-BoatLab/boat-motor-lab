@@ -898,6 +898,19 @@ html,body{max-width:100%;overflow-x:hidden!important;}
  .score-rate-matrix td{font-size:14px;line-height:1.5}
  .score-rate-matrix th.score-rate-matrix-label{font-size:12px;line-height:1.45}
 }
+/* 着順別の想定得点率：艇番カラーのヘッダーと共通獲得点を左端に集約 */
+.score-rate-projection thead th.racecard-lane{color:#fff;text-align:center;vertical-align:middle}
+.score-rate-projection thead th.racecard-lane.l1,.score-rate-projection thead th.racecard-lane.l5{color:#202124}
+.score-rate-projection thead th.racecard-lane span{display:block;font-size:13px;font-weight:900}
+.score-rate-projection thead th.racecard-lane small{display:block;margin-top:5px;font-size:11px;line-height:1.35;color:inherit}
+.score-rate-projection tbody th small{display:block;margin-top:4px;font-size:11px;line-height:1.3;color:inherit;font-weight:800}
+.score-rate-projection tbody td{font-size:15px;font-weight:900;vertical-align:middle}
+@media(max-width:600px){
+ .score-rate-projection thead th.racecard-lane span{font-size:12px}
+ .score-rate-projection thead th.racecard-lane small{font-size:10px}
+ .score-rate-projection tbody th small{font-size:10px}
+ .score-rate-projection tbody td{font-size:14px}
+}
 /* 着順別の獲得点・想定得点率／得点表：横幅を維持して縦方向を拡大 */
 .score-rate-projection{width:100%}
 .score-rate-projection h4,.score-rate-points h4{font-size:19px}
@@ -3330,7 +3343,7 @@ async function renderRaceScoreRate({venue,date,entrants,race,section,status,pane
    if(x.official.total_points===null||x.official.total_points===undefined||x.official.total_points===''||x.official.starts_count===null||x.official.starts_count===undefined||x.official.starts_count===''||!Number.isFinite(total)||!Number.isFinite(starts)||starts<0)return '—';
    return ((total+racePoints[place])/(starts+1)).toFixed(2);
   };
-  const projectedTable='<div class="score-rate-projection"><h4>着順別の獲得点・想定得点率</h4><p>各選手がこのレースで各着順になった場合の獲得点と、次走に反映した想定得点率です。</p><div class="score-rate-projection-scroll"><table><thead><tr><th>着順</th>'+selected.map(x=>'<th><span>'+x.lane+'号艇</span><small>'+esc(x.name)+'</small></th>').join('')+'</tr></thead><tbody>'+[1,2,3,4,5,6].map(place=>'<tr><th>'+placeNames[place]+'</th>'+selected.map(x=>'<td><b>+'+racePoints[place]+'点</b><small>'+projectedRate(x,place)+'</small></td>').join('')+'</tr>').join('')+'</tbody></table></div><p class="score-rate-projection-note">上段：獲得点 ／ 下段：想定得点率</p></div>';
+  const projectedTable='<div class="score-rate-projection"><h4>着順別の獲得点・想定得点率</h4><p>各選手がこのレースで各着順になった場合の獲得点と、次走に反映した想定得点率です。</p><div class="score-rate-projection-scroll"><table><thead><tr><th>着順</th>'+selected.map(x=>'<th class="'+laneClass(x.lane)+'"><span>'+x.lane+'号艇</span><small>'+esc(x.name)+'</small></th>').join('')+'</tr></thead><tbody>'+[1,2,3,4,5,6].map(place=>'<tr><th>'+placeNames[place]+'<small>+'+racePoints[place]+'点</small></th>'+selected.map(x=>'<td>'+projectedRate(x,place)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div><p class="score-rate-projection-note">左端：獲得点 ／ 各選手欄：想定得点率</p></div>';
   const pointsTable='<div class="score-rate-points"><h4>得点表</h4><div class="score-rate-points-scroll"><table><thead><tr><th>種別</th>'+[1,2,3,4,5,6].map(n=>'<th>'+n+'着</th>').join('')+'</tr></thead><tbody>'+
    [['一般',general],['特選・選抜',tokusen],['ドリーム・ファン選抜',dream]].map(([label,values])=>'<tr><th>'+label+'</th>'+[1,2,3,4,5,6].map(n=>'<td>'+values[n]+'</td>').join('')+'</tr>').join('')+
    '</tbody></table></div></div>';
