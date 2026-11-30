@@ -663,6 +663,12 @@ table{min-width:520px}
  #racerCourseModal .rcm-lane-badge{width:18px;height:22px;font-size:14px}
  #racerCourseModal .rcm-combo-ball{width:17px;height:21px;font-size:13px}
 }
+
+/* App-wide typography weight only — preserve every existing size, spacing and layout */
+body{font-weight:600}
+body :where(p,span,div,label,a,li,td,th,small,summary,dt,dd,legend){font-weight:600}
+body :where(h1,h2,h3,h4,strong,b,th){font-weight:800}
+button{font-weight:700}
 </style>
 </head>
 <body>
