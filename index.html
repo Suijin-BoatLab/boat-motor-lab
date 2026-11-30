@@ -2796,6 +2796,14 @@ async function renderVenueRaceCards(){
   try{
    await loadRaceMotors();
    if(request!==inlineMotorRequest||section.classList.contains('hidden'))return;
+   const analysisStatus=$('raceAnalysisStatus').textContent||'機力分析の状態を確認できませんでした。';
+   const analysisHtml=$('raceMotorCards').innerHTML.trim();
+   if(!analysisHtml){
+    panel.innerHTML='<div class="panel" style="margin:8px 0;padding:12px;border:1px solid #e2b56f;background:#fffaf0;color:#7c4a03"><b>機力分析を表示できません</b><p style="margin:6px 0 0;white-space:normal">'+escapeRaceText(analysisStatus)+'</p><p class="small" style="margin:6px 0 0">出走表の基本成績・直近10走とは別の分析処理です。ログイン状態、分析データの取得状況を確認して、もう一度開いてください。</p></div>';
+    status.textContent=analysisStatus;
+    delete panel.dataset.loaded;
+    return;
+   }
    const raceData=rs[String(n)]||{},raceRacers=raceData.racers||{},previewRacers=raceData.preview?.racers||{};
    const boats=Array.from({length:6},(_,i)=>{
     const lane=i+1,boat=raceRacers[String(lane)]||{},preview=previewRacers[String(lane)]||{},motor=Number(boat.motor_number)||null,stat=motor?motorHistoryStats.get(motor):null;
