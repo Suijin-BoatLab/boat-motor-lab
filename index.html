@@ -4128,6 +4128,14 @@ async function renderVenueRaceCards(){
     venueMotorRanks.set(x.motor,venueRank);previousVenueRate=x.rate;
    });
    const venueMotorCount=venueMotorRows.length;
+   // 表示中の6基の中で、場内順位が最上位・2番目のモーターを色分けする。
+   const raceVenueRanked=boats.map(x=>({motor:Number(x.motor),venueRank:venueMotorRanks.get(Number(x.motor))}))
+    .filter(x=>Number.isFinite(x.venueRank)).sort((a,b)=>a.venueRank-b.venueRank);
+   const raceVenueRankByMotor=new Map();let previousRaceVenueRank=null,raceVenueRank=0;
+   raceVenueRanked.forEach((x,index)=>{
+    if(previousRaceVenueRank===null||x.venueRank!==previousRaceVenueRank)raceVenueRank=index+1;
+    raceVenueRankByMotor.set(x.motor,raceVenueRank);previousRaceVenueRank=x.venueRank;
+   });
    const exhibitionRanked=[...boats].filter(x=>x.exhibition!==null&&x.exhibition!==''&&Number.isFinite(Number(x.exhibition))).sort((a,b)=>Number(a.exhibition)-Number(b.exhibition));
    const exRanks=new Map(exhibitionRanked.map((x,i)=>[x.lane,i+1]));
    // 各項目ごとに6艇内の比較順位を計算（場内順位列だけは全モーター比較）。率・回数は大きいほど上位、展示タイム・展示順位は小さいほど上位。
@@ -4158,7 +4166,8 @@ async function renderVenueRaceCards(){
    const rankCell=(x)=>{
     const rank=x.motor?venueMotorRanks.get(Number(x.motor)):null;
     if(!rank)return '—';
-    const cls=rank===1?' is-first':rank===2?' is-second':'';
+    const raceRank=raceVenueRankByMotor.get(Number(x.motor));
+    const cls=raceRank===1?' is-first':raceRank===2?' is-second':'';
     return '<span class="motor-stat-rank'+cls+'">'+rank+'位/'+venueMotorCount+'基</span>';
    };
    const exCell=x=>{
