@@ -898,6 +898,39 @@ html,body{max-width:100%;overflow-x:hidden!important;}
  .score-rate-matrix td{font-size:14px;line-height:1.5}
  .score-rate-matrix th.score-rate-matrix-label{font-size:12px;line-height:1.45}
 }
+/* 着順別の獲得点・想定得点率／得点表：横幅を維持して縦方向を拡大 */
+.score-rate-projection{width:100%}
+.score-rate-projection h4,.score-rate-points h4{font-size:19px}
+.score-rate-projection p{font-size:13px;line-height:1.65;margin-bottom:12px}
+.score-rate-projection-scroll,.score-rate-points-scroll{width:100%;max-width:100%;overflow-x:hidden}
+.score-rate-projection table,.score-rate-points table{
+ width:100%!important;min-width:100%!important;max-width:100%!important;
+ table-layout:fixed!important
+}
+.score-rate-projection thead th{height:58px;padding:10px 2px;font-size:12px}
+.score-rate-projection thead th small{font-size:10px;line-height:1.35}
+.score-rate-projection tbody th{font-size:13px;padding:13px 2px}
+.score-rate-projection td{padding:13px 2px}
+.score-rate-projection td b{font-size:13px;line-height:1.5}
+.score-rate-projection td small{font-size:12px;line-height:1.5;margin-top:5px}
+.score-rate-projection-note{font-size:12px;margin-top:8px}
+.score-rate-points thead th{height:48px;padding:10px 2px;font-size:12px}
+.score-rate-points tbody th{font-size:12px;line-height:1.5;padding:12px 3px}
+.score-rate-points td{font-size:14px!important;line-height:1.5;padding:12px 2px!important}
+@media(max-width:600px){
+ .score-rate-projection h4,.score-rate-points h4{font-size:18px}
+ .score-rate-projection p{font-size:12px;line-height:1.6}
+ .score-rate-projection thead th{height:60px;padding:9px 1px;font-size:11px}
+ .score-rate-projection thead th small{font-size:9px}
+ .score-rate-projection tbody th{font-size:12px;padding:14px 1px}
+ .score-rate-projection td{padding:15px 1px}
+ .score-rate-projection td b{font-size:12px}
+ .score-rate-projection td small{font-size:11px;margin-top:5px}
+ .score-rate-projection-note{font-size:11px}
+ .score-rate-points thead th{height:48px;font-size:11px;padding:10px 1px}
+ .score-rate-points tbody th{font-size:11px;line-height:1.5;padding:13px 2px}
+ .score-rate-points td{font-size:13px!important;padding:13px 1px!important}
+}
 .racecard-season-panel{margin-top:12px;padding:10px;background:#f7f8fb;border:1px solid #dfe4ec;border-radius:10px;overflow:hidden}
 .racecard-season-scroll{width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;background:#fff;border:1px solid #dfe4ec}
 .racecard-season-table{border-collapse:collapse;width:max-content;min-width:100%;table-layout:fixed;text-align:center;font-size:12px;color:#202b3b;background:#fff}
