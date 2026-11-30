@@ -2652,6 +2652,21 @@ async function renderVenueRaceCards(){
    if(savedError)throw savedError;
    (savedRaces||[]).forEach(r=>(r.race_entries||[]).forEach(x=>storedEntryByRaceLane.set(Number(r.race_no)+'|'+Number(x.lane),x)));
   }catch(error){console.warn('保存済みモーター・ボート率の補完データを取得できませんでした:',error);}
+  try{
+   const {data:motorRows,error:motorStatsError}=await cloudClient.rpc('get_venue_motor_stats',{
+    p_venue_code:venueCodes[venue],p_start_date:motorStartDate,p_end_date:date,p_motor_numbers:null
+   });
+   if(motorStatsError)throw motorStatsError;
+   (motorRows||[]).forEach(x=>motorHistoryStats.set(Number(x.motor_number),{
+    starts:Number(x.result_count)||0,entries:Number(x.entries)||0,
+    wins:Number(x.wins)||0,seconds:Number(x.seconds)||0,thirds:Number(x.thirds)||0,
+    top2:Number(x.top2)||0,top3:Number(x.top3)||0,
+    averageExhibition:x.average_exhibition==null?null:Number(x.average_exhibition),
+    averageExhibitionRank:x.average_exhibition_rank==null?null:Number(x.average_exhibition_rank),
+    exhibitionCount:Number(x.exhibition_count)||0,
+    finalAppearances:Number(x.final_appearances)||0,finalWins:Number(x.final_wins)||0
+   }));
+  }catch(error){console.warn('モーター基本成績の集計に失敗しました:',error);}
  }
  $('racecardList').innerHTML=nums.map(n=>{
   const race=rs[String(n)]||{},previewRacers=race.preview?.racers||{};
@@ -2770,7 +2785,181 @@ async function renderVenueRaceCards(){
   showTab('prediction');
   $('runPrediction').click();
  });
- $('racecardList').querySelectorAll('[data-analyze-race]').forEach(b=>b.onclick=async()=>{const n=Number(b.dataset.analyzeRace),section=$('raceMotorInlineSection-'+n),panel=$('raceMotorInlinePanel-'+n),status=$('raceMotorInlineStatus-'+n);if(!section||!panel||!status)return;const opening=section.classList.contains('hidden');if(!opening){section.classList.add('hidden');b.setAttribute('aria-expanded','false');return;}section.classList.remove('hidden');b.setAttribute('aria-expanded','true');if(panel.dataset.loaded==='true')return;const request=++inlineMotorRequest;status.textContent=homeVenue+' '+n+'R｜6艇の機力履歴を分析しています…';panel.innerHTML='';homeRace=n;$('homeDate').value=date;try{await loadRaceMotors();if(request!==inlineMotorRequest||section.classList.contains('hidden'))return;panel.innerHTML=$('raceMotorCards').innerHTML||'<div class="racecard-empty">分析データがありません。</div>';panel.dataset.loaded='true';status.textContent=$('raceAnalysisStatus').textContent||'6艇の分析が完了しました。';}catch(e){if(request===inlineMotorRequest)status.textContent='機力分析を取得できませんでした：'+(e.message||'通信エラー');}});
+ $('racecardList').querySelectorAll('[data-analyze-race]').forEach(b=>b.onclick=async()=>{
+  const n=Number(b.dataset.analyzeRace),section=$('raceMotorInlineSection-'+n),panel=$('raceMotorInlinePanel-'+n),status=$('raceMotorInlineStatus-'+n);
+  if(!section||!panel||!status)return;
+  const opening=section.classList.contains('hidden');
+  if(!opening){section.classList.add('hidden');b.setAttribute('aria-expanded','false');return;}
+  section.classList.remove('hidden');b.setAttribute('aria-expanded','true');
+  if(panel.dataset.loaded==='true')return;
+  const request=++inlineMotorRequest;let motorHistoryLoadMessage='';status.textContent=homeVenue+' '+n+'R｜モーター履歴とレース結果を照合しています…';panel.innerHTML='';homeRace=n;$('homeDate').value=date;
+  try{
+   await loadRaceMotors();
+   if(request!==inlineMotorRequest||section.classList.contains('hidden'))return;
+   const raceData=rs[String(n)]||{},raceRacers=raceData.racers||{},previewRacers=raceData.preview?.racers||{};
+   const boats=Array.from({length:6},(_,i)=>{
+    const lane=i+1,boat=raceRacers[String(lane)]||{},preview=previewRacers[String(lane)]||{},motor=Number(boat.motor_number)||null,stat=motor?motorHistoryStats.get(motor):null;
+    const rate2=getMotorRate(boat,2),rate3=getMotorRate(boat,3);
+    const calculated2=stat?.starts?stat.top2/stat.starts*100:null,calculated3=stat?.starts?stat.top3/stat.starts*100:null;
+    const two=rate2!==null?Number(rate2):calculated2,three=rate3!==null?Number(rate3):calculated3;
+    const exhibition=preview.exhibition_time??boat.exhibition_time??null;
+    return {
+     lane,motor,boat,stat,two,three,
+     twoCount:stat?.top2??null,threeCount:stat?.top3??null,
+     exhibition:stat?.averageExhibition??preview.exhibition_time??boat.exhibition_time??null,
+     exhibitionRank:stat?.averageExhibitionRank??null,
+     first:stat?.starts?stat.wins/stat.starts*100:null,
+     second:stat?.starts?stat.seconds/stat.starts*100:null,
+     third:stat?.starts?stat.thirds/stat.starts*100:null,
+     firstCount:stat?.wins??null,secondCount:stat?.seconds??null,thirdCount:stat?.thirds??null,
+     entries:stat?.entries??null,finalAppearances:stat?.finalAppearances??null,finalWins:stat?.finalWins??null
+    };
+   });
+
+   // 各モーターの直近10走を、選択レースより前の同一場履歴から取得する。
+   const recentRunsByMotor=new Map();
+   let recentHistoryMessage='';
+   const recentMotorNumbers=[...new Set(boats.map(x=>Number(x.motor)).filter(x=>Number.isInteger(x)&&x>0))];
+   if(cloudClient&&cloudUser&&recentMotorNumbers.length){
+    try{
+     const {data:recentRows,error:recentError}=await cloudClient.rpc('get_venue_motor_recent_runs',{
+      p_venue_code:venueCodes[homeVenue],p_start_date:motorStartDate,p_end_date:date,
+      p_before_race_no:n,p_motor_numbers:recentMotorNumbers
+     });
+     if(recentError)throw recentError;
+     (recentRows||[]).forEach(run=>{
+      const motorNo=Number(run.motor_number),items=recentRunsByMotor.get(motorNo)||[];
+      items.push(run);recentRunsByMotor.set(motorNo,items);
+     });
+     recentRunsByMotor.forEach(items=>items.sort((a,b)=>Number(a.run_number)-Number(b.run_number)));
+    }catch(recentError){
+     recentHistoryMessage='直近10走の取得に失敗しました：'+(recentError.message||'取得エラー');
+     console.warn('モーター直近10走の取得に失敗しました:',recentError);
+    }
+   }
+   const venueMotorRows=[...motorHistoryStats.entries()]
+    .filter(([motor,stat])=>Number.isInteger(Number(motor))&&stat?.starts>0)
+    .map(([motor,stat])=>({motor:Number(motor),rate:stat.top2/stat.starts*100}))
+    .filter(x=>Number.isFinite(x.rate))
+    .sort((a,b)=>b.rate-a.rate);
+   const venueMotorRanks=new Map();let previousVenueRate=null,venueRank=0;
+   venueMotorRows.forEach((x,index)=>{
+    if(previousVenueRate===null||Math.abs(x.rate-previousVenueRate)>0.000001)venueRank=index+1;
+    venueMotorRanks.set(x.motor,venueRank);previousVenueRate=x.rate;
+   });
+   const venueMotorCount=venueMotorRows.length;
+   // 出走する6基の中で、場内順位が上位の1位・2位を色分けする。
+   const raceVenueRanked=boats.map(x=>({motor:Number(x.motor),venueRank:venueMotorRanks.get(Number(x.motor))}))
+    .filter(x=>Number.isFinite(x.venueRank)).sort((a,b)=>a.venueRank-b.venueRank);
+   const raceVenueRankByMotor=new Map();let previousRaceVenueRank=null,raceVenueRank=0;
+   raceVenueRanked.forEach((x,index)=>{
+    if(previousRaceVenueRank===null||x.venueRank!==previousRaceVenueRank)raceVenueRank=index+1;
+    raceVenueRankByMotor.set(x.motor,raceVenueRank);previousRaceVenueRank=x.venueRank;
+   });
+   const exhibitionRanked=[...boats].filter(x=>x.exhibition!==null&&x.exhibition!==''&&Number.isFinite(Number(x.exhibition))).sort((a,b)=>Number(a.exhibition)-Number(b.exhibition));
+   const exRanks=new Map(exhibitionRanked.map((x,i)=>[x.lane,i+1]));
+   // 各項目ごとに6艇内の比較順位を計算（場内順位列だけは全モーター比較）。率・回数は大きいほど上位、展示タイム・展示順位は小さいほど上位。
+   const rankBy=(key,ascending=false)=>{
+    const valid=boats.filter(x=>x[key]!==null&&x[key]!==undefined&&x[key]!==''&&Number.isFinite(Number(x[key])));
+    valid.sort((a,b)=>ascending?Number(a[key])-Number(b[key]):Number(b[key])-Number(a[key]));
+    const result=new Map();let previous=null,rank=0;
+    valid.forEach((x,index)=>{
+     const value=Number(x[key]);
+     if(previous===null||value!==previous)rank=index+1;
+     result.set(x.lane,rank);previous=value;
+    });
+    return result;
+   };
+   const itemRanks={
+    two:rankBy('two'),three:rankBy('three'),first:rankBy('first'),second:rankBy('second'),third:rankBy('third'),
+    exhibition:rankBy('exhibition',true),exhibitionRank:rankBy('exhibitionRank',true),
+    finalAppearances:rankBy('finalAppearances'),finalWins:rankBy('finalWins'),entries:rankBy('entries')
+   };
+   const rankClass=(map,lane)=>{
+    const rank=map?.get(lane);
+    return rank===1?' is-first':rank===2?' is-second':'';
+   };
+   const rankedValue=(value,map,lane)=>'<span class="motor-stat-highlight'+rankClass(map,lane)+'">'+value+'</span>';
+   const countCell=(value,map,lane)=>value===null||value===undefined?'—':rankedValue(Number(value)+'回',map,lane);
+   const pct=v=>v===null||v===undefined||!Number.isFinite(Number(v))?'—':Number(v).toFixed(1)+'%';
+   const metric=(v,count,map,lane)=>(v===null||v===undefined||v===''?'<span class="motor-stat-value">—</span>':rankedValue('<span class="motor-stat-value">'+pct(v)+'</span>',map,lane))+(count!==null&&count!==undefined?'<small class="motor-stat-count">('+count+'回)</small>':'');
+   const rankCell=(x)=>{
+    const rank=x.motor?venueMotorRanks.get(Number(x.motor)):null;
+    if(!rank)return '—';
+    const raceRank=raceVenueRankByMotor.get(Number(x.motor));
+    const cls=raceRank===1?' is-first':raceRank===2?' is-second':'';
+    return '<span class="motor-stat-rank'+cls+'">'+rank+'位/'+venueMotorCount+'基</span>';
+   };
+   const exCell=x=>{
+    if(x.exhibition===null||x.exhibition==='')return '—';
+    const time=rankedValue('<span class="motor-stat-value">'+Number(x.exhibition).toFixed(2)+'</span>',itemRanks.exhibition,x.lane);
+    const position=x.exhibitionRank!==null&&x.exhibitionRank!==undefined?Number(x.exhibitionRank):null;
+    const positionText=position===null?(exRanks.has(x.lane)?exRanks.get(x.lane)+'位':''):position.toFixed(1)+'位';
+    const positionHtml=positionText?rankedValue(positionText,itemRanks.exhibitionRank,x.lane):'';
+    return time+'<small class="motor-stat-count">'+positionHtml+'</small>';
+   };
+   const laneColors=['#fff','#222','#d83232','#1673c5','#ffeb3b','#009e86'];
+   const row=x=>'<tr><th class="motor-stat-lane" style="background:'+laneColors[x.lane-1]+';color:'+(x.lane===2||x.lane===3||x.lane===4||x.lane===6?'#fff':'#20242b')+'">'+x.lane+'</th><td class="motor-stat-no">No. '+(x.motor??'—')+'</td><td>'+rankCell(x)+'</td><td>'+metric(x.two,x.twoCount,itemRanks.two,x.lane)+'</td><td>'+metric(x.three,x.threeCount,itemRanks.three,x.lane)+'</td><td>'+metric(x.first,x.firstCount,itemRanks.first,x.lane)+'</td><td>'+metric(x.second,x.secondCount,itemRanks.second,x.lane)+'</td><td>'+metric(x.third,x.thirdCount,itemRanks.third,x.lane)+'</td><td>'+exCell(x)+'</td><td>'+countCell(x.finalAppearances,itemRanks.finalAppearances,x.lane)+'</td><td>'+countCell(x.finalWins,itemRanks.finalWins,x.lane)+'</td><td>'+countCell(x.entries,itemRanks.entries,x.lane)+'</td></tr>';
+   const tableRows=boats.map(row).join('');
+   const tableHead='<tr><th>枠</th><th>モーターNo.</th><th>場内順位<br>(2連対率)</th><th>2連対率</th><th>3連対率</th><th>1着率</th><th>2着率</th><th>3着率</th><th>展示タイム<br>展示順位</th><th>優出回数</th><th>優勝回数</th><th>出走回数</th></tr>';
+   const style='<style>.motor-stats-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:10px 0 16px;background:#fff;color:#242832;border:1px solid #d9dee6}.motor-stats-table{border-collapse:collapse;min-width:920px;width:100%;font-size:13px;text-align:center}.motor-stats-table th,.motor-stats-table td{border-bottom:1px solid #d9dee6;padding:9px 7px;white-space:nowrap}.motor-stats-table thead th{background:#f5f6f8;color:#606875;font-weight:700}.motor-stats-table .motor-stat-lane{font-size:16px;width:42px}.motor-stats-table .motor-stat-no{background:#f2f3f5;font-weight:700}.motor-stat-value{display:inline-block}.motor-stat-count{display:block;color:#a5a8ad;font-size:11px}.motor-stat-rank.is-first,.motor-stat-highlight.is-first{background:#ffbca9;padding:3px 7px;border-radius:2px}.motor-stat-rank.is-second,.motor-stat-highlight.is-second{background:#ffe18a;padding:3px 7px;border-radius:2px}</style>';
+   const notes='<p class="small muted">集計方式：交換日以降のモーター全出走履歴を集計。出走回数は結果未確定分も含む記録済み出走数、着順別率は結果を照合できた出走のみを分母に算出。2連対率・3連対率は出走表の公開値を優先します。展示タイム・展示順位は履歴の平均、優出・優勝は優勝戦記録から集計します。履歴にない項目は「—」で表示します。（モーター集計 v2026.11.30-2）</p>';
+   // 下の機力分析カードにも、表と同じモーター率・着順成績を反映する。
+   $('raceMotorCards').querySelectorAll('.motor-boat').forEach((card,index)=>{
+    const lane=Number(card.querySelector('.motor-lane')?.textContent)||index+1;
+    const boat=raceRacers[String(lane)]||{},motor=Number(boat.motor_number)||null,stat=motor?motorHistoryStats.get(motor):null;
+    const rate2=getMotorRate(boat,2)??(stat?.starts?stat.top2/stat.starts*100:null);
+    const rate3=getMotorRate(boat,3)??(stat?.starts?stat.top3/stat.starts*100:null);
+    const fmtRate=v=>v===null||v===undefined?'—':Number(v).toFixed(1);
+    const info=card.querySelector('.motor-head > div');
+    const motorLine=info?.querySelector('.home-sub');
+    if(motorLine)motorLine.innerHTML=motorLine.innerHTML.replace(/｜2連対率 [^｜<]+%/,'｜2連対率 '+fmtRate(rate2)+'%｜3連対率 '+fmtRate(rate3)+'%');
+    if(info){
+     const detail=document.createElement('div');detail.className='home-sub';
+     const rate=(count)=>stat?.starts?((Number(count||0)/stat.starts*100).toFixed(1)+'%'):'—';
+     detail.textContent='着順成績：1着 '+rate(stat?.wins)+'（'+(stat?.wins??'—')+'回）／2着 '+rate(stat?.seconds)+'（'+(stat?.seconds??'—')+'回）／3着 '+rate(stat?.thirds)+'（'+(stat?.thirds??'—')+'回）｜出走 '+(stat?.entries??'—')+'回｜優出 '+(stat?.finalAppearances??'—')+'回｜優勝 '+(stat?.finalWins??'—')+'回';
+     info.appendChild(detail);
+    }
+   });
+   const analysis=$('raceMotorCards').innerHTML||'<div class="racecard-empty">追加の機力分析データはありません。</div>';
+   const historyNotice=motorHistoryLoadMessage?'<p class="small muted" style="color:#b45309">'+String(motorHistoryLoadMessage).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c]))+'</p>':'';
+
+   const recentHistoryStyle='<style>.motor-recent-wrap{width:100%;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;margin:8px 0 14px;border:1px solid #d9dee6;background:#fff}.motor-recent-table{border-collapse:separate;border-spacing:0;table-layout:fixed;min-width:1072px;width:1072px;font-size:11px;text-align:center;color:#242832}.motor-recent-table th,.motor-recent-table td{box-sizing:border-box;border-right:1px solid #e0e4eb;border-bottom:1px solid #e0e4eb;padding:3px 3px;vertical-align:middle;background:#fff}.motor-recent-table thead th{position:sticky;top:0;background:#f5f6f8;color:#606875;font-weight:800;height:30px;z-index:8}.motor-recent-table thead th:nth-child(1){left:0;width:34px;z-index:11}.motor-recent-table thead th:nth-child(2){left:34px;width:66px;z-index:10}.motor-recent-table thead th:nth-child(3){left:100px;width:92px;z-index:9}.motor-recent-lane{position:sticky;left:0;z-index:6;width:34px;padding:2px;font-size:14px;font-weight:900}.motor-recent-motor{position:sticky;left:34px;z-index:5;width:66px;background:#f2f3f5!important;font-weight:900;font-size:10px;white-space:nowrap}.motor-recent-label{position:sticky;left:100px;z-index:4;width:92px;background:#f8f9fb!important;color:#515b6b;font-weight:800;font-size:9px;white-space:normal;overflow-wrap:anywhere}.motor-recent-run{width:88px;min-width:88px}.motor-recent-date{display:block;font-size:9px;color:#8490a0;line-height:1.1;margin-bottom:2px;white-space:nowrap}.motor-recent-racer{display:block;font-size:11px;font-weight:800;line-height:1.2;white-space:normal;overflow-wrap:anywhere}.motor-recent-class{display:block;font-size:9px;color:#68758a;line-height:1.1;margin-top:2px}.motor-recent-time{font-size:12px;font-weight:900;white-space:nowrap}.motor-recent-time small{display:block;color:#65738a;font-size:10px;font-weight:700;line-height:1.1;margin-top:1px}.motor-recent-result{display:flex;justify-content:space-around;align-items:center;gap:3px;font-size:11px;font-weight:800;white-space:nowrap}.motor-recent-result b{font-size:11px;font-weight:900;padding:2px 5px;border-radius:2px}.motor-recent-result b.is-first{background:#ffbca9;color:#242832}.motor-recent-result b.is-second{background:#ffe18a;color:#242832}.motor-recent-empty{color:#a5a8ad}.motor-recent-group-end th,.motor-recent-group-end td{border-bottom:2px solid #cbd3df}</style>';
+   const recentRunCell=(run,kind)=>{
+    if(!run)return '<td class="motor-recent-run motor-recent-empty">—</td>';
+    if(kind==='racer'){
+     const dateLabel=run.race_date?String(run.race_date).slice(5).replace('-','/')+' '+Number(run.race_no||0)+'R':'';
+     return '<td class="motor-recent-run"><span class="motor-recent-date">'+dateLabel+'</span><span class="motor-recent-racer">'+escapeRaceText(run.racer_name||'選手未取得')+'</span><span class="motor-recent-class">'+escapeRaceText(run.racer_class||'—')+'</span></td>';
+    }
+    if(kind==='time'){
+     const time=run.exhibition_time==null?'—':Number(run.exhibition_time).toFixed(2);
+     const rank=run.exhibition_rank==null?'—':Math.round(Number(run.exhibition_rank))+'位';
+     return '<td class="motor-recent-run"><span class="motor-recent-time">'+time+'<small>'+rank+'</small></span></td>';
+    }
+    const course=run.actual_course==null?'—':Number(run.actual_course);
+    const rawFinish=String(run.finish_label??'').trim();
+    const finish=rawFinish&&Number.isFinite(Number(rawFinish))?rawFinish+'着':(rawFinish||'未確定');
+    const finishRank=rawFinish.match(/^([1-2])(?:着)?$/)?.[1]||'';
+    const finishClass=finishRank==='1'?' is-first':finishRank==='2'?' is-second':'';
+    return '<td class="motor-recent-run"><div class="motor-recent-result"><span>'+course+'</span><b class="'+finishClass.trim()+'">'+escapeRaceText(finish)+'</b></div></td>';
+   };
+   const recentRunRows=boats.map(x=>{
+    const runs=recentRunsByMotor.get(Number(x.motor))||[];
+    const laneColor=laneColors[x.lane-1]||'#fff',laneText=[2,3,4,6].includes(x.lane)?'#fff':'#20242b';
+    const laneCell='<th rowspan="3" class="motor-recent-lane" style="background:'+laneColor+';color:'+laneText+'">'+x.lane+'</th>';
+    const motorCell='<td rowspan="3" class="motor-recent-motor">No. '+(x.motor??'—')+'</td>';
+    const labels=['レーサー','展示タイム／順位','進入／着順'];
+    const kinds=['racer','time','result'];
+    return kinds.map((kind,rowIndex)=>{
+     const cells=Array.from({length:10},(_,i)=>recentRunCell(runs[i],kind)).join('');
+     return '<tr'+(rowIndex===2?' class="motor-recent-group-end"':'')+'>'+(rowIndex===0?laneCell+motorCell:'')+'<th class="motor-recent-label">'+labels[rowIndex]+'</th>'+cells+'</tr>';
+    }).join('');
+   }).join('');
+   const recentRunTable='<h3>モーター直近10走</h3><p class="small muted">モーター交換日以降の同一場履歴を、選択レースより前の順に表示。展示順位は同一レース内の展示タイム順位です。項目名は左側に固定しています。</p><div class="motor-recent-wrap" tabindex="0" aria-label="モーター直近10走。左右にスクロールできます"><table class="motor-recent-table"><thead><tr><th>枠</th><th>モーターNo.</th><th>項目</th>'+Array.from({length:10},(_,i)=>'<th>'+(i+1)+'走前</th>').join('')+'</tr></thead><tbody>'+recentRunRows+'</tbody></table></div>'+(recentHistoryMessage?'<p class="small muted" style="color:#b45309">'+escapeRaceText(recentHistoryMessage)+'</p>':'');
+   panel.innerHTML=style+recentHistoryStyle+'<h3>モーター基本成績</h3><div class="motor-stats-wrap"><table class="motor-stats-table"><thead>'+tableHead+'</thead><tbody>'+tableRows+'</tbody></table></div>'+recentRunTable+notes+historyNotice+'<h3>このレースの機力分析</h3>'+analysis;
+   panel.dataset.loaded='true';status.textContent=homeVenue+' '+n+'R｜6艇のモーター成績を表示中。';
+  }catch(e){if(request===inlineMotorRequest)status.textContent='モーター情報を取得できませんでした：'+(e.message||'通信エラー');}
+ });
  $('racecardList').querySelectorAll('[data-result-race]').forEach(b=>b.onclick=()=>{const n=Number(b.dataset.resultRace),section=$('raceResultSection-'+n),panel=$('raceResultPanel-'+n),status=$('raceResultStatus-'+n),isOpen=!section.classList.contains('hidden');if(isOpen){section.classList.add('hidden');b.setAttribute('aria-expanded','false');}else{section.classList.remove('hidden');b.setAttribute('aria-expanded','true');if(!panel.innerHTML.trim())syncSelectedRaceResult({date,venue:homeVenue,race:n,statusId:'raceResultStatus-'+n,panelId:'raceResultPanel-'+n,button:b});}});
  $('racecardList').querySelectorAll('[data-shobugake-race]').forEach(b=>b.onclick=()=>{const n=Number(b.dataset.shobugakeRace),race=rs[String(n)]||{};const panel=$('raceShobugakePanel-'+n);panel.classList.remove('hidden');loadRaceShobugake({date,venue:homeVenue,raceNo:n,racers:race.racers||{},panel,button:b});});
  $('racecardList').querySelectorAll('[data-finfo-race]').forEach(b=>b.onclick=()=>{const n=Number(b.dataset.finfoRace),race=rs[String(n)]||{};const panel=$('raceFInfoPanel-'+n);panel.classList.remove('hidden');loadRaceFInfo({date,venue:homeVenue,raceNo:n,racers:race.racers||{},panel});});
