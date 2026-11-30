@@ -3060,6 +3060,11 @@ $('scheduleStatus').textContent=d+' の開催情報';
 const y=Number(saved.scrollY);
 if(Number.isFinite(y)&&y>0)setTimeout(()=>window.scrollTo(0,y),180);
 }catch(e){if(requestId!==scheduleRequestId)return;homePayload=null;homeVenue='';renderVenues();$('selectedVenueTitle').textContent='開催情報を表示できません';$('racePills').innerHTML='';$('raceMotorCards').innerHTML='';$('selectedRaceTitle').textContent='6艇のモーター機力比較';$('raceAnalysisStatus').textContent='開催情報を取得できません。';$('scheduleStatus').textContent=(e.name==='AbortError'?'開催情報の取得が20秒以内に完了しませんでした。通信先APIまたは通信環境を確認してください':(e.message||'不明なエラー'))+'。再読み込みしてください。';}finally{clearTimeout(timeout);}}
+// Start the venue schedule as soon as its loader is defined. This prevents unrelated later startup code from leaving the initial loading placeholder on screen.
+let scheduleBootStarted=false;
+function bootScheduleOnce(){if(scheduleBootStarted)return;scheduleBootStarted=true;loadSchedule();}
+setTimeout(bootScheduleOnce,0);
+window.addEventListener('error',event=>{if(!homePayload){const status=$('scheduleStatus');if(status)status.textContent='画面の初期化エラー：'+(event.message||'JavaScriptエラー')+'。再読み込みしてください。';}});
 function raceCutoffDate(race,date){
  const raw=String(race?.closed_at||'').trim();
  if(!raw)return null;
@@ -5387,7 +5392,7 @@ $('racerCsvImport').addEventListener('click',async()=>{
 });
 
 $('homeDateLabel').textContent=$('homeDate').value||localDate();
-loadSchedule();
+bootScheduleOnce();
 
 </script>
 
