@@ -857,10 +857,12 @@ html,body{max-width:100%;overflow-x:hidden!important;}
 .score-rate-projection-note{font-size:10px;color:#65738a;margin-top:5px}
 @media(max-width:600px){.score-rate-projection table{font-size:9px}.score-rate-projection th,.score-rate-projection td{padding:6px 1px}.score-rate-projection td b{font-size:9px}.score-rate-projection td small{font-size:9px}.score-rate-projection thead th small{font-size:7px}.score-rate-projection thead th:first-child,.score-rate-projection tbody th{width:42px}}
 
-.score-rate-points-scroll{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
-.score-rate-points table{width:100%;min-width:0;border-collapse:collapse;table-layout:fixed;text-align:center;font-size:11px}
-.score-rate-points th:first-child{width:88px}
-@media(max-width:600px){.score-rate-points table{font-size:9px}.score-rate-points th:first-child{width:72px}.score-rate-points th,.score-rate-points td{padding:6px 1px}}
+.score-rate-points-scroll{width:100%;max-width:100%;overflow:hidden}
+.score-rate-points table{display:table;width:100%!important;min-width:100%!important;max-width:100%!important;border-collapse:collapse;table-layout:fixed!important;text-align:center;font-size:11px}
+.score-rate-points table th:first-child{width:20%!important}
+.score-rate-points table th:not(:first-child),.score-rate-points table td{width:13.333%!important}
+.score-rate-points th,.score-rate-points td{overflow-wrap:anywhere;word-break:break-word}
+@media(max-width:600px){.score-rate-points table{font-size:9px}.score-rate-points th:first-child{width:20%!important}.score-rate-points th,.score-rate-points td{padding:6px 1px;font-size:9px}}
 .score-rate-points th,.score-rate-points td{border:1px solid #d7e0ec;padding:8px 3px;white-space:normal}
 .score-rate-points thead th{background:#6682cf;color:#fff}
 .score-rate-points tbody th{background:#f0f3f8;text-align:left}
@@ -870,8 +872,8 @@ html,body{max-width:100%;overflow-x:hidden!important;}
  .score-rate-matrix th,.score-rate-matrix td{padding:8px 2px}
  .score-rate-matrix td{font-size:12px}
  .score-rate-matrix th small{font-size:8px}
- .score-rate-points table{font-size:10px}
- .score-rate-points th,.score-rate-points td{padding:7px 2px}
+ .score-rate-points table{font-size:9px;width:100%!important;min-width:100%!important;table-layout:fixed!important}
+ .score-rate-points th,.score-rate-points td{padding:6px 1px;font-size:9px}
 }
 .racecard-season-panel{margin-top:12px;padding:10px;background:#f7f8fb;border:1px solid #dfe4ec;border-radius:10px;overflow:hidden}
 .racecard-season-scroll{width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;background:#fff;border:1px solid #dfe4ec}
