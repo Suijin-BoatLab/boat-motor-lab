@@ -4901,6 +4901,7 @@ function renderDetailedRaceResult(row,date,venue){
  const race=homePayload?.programs?.stadiums?.[String(code)]?.races?.[String(raceNo)]||{};
  const preview=race.preview||{},previewRacers=preview.racers||{};
  const laneClass=n=>'l'+Math.max(1,Math.min(6,Number(n)||1));
+ const raceTimeOf=e=>{const v=e?.race_time??e?.time??e?.result_time??e?.finish_time??e?.resultTime??e?.['レースタイム']??e?.['タイム'];return v===null||v===undefined||String(v).trim()===''?'—':String(v).trim()};
  const comboHtml=value=>{
   const parts=String(value??'').match(/[1-6]/g)||[];
   if(!parts.length)return '<span class="pending">—</span>';
