@@ -1199,6 +1199,11 @@ body{font-weight:600}
 body :where(p,span,div,label,a,li,td,th,small,summary,dt,dd,legend){font-weight:600}
 body :where(h1,h2,h3,h4,strong,b,th){font-weight:800}
 button{font-weight:700}
+
+/* Popularity view: switch odds viewport to full-width vertical list. */
+.race-odds-reference .race-odds-scroll.is-popular{display:block!important;flex:none!important;width:100%!important;min-width:0!important;max-width:100%!important;overflow-x:hidden!important;overflow-y:visible!important;padding:0!important;box-sizing:border-box!important}
+.race-odds-reference .race-odds-scroll.is-popular>.race-odds-popular-list{display:block!important;position:static!important;float:none!important;width:100%!important;min-width:0!important;max-width:100%!important;margin:0!important;box-sizing:border-box!important}
+.race-odds-reference .race-odds-scroll.is-popular .race-odds-popular-head,.race-odds-reference .race-odds-scroll.is-popular .race-odds-popular-row{width:100%!important;min-width:0!important;box-sizing:border-box!important}
 </style>
 </head>
 <body>
@@ -5386,8 +5391,5 @@ loadSchedule();
 
 </script>
 
+</body>
 </body></html>
-/* Popularity view: switch the odds viewport from horizontal lane scroller to a full-width vertical list. */
-.race-odds-reference .race-odds-scroll.is-popular{display:block!important;flex:none!important;width:100%!important;min-width:0!important;max-width:100%!important;overflow-x:hidden!important;overflow-y:visible!important;padding:0!important;box-sizing:border-box!important}
-.race-odds-reference .race-odds-scroll.is-popular>.race-odds-popular-list{display:block!important;position:static!important;float:none!important;width:100%!important;min-width:0!important;max-width:100%!important;margin:0!important;box-sizing:border-box!important}
-.race-odds-reference .race-odds-scroll.is-popular .race-odds-popular-head,.race-odds-reference .race-odds-scroll.is-popular .race-odds-popular-row{width:100%!important;min-width:0!important;box-sizing:border-box!important}
