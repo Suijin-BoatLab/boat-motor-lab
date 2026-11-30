@@ -3362,11 +3362,28 @@ async function renderVenueRaceCards(){
      if(error)throw error;
      historyBatch=data||[];
      historyBatch.forEach(x=>{
-      if(x.race_date>=motorStartDate)addHistoryStat(motorHistoryStats,x.motor_number,x.finish_rank);
       if(x.race_date>=boatStartDate)addHistoryStat(boatHistoryStats,x.boat_number,x.finish_rank);
      });
      offset+=historyBatch.length;
     }while(historyBatch.length===1000);
+   }
+   // モーター成績は、モーター履歴と選手結果履歴をレース日・場・R・艇番で照合した集計を使う。
+   if(currentMotorNumbers.length){
+    const {data:motorRows,error:motorStatsError}=await cloudClient.rpc('get_venue_motor_stats',{
+     p_venue_code:venueCodes[venue],p_start_date:motorStartDate,p_end_date:date,p_motor_numbers:currentMotorNumbers
+    });
+    if(motorStatsError)throw motorStatsError;
+    (motorRows||[]).forEach(x=>{
+     motorHistoryStats.set(Number(x.motor_number),{
+      starts:Number(x.result_count)||0,entries:Number(x.entries)||0,
+      wins:Number(x.wins)||0,seconds:Number(x.seconds)||0,thirds:Number(x.thirds)||0,
+      top2:Number(x.top2)||0,top3:Number(x.top3)||0,
+      averageExhibition:x.average_exhibition==null?null:Number(x.average_exhibition),
+      averageExhibitionRank:x.average_exhibition_rank==null?null:Number(x.average_exhibition_rank),
+      exhibitionCount:Number(x.exhibition_count)||0,
+      finalAppearances:Number(x.final_appearances)||0,finalWins:Number(x.final_wins)||0
+     });
+    });
    }
   }catch(error){console.warn('モーター・ボート成績の集計に失敗しました:',error);}
   // 当日履歴と保存済み出走情報は独立した取得なので並列化する。
@@ -4065,8 +4082,9 @@ async function renderVenueRaceCards(){
   if(!opening){section.classList.add('hidden');b.setAttribute('aria-expanded','false');return;}
   section.classList.remove('hidden');b.setAttribute('aria-expanded','true');
   if(panel.dataset.loaded==='true')return;
-  const request=++inlineMotorRequest;status.textContent=homeVenue+' '+n+'R｜モーター成績を集計しています…';panel.innerHTML='';homeRace=n;$('homeDate').value=date;
+  const request=++inlineMotorRequest;status.textContent=homeVenue+' '+n+'R｜モーター履歴とレース結果を照合しています…';panel.innerHTML='';homeRace=n;$('homeDate').value=date;
   try{
+   await equipmentHistoryPromise;
    await loadRaceMotors();
    if(request!==inlineMotorRequest||section.classList.contains('hidden'))return;
    const raceData=rs[String(n)]||{},raceRacers=raceData.racers||{},previewRacers=raceData.preview?.racers||{};
@@ -4076,22 +4094,53 @@ async function renderVenueRaceCards(){
     const calculated2=stat?.starts?stat.top2/stat.starts*100:null,calculated3=stat?.starts?stat.top3/stat.starts*100:null;
     const two=rate2!==null?Number(rate2):calculated2,three=rate3!==null?Number(rate3):calculated3;
     const exhibition=preview.exhibition_time??boat.exhibition_time??null;
-    return {lane,motor,boat,stat,two,three,twoCount:rate2!==null?null:stat?.starts,threeCount:rate3!==null?null:stat?.starts,exhibition,first:stat?.starts?stat.wins/stat.starts*100:null,second:stat?.starts?stat.seconds/stat.starts*100:null,third:stat?.starts?stat.thirds/stat.starts*100:null};
+    return {
+     lane,motor,boat,stat,two,three,
+     twoCount:stat?.top2??null,threeCount:stat?.top3??null,
+     exhibition:stat?.averageExhibition??preview.exhibition_time??boat.exhibition_time??null,
+     exhibitionRank:stat?.averageExhibitionRank??null,
+     first:stat?.starts?stat.wins/stat.starts*100:null,
+     second:stat?.starts?stat.seconds/stat.starts*100:null,
+     third:stat?.starts?stat.thirds/stat.starts*100:null,
+     firstCount:stat?.wins??null,secondCount:stat?.seconds??null,thirdCount:stat?.thirds??null,
+     entries:stat?.entries??null,finalAppearances:stat?.finalAppearances??null,finalWins:stat?.finalWins??null
+    };
    });
    const ranked=[...boats].filter(x=>x.two!==null&&Number.isFinite(Number(x.two))).sort((a,b)=>Number(b.two)-Number(a.two));
    const ranks=new Map(ranked.map((x,i)=>[x.lane,i+1]));
    const exhibitionRanked=[...boats].filter(x=>x.exhibition!==null&&x.exhibition!==''&&Number.isFinite(Number(x.exhibition))).sort((a,b)=>Number(a.exhibition)-Number(b.exhibition));
    const exRanks=new Map(exhibitionRanked.map((x,i)=>[x.lane,i+1]));
    const pct=v=>v===null||v===undefined||!Number.isFinite(Number(v))?'—':Number(v).toFixed(1)+'%';
-   const metric=(v,count)=>'<span class="motor-stat-value">'+(v===null||v===undefined||v===''?'—':pct(v))+'</span>'+(count?'<small class="motor-stat-count">('+count+'回)</small>':'');
+   const metric=(v,count)=>'<span class="motor-stat-value">'+(v===null||v===undefined||v===''?'—':pct(v))+'</span>'+(count!==null&&count!==undefined?'<small class="motor-stat-count">('+count+'回)</small>':'');
    const rankCell=(lane)=>{const rank=ranks.get(lane);return rank?'<span class="motor-stat-rank '+(rank===1?'is-first':rank===2?'is-second':'')+'">'+rank+'位</span>':'—'};
-   const exCell=x=>x.exhibition===null||x.exhibition===''?'—':'<span class="motor-stat-value">'+Number(x.exhibition).toFixed(2)+'</span><small class="motor-stat-count">'+(exRanks.has(x.lane)?exRanks.get(x.lane)+'位':'')+'</small>';
+   const exCell=x=>{
+    if(x.exhibition===null||x.exhibition==='')return '—';
+    const rank=x.exhibitionRank!==null&&x.exhibitionRank!==undefined?Number(x.exhibitionRank).toFixed(1)+'位':(exRanks.has(x.lane)?exRanks.get(x.lane)+'位':'');
+    return '<span class="motor-stat-value">'+Number(x.exhibition).toFixed(2)+'</span><small class="motor-stat-count">'+rank+'</small>';
+   };
    const laneColors=['#fff','#222','#d83232','#1673c5','#ffeb3b','#009e86'];
-   const row=x=>'<tr><th class="motor-stat-lane" style="background:'+laneColors[x.lane-1]+';color:'+(x.lane===2||x.lane===3||x.lane===4||x.lane===6?'#fff':'#20242b')+'">'+x.lane+'</th><td class="motor-stat-no">No. '+(x.motor??'—')+'</td><td>'+rankCell(x.lane)+'</td><td>'+metric(x.two,x.twoCount)+'</td><td>'+metric(x.three,x.threeCount)+'</td><td>'+metric(x.first,x.stat?.starts)+'</td><td>'+metric(x.second,x.stat?.starts)+'</td><td>'+metric(x.third,x.stat?.starts)+'</td><td>'+exCell(x)+'</td><td>—</td><td>—</td><td>'+(x.stat?.starts??'—')+'回</td></tr>';
+   const row=x=>'<tr><th class="motor-stat-lane" style="background:'+laneColors[x.lane-1]+';color:'+(x.lane===2||x.lane===3||x.lane===4||x.lane===6?'#fff':'#20242b')+'">'+x.lane+'</th><td class="motor-stat-no">No. '+(x.motor??'—')+'</td><td>'+rankCell(x.lane)+'</td><td>'+metric(x.two,x.twoCount)+'</td><td>'+metric(x.three,x.threeCount)+'</td><td>'+metric(x.first,x.firstCount)+'</td><td>'+metric(x.second,x.secondCount)+'</td><td>'+metric(x.third,x.thirdCount)+'</td><td>'+exCell(x)+'</td><td>'+(x.finalAppearances??'—')+'回</td><td>'+(x.finalWins??'—')+'回</td><td>'+(x.entries??'—')+'回</td></tr>';
    const tableRows=boats.map(row).join('');
    const tableHead='<tr><th>枠</th><th>モーターNo.</th><th>順位<br>(2連対率)</th><th>2連対率</th><th>3連対率</th><th>1着率</th><th>2着率</th><th>3着率</th><th>展示タイム<br>展示順位</th><th>優出回数</th><th>優勝回数</th><th>出走回数</th></tr>';
    const style='<style>.motor-stats-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:10px 0 16px;background:#fff;color:#242832;border:1px solid #d9dee6}.motor-stats-table{border-collapse:collapse;min-width:920px;width:100%;font-size:13px;text-align:center}.motor-stats-table th,.motor-stats-table td{border-bottom:1px solid #d9dee6;padding:9px 7px;white-space:nowrap}.motor-stats-table thead th{background:#f5f6f8;color:#606875;font-weight:700}.motor-stats-table .motor-stat-lane{font-size:16px;width:42px}.motor-stats-table .motor-stat-no{background:#f2f3f5;font-weight:700}.motor-stat-value{display:inline-block}.motor-stat-count{display:block;color:#a5a8ad;font-size:11px}.motor-stat-rank.is-first{background:#ffbca9;padding:3px 7px}.motor-stat-rank.is-second{background:#ffe18a;padding:3px 7px}</style>';
-   const notes='<p class="small muted">2連対率・3連対率は出走表の公開値を優先。着順別の率と出走回数は保存済みのモーター履歴から算出します。展示タイムは当該レースの直前情報です。優出・優勝回数は現在の取得データに含まれないため未表示です。履歴未取得の場合は「—」になります。</p>';
+   const notes='<p class="small muted">2連対率・3連対率は出走表の公開値を優先し、回数はモーター履歴と選手結果履歴を照合して集計しています。1着率・2着率・3着率は結果を照合できた出走を分母に算出。出走回数は記録済みの全出走数です。展示タイム・展示順位は交換日以降の平均。優出・優勝は「優勝戦」の記録から集計します。履歴未取得の場合は「—」になります。</p>';
+   // 下の機力分析カードにも、表と同じモーター率・着順成績を反映する。
+   $('raceMotorCards').querySelectorAll('.motor-boat').forEach((card,index)=>{
+    const lane=Number(card.querySelector('.motor-lane')?.textContent)||index+1;
+    const boat=raceRacers[String(lane)]||{},motor=Number(boat.motor_number)||null,stat=motor?motorHistoryStats.get(motor):null;
+    const rate2=getMotorRate(boat,2)??(stat?.starts?stat.top2/stat.starts*100:null);
+    const rate3=getMotorRate(boat,3)??(stat?.starts?stat.top3/stat.starts*100:null);
+    const fmtRate=v=>v===null||v===undefined?'—':Number(v).toFixed(1);
+    const info=card.querySelector('.motor-head > div');
+    const motorLine=info?.querySelector('.home-sub');
+    if(motorLine)motorLine.innerHTML=motorLine.innerHTML.replace(/｜2連対率 [^｜<]+%/,'｜2連対率 '+fmtRate(rate2)+'%｜3連対率 '+fmtRate(rate3)+'%');
+    if(info){
+     const detail=document.createElement('div');detail.className='home-sub';
+     const rate=(count)=>stat?.starts?((Number(count||0)/stat.starts*100).toFixed(1)+'%'):'—';
+     detail.textContent='着順成績：1着 '+rate(stat?.wins)+'（'+(stat?.wins??'—')+'回）／2着 '+rate(stat?.seconds)+'（'+(stat?.seconds??'—')+'回）／3着 '+rate(stat?.thirds)+'（'+(stat?.thirds??'—')+'回）｜出走 '+(stat?.entries??'—')+'回｜優出 '+(stat?.finalAppearances??'—')+'回｜優勝 '+(stat?.finalWins??'—')+'回';
+     info.appendChild(detail);
+    }
+   });
    const analysis=$('raceMotorCards').innerHTML||'<div class="racecard-empty">追加の機力分析データはありません。</div>';
    panel.innerHTML=style+'<h3>モーター基本成績</h3><div class="motor-stats-wrap"><table class="motor-stats-table"><thead>'+tableHead+'</thead><tbody>'+tableRows+'</tbody></table></div>'+notes+'<h3>このレースの機力分析</h3>'+analysis;
    panel.dataset.loaded='true';status.textContent=homeVenue+' '+n+'R｜6艇のモーター成績を表示中。';
