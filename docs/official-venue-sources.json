@@ -1,0 +1,476 @@
+{
+  "schema_version": 1,
+  "purpose": "Official-first source registry for BOAT MOTOR LAB current-series statistics. Venue URLs are taken from the BOAT RACE official stadium directory. Do not enable an adapter until its endpoint, field mapping, update timing, and parsing have been verified against a live official page.",
+  "official_directory": "https://www.boatrace.jp/owpc/pc/site/place/stadium/index.html",
+  "policy": {
+    "primary": "Each venue's own official website",
+    "secondary": "BOAT RACE official website standardized race pages",
+    "fallback": "Keep unavailable values blank; do not silently substitute a non-official source",
+    "browser_access": "Fetch and parse official pages server-side through Supabase Edge Functions; do not fetch venue HTML directly from the iPhone browser because cross-origin restrictions may block it.",
+    "required_checks": [
+      "series identity",
+      "race day number",
+      "racer registration number",
+      "points and deductions",
+      "confirmed result",
+      "official start timing",
+      "official preview exhibition time",
+      "pre-race time availability",
+      "page update timestamp"
+    ]
+  },
+  "central_official": {
+    "url": "https://www.boatrace.jp/owpc/pc/race/index",
+    "race_pages": [
+      "racelist",
+      "beforeinfo",
+      "raceresult"
+    ],
+    "caveat": "BOAT RACE official site documents the score-rate list as available for SG/G1/G2 only; general-race score rankings must be sourced from each venue when published."
+  },
+  "venues": [
+    {
+      "code": 1,
+      "name": "桐生",
+      "home": "https://www.kiryu-kyotei.com",
+      "adapter_status": "endpoint_confirmed_sample_empty",
+      "verified_endpoints": {
+        "score_rate": "https://www.kiryu-kyotei.com/modules/raceinfo/?page=index_tokuten",
+        "precheck": "トップページにモーター抽選結果前検タイムランキングのリンクあり",
+        "note": "得点率ページのURLは確認。確認時は『現在、情報を提供しておりません』でデータ非掲載。"
+      },
+      "enabled": false
+    },
+    {
+      "code": 2,
+      "name": "戸田",
+      "home": "https://www.boatrace-toda.jp",
+      "adapter_status": "page_reviewed_structure_only",
+      "verified_endpoints": {
+        "home_sections": [
+          "出走表カスタマイズ（節間成績）",
+          "レース結果一覧",
+          "今節の傾向",
+          "モーター抽選結果・前検タイムランキング",
+          "得点率"
+        ],
+        "note": "公式トップページで項目名を確認。個別データURLとHTML構造は未検証。"
+      },
+      "enabled": false
+    },
+    {
+      "code": 3,
+      "name": "江戸川",
+      "home": "https://www.boatrace-edogawa.com",
+      "adapter_status": "endpoint_confirmed",
+      "verified_endpoints": {
+        "score_rate": "https://www.boatrace-edogawa.com/modules/kouryaku/tokutenritsu.php",
+        "fields": [
+          "順位",
+          "登番",
+          "選手名",
+          "得点率",
+          "得点",
+          "減点",
+          "出走回数",
+          "節間成績"
+        ],
+        "update": "各レース終了ごとに更新と表示"
+      },
+      "enabled": false,
+      "collection_status": "pilot_live",
+      "adapter_notes": [
+        "公式HTMLを取得し、登録番号・順位・得点率・得点・出走回数・節間成績を保存できることを実機検証済み。5分間隔の自動取得対象。",
+        "更新日表示が開催日より2日以上古い場合はEdge Function側で保存を見送り、既存スナップショットは削除しない。"
+      ]
+    },
+    {
+      "code": 4,
+      "name": "平和島",
+      "home": "https://www.heiwajima.gr.jp",
+      "adapter_status": "endpoint_confirmed_sample_empty",
+      "verified_endpoints": {
+        "score_rate": "https://www.heiwajima.gr.jp/asp/htmlmade/heiwajima/rank/rank.htm",
+        "mobile_score_rate": "https://www.heiwajima.gr.jp/asp/htmlmade/heiwajima/sp/rank/rank.htm",
+        "note": "公式得点率情報ページを検索で確認。確認時は次節開催待ちでデータ非掲載。"
+      },
+      "enabled": false
+    },
+    {
+      "code": 5,
+      "name": "多摩川",
+      "home": "https://www.boatrace-tamagawa.com",
+      "adapter_status": "endpoint_confirmed",
+      "verified_endpoints": {
+        "score_rate": "https://www.boatrace-tamagawa.com/modules/raceinfo/?page=index_tokutenrank",
+        "fields": [
+          "順位",
+          "登番",
+          "選手名",
+          "級別",
+          "得点率",
+          "得点",
+          "減点",
+          "出走回数",
+          "節間成績"
+        ],
+        "update": "レース終了毎に更新と表示"
+      },
+      "enabled": false,
+      "collection_status": "pilot_live",
+      "adapter_notes": [
+        "公式HTMLを取得し、登録番号・順位・得点率・得点・出走回数・節間成績を保存できることを実機検証済み。5分間隔の自動取得対象。"
+      ]
+    },
+    {
+      "code": 6,
+      "name": "浜名湖",
+      "home": "https://www.boatrace-hamanako.jp",
+      "adapter_status": "pilot_candidate",
+      "verified_endpoints": {
+        "score_rate": "https://www.boatrace-hamanako.jp/modules/raceinfo/?page=index_tokutenrank",
+        "precheck": "トップページからモーター抽選結果・前検タイムランキングへのリンクを確認",
+        "fields": [
+          "順位",
+          "級別",
+          "登録番号",
+          "選手名",
+          "支部",
+          "得点率",
+          "得点",
+          "減点",
+          "出走回数",
+          "節間成績"
+        ],
+        "note": "更新日は表示される。得点率と備考は予選最終日時点との注記あり。"
+      },
+      "enabled": false,
+      "collection_status": "pilot_live",
+      "adapter_notes": [
+        "Supabase Edge Functionで公式HTML取得・登録番号照合・得点率等の保存を実機検証済み。5分間隔の自動取得対象。"
+      ]
+    },
+    {
+      "code": 7,
+      "name": "蒲郡",
+      "home": "https://www.gamagori-kyotei.com",
+      "adapter_status": "endpoint_image_based",
+      "verified_endpoints": {
+        "score_rate": "https://www.gamagori-kyotei.com/asp/gamagori/kyogi/kyogihtml/index.htm?p=7",
+        "note": "予選得点率ランキングへのリンクは確認したが、遷移先は画像中心でテキスト抽出が困難。HTML/画像解析の要否を別途確認。"
+      },
+      "enabled": false
+    },
+    {
+      "code": 8,
+      "name": "常滑",
+      "home": "https://www.boatrace-tokoname.jp",
+      "adapter_status": "endpoint_confirmed_limited",
+      "verified_endpoints": {
+        "score_rate": "https://www.boatrace-tokoname.jp/sp/index.php?page=raceinfo-tokutenrank",
+        "note": "公式得点率ランキングは予選最終日終了時点のデータを表示。更新日と注記を確認。一般の開催中ライブ得点率としては扱わず、現状は自動収集対象外。"
+      },
+      "enabled": false,
+      "collection_status": "excluded_preliminary_snapshot",
+      "adapter_notes": [
+        "公式ページは予選最終日終了時点の得点率・備考を表示する仕様。最終日当日の最新レース後の得点率と誤認する恐れがあるため、自動収集対象外。"
+      ]
+    },
+    {
+      "code": 9,
+      "name": "津",
+      "home": "https://www.boatrace-tsu.com",
+      "adapter_status": "endpoint_confirmed_limited",
+      "verified_endpoints": {
+        "score_rate": "https://www.boatrace-tsu.com/modules/raceinfo/?page=index_tokutenrank",
+        "fields": [
+          "順位",
+          "登録番号",
+          "選手名",
+          "級別",
+          "支部",
+          "得点率",
+          "得点",
+          "減点",
+          "出走回数",
+          "節間成績",
+          "早見",
+          "備考"
+        ],
+        "update": "レース終了時更新。ただし得点率と備考は最終日前日までの更新との注記あり。"
+      },
+      "enabled": false
+    },
+    {
+      "code": 10,
+      "name": "三国",
+      "home": "https://www.boatrace-mikuni.jp",
+      "adapter_status": "endpoint_confirmed_limited",
+      "verified_endpoints": {
+        "score_rate": "https://www.boatrace-mikuni.jp/modules/raceinfo/?page=index_tokutenrank",
+        "fields": [
+          "順位",
+          "級別",
+          "登録番号",
+          "選手名",
+          "支部",
+          "得点率",
+          "得点",
+          "減点",
+          "出走回数",
+          "節間成績",
+          "備考"
+        ],
+        "note": "ページに予選最終日終了時点のデータと表示。得点率・備考は予選最終日時点。レース終了毎に更新の注記もあるため、最終節データとして扱う。"
+      },
+      "enabled": false
+    },
+    {
+      "code": 11,
+      "name": "びわこ",
+      "home": "https://www.boatrace-biwako.jp",
+      "adapter_status": "endpoint_confirmed_limited",
+      "verified_endpoints": {
+        "score_rate": "https://www.boatrace-biwako.jp/modules/raceinfo/?page=index_tokutenrank",
+        "note": "公式トップページに得点率ランキングあり。確認時はSGオーシャンカップ開催中、予選最終日までの表示との注記。一般節での更新条件は別途要検証。"
+      },
+      "enabled": false
+    },
+    {
+      "code": 12,
+      "name": "住之江",
+      "home": "https://www.boatrace-suminoe.jp",
+      "adapter_status": "endpoint_partial",
+      "verified_endpoints": {
+        "score_rate": "https://www.boatrace-suminoe.jp/txt/yoso_mail.html",
+        "note": "公式予想メールページに得点率ランキングTOP18が載る開催あり。全選手一覧・常時更新のページかは未確認。"
+      },
+      "enabled": false
+    },
+    {
+      "code": 13,
+      "name": "尼崎",
+      "home": "https://www.boatrace-amagasaki.jp",
+      "adapter_status": "endpoint_confirmed_limited",
+      "verified_endpoints": {
+        "score_rate": "https://www.boatrace-amagasaki.jp/modules/raceinfo/?page=index_tokutenrank",
+        "fields": [
+          "順位",
+          "級別",
+          "登録番号",
+          "選手名",
+          "支部",
+          "得点率",
+          "得点",
+          "減点",
+          "出走回数",
+          "節間成績"
+        ],
+        "note": "レース終了毎に更新。ただし得点率と備考は予選最終日時点との注記あり。"
+      },
+      "enabled": false,
+      "collection_status": "pilot_live"
+    },
+    {
+      "code": 14,
+      "name": "鳴門",
+      "home": "https://www.n14.jp",
+      "adapter_status": "endpoint_confirmed_limited",
+      "verified_endpoints": {
+        "score_rate": "https://www.n14.jp/modules/raceinfo/?page=index_tokutenrank",
+        "fields": [
+          "順位",
+          "登番",
+          "選手名",
+          "級別",
+          "得点率",
+          "得点",
+          "減点",
+          "出走回数",
+          "節間成績"
+        ],
+        "note": "予選最終日終了時点のデータを表示。レース終了毎に更新との注記あり。"
+      },
+      "enabled": false,
+      "collection_status": "pilot_live",
+      "adapter_notes": [
+        "Supabase Edge Functionで公式HTML取得・登録番号照合・得点率等の保存を実機検証済み。5分間隔の自動取得対象。"
+      ]
+    },
+    {
+      "code": 15,
+      "name": "丸亀",
+      "home": "https://www.marugameboat.jp",
+      "adapter_status": "endpoint_confirmed",
+      "verified_endpoints": {
+        "score_rate": "https://www.marugameboat.jp/asp/htmlmade/marugame/rank/rank.htm",
+        "fields": [
+          "順位",
+          "登録番号",
+          "選手名",
+          "支部",
+          "級別",
+          "得点率",
+          "得点",
+          "減点",
+          "計",
+          "出走回数",
+          "節間成績",
+          "本日出走"
+        ],
+        "update": "当日第Nレース終了時点と表示。"
+      },
+      "enabled": false,
+      "collection_status": "pilot_live",
+      "adapter_notes": [
+        "Supabase Edge Functionで公式HTML取得・登録番号照合・得点率等の保存を実機検証済み。5分間隔の自動取得対象。"
+      ]
+    },
+    {
+      "code": 16,
+      "name": "児島",
+      "home": "https://www.kojimaboat.jp",
+      "adapter_status": "endpoint_confirmed",
+      "verified_endpoints": {
+        "score_rate": "https://www.kojimaboat.jp/asp/htmlmade/kojima/rank/rank.htm",
+        "note": "公式サイトの得点ランキングページを確認。表の全項目と更新時刻は実装前に別途検証。"
+      },
+      "enabled": false
+    },
+    {
+      "code": 17,
+      "name": "宮島",
+      "home": "https://www.boatrace-miyajima.com",
+      "adapter_status": "endpoint_redirect_nonrace",
+      "verified_endpoints": {
+        "score_rate": "https://www.boatrace-miyajima.com/yosen_point_rank.html",
+        "note": "公式サイトに予選得点率ランキングのリンクあり。非開催時は非開催表示ページへリダイレクトするため、開催中の実データ取得を別途確認。"
+      },
+      "enabled": false
+    },
+    {
+      "code": 18,
+      "name": "徳山",
+      "home": "https://www.boatrace-tokuyama.jp",
+      "adapter_status": "endpoint_confirmed_limited",
+      "verified_endpoints": {
+        "score_rate": "https://www.boatrace-tokuyama.jp/modules/raceinfo/?page=index_tokutenrank",
+        "note": "ページに『予選最終日までの表示』と明記。日々のライブ得点率の主データには使わず、最終予選日の照合用。"
+      },
+      "enabled": false
+    },
+    {
+      "code": 19,
+      "name": "下関",
+      "home": "https://www.boatrace-shimonoseki.jp",
+      "adapter_status": "endpoint_confirmed",
+      "verified_endpoints": {
+        "score_rate": "https://www.boatrace-shimonoseki.jp/modules/raceinfo/?page=index_tokutenrank",
+        "fields": [
+          "順位",
+          "級別",
+          "登録番号",
+          "選手名",
+          "支部",
+          "得点率",
+          "得点",
+          "減点",
+          "出走回数",
+          "節間成績"
+        ],
+        "note": "当日の得点率ランキングを公開。初日は0.00、出走回数0の選手も掲載。"
+      },
+      "enabled": false,
+      "collection_status": "pilot_live"
+    },
+    {
+      "code": 20,
+      "name": "若松",
+      "home": "https://www.wmb.jp",
+      "adapter_status": "endpoint_confirmed_limited",
+      "verified_endpoints": {
+        "score_rate": "https://www.wmb.jp/modules/raceinfo/?page=index_tokutenrank",
+        "note": "予選最終日終了時点のデータと明記。予選最終日の照合用。"
+      },
+      "enabled": false,
+      "collection_status": "excluded_stale_snapshot"
+    },
+    {
+      "code": 21,
+      "name": "芦屋",
+      "home": "https://www.boatrace-ashiya.com",
+      "adapter_status": "endpoint_confirmed_sample_empty",
+      "verified_endpoints": {
+        "score_rate": "https://www.boatrace-ashiya.com/modules/raceinfo/?page=index_tokutenrank",
+        "note": "公式の得点率ランキングページを確認。確認時は次節開催待ちでデータ非掲載。"
+      },
+      "enabled": false
+    },
+    {
+      "code": 22,
+      "name": "福岡",
+      "home": "https://www.boatrace-fukuoka.com",
+      "adapter_status": "endpoint_image_based",
+      "verified_endpoints": {
+        "score_rate": "https://www.boatrace-fukuoka.com/modules/raceinfo/?page=index_tokuten",
+        "precheck": "https://www.boatrace-fukuoka.com/modules/raceinfo/?page=index_timerank",
+        "note": "公式得点率ランキングと前検タイムランキングのページは存在するが、画像表示。一般節での数値取得は画像解析が必要か検証する。出走表PDFには選手ごとの得点率が含まれる。"
+      },
+      "enabled": false
+    },
+    {
+      "code": 23,
+      "name": "唐津",
+      "home": "https://www.boatrace-karatsu.jp",
+      "adapter_status": "endpoint_confirmed",
+      "verified_endpoints": {
+        "score_rate": "https://www.boatrace-karatsu.jp/modules/raceinfo/?page=index_tokutenrank",
+        "fields": [
+          "順位",
+          "登番",
+          "選手名",
+          "級別",
+          "得点率",
+          "得点",
+          "減点",
+          "出走回数",
+          "節間成績",
+          "早見"
+        ],
+        "update": "レース終了毎に更新と表示"
+      },
+      "enabled": false,
+      "collection_status": "pilot_waiting_publication",
+      "adapter_notes": [
+        "公式ランキングページの項目構成を確認。今回の取得試験では開催情報未掲載のため保存データなし。5分間隔の自動取得対象に追加し、開催中の初回取得を待機中。"
+      ]
+    },
+    {
+      "code": 24,
+      "name": "大村",
+      "home": "https://omurakyotei.jp",
+      "adapter_status": "endpoint_confirmed",
+      "verified_endpoints": {
+        "score_rate": "https://omurakyotei.jp/rank/point.php",
+        "fields": [
+          "順位",
+          "登録番号",
+          "選手名",
+          "得点率",
+          "出走回数",
+          "得点",
+          "減点",
+          "得点計",
+          "日別成績",
+          "備考"
+        ],
+        "note": "『最新の得点率ランキング』として開催中の進行Rまで表示。別ページのyosou/point.phpは予選最終日までの更新と明記されているため、rank/point.phpを優先。"
+      },
+      "enabled": false,
+      "collection_status": "pilot_live",
+      "adapter_notes": [
+        "Supabase Edge Functionで公式HTML取得・登録番号照合・得点率等の保存を実機検証済み。5分間隔の自動取得対象。"
+      ]
+    }
+  ]
+}
