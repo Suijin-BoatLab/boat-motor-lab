@@ -4869,11 +4869,12 @@ async function loadRaceFInfo({date,venue,raceNo,racers,panel}){
  panel.innerHTML='<div class="panel"><div class="racecard-heading"><h3>🚩 F情報・事故情報｜'+esc(venue)+' '+raceNo+'R</h3><span class="muted small">'+roster.length+'選手</span></div><p class="home-sub">選手登録番号でF履歴・F休み・事故情報を照合。外部ソース未取得の値は「未取得」と表示します。</p><div class="tablewrap"><table class="racecard-table"><thead><tr><th>選手</th><th>今期F</th><th>未消化</th><th>前期F</th><th>事故点</th><th>事故率</th><th>F休み</th><th>最新履歴・取得状況</th></tr></thead><tbody>'+body+'</tbody></table></div><p class="home-sub">外部データ確認済み '+verified+'／'+roster.length+'人。未確認 '+missing+'人。既存F履歴 '+incidents.filter(x=>String(x.f_type||'').trim()==='F').length+'件（本番Fとの重複を除く）。F履歴の集計値は登録済み履歴の範囲であり、全選手の完全取得を意味しません。</p></div>';
 }
 
+function raceTimeOf(e){const v=e?.race_time??e?.time??e?.result_time??e?.finish_time??e?.resultTime??e?.['レースタイム']??e?.['タイム'];return v===null||v===undefined||String(v).trim()===''?'—':String(v).trim()}
+
 function renderRaceResultsSummary(rows,date,venue){
  const host=$('racecardResults');if(!host)return;
  const byRace=new Map((rows||[]).map(x=>[Number(x.race_no),x]));
  const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const raceTimeOf=e=>{const v=e?.race_time??e?.time??e?.result_time??e?.finish_time??e?.resultTime??e?.['レースタイム']??e?.['タイム'];return v===null||v===undefined||String(v).trim()===''?'—':String(v).trim()};
  const cells=Array.from({length:12},(_,i)=>{
   const n=i+1,row=byRace.get(n),raw=row?.source_data||{},payouts=Array.isArray(raw.payouts)?raw.payouts:[];
   const tri=payouts.find(p=>String(p.bet_type??'').toLowerCase()==='trifecta'||String(p.bet_label??'').includes('3連単')||String(p.bet_type??'').includes('3連単'));
