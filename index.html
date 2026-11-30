@@ -2483,7 +2483,7 @@ $('cloudLogout').onclick=async()=>{
  const {error}=await cloudClient.auth.signOut();
  if(error)cloudStatus('ログアウトできません：'+error.message);
 };
-window.addEventListener('load',()=>{cloudInitPromise=cloudInit();});
+window.addEventListener('load',()=>{if(!cloudInitPromise)cloudInitPromise=cloudInit();});
 
 
 /* v13 race-first dashboard */
