@@ -231,20 +231,21 @@ Deno.serve(async(req:Request)=>{
   // Persist official same-day replacement-part disclosures from the race preview.
   // These are maintenance records for display; same-day runs remain excluded from before/after comparisons.
   const serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")??"";
-  if(serviceKey){
-   const serviceSupabase=createClient(Deno.env.get("SUPABASE_URL")??"",serviceKey,{auth:{persistSession:false}});
+  if(!serviceKey)return json({error:"整備履歴のサーバー権限が設定されていません"},500);
+  const maintenanceDb=createClient(Deno.env.get("SUPABASE_URL")??"",serviceKey,{auth:{persistSession:false}});
+  {
    for(let lane=1;lane<=6;lane++){
     const racer=racers[String(lane)]??{},motor=num(racer.motor_number),parts=preview[String(lane)]?.parts??[];
     if(!motor||!Array.isArray(parts)||!parts.length)continue;
     const details=parts.map((part:any)=>{const label=String(part.number_source??part.name??part.part_name??"交換部品").trim();const quantity=num(part.quantity);return label+(quantity&&quantity>1?"×"+quantity:"");}).filter(Boolean);
     if(!details.length)continue;
     const maintenanceDetail=details.join("、");
-    const {data:existing,error:existingError}=await serviceSupabase.from("motor_maintenance_source_events")
+    const {data:existing,error:existingError}=await maintenanceDb.from("motor_maintenance_source_events")
      .select("id").eq("venue_code",venueCode).eq("motor_number",motor).eq("maintenance_date",date)
      .eq("maintenance_detail",maintenanceDetail).eq("source","boatraceopenapi_preview").limit(1);
     if(existingError)return json({error:"当日交換部品の重複確認失敗: "+existingError.message},500);
     if(!existing?.length){
-     const {error:insertError}=await serviceSupabase.from("motor_maintenance_source_events").insert({
+     const {error:insertError}=await maintenanceDb.from("motor_maintenance_source_events").insert({
       venue_code:venueCode,venue_name:names[String(venueCode)],motor_number:motor,maintenance_date:date,
       maintenance_type:"公式直前情報・交換部品",maintenance_detail:maintenanceDetail,
       racer_name:racer.name??null,racer_registration_no:racer.number==null?null:String(racer.number),
@@ -258,7 +259,7 @@ Deno.serve(async(req:Request)=>{
   }
   const maintenanceByMotor=new Map<number,any[]>();
   if(motorNumbers.length){
-   const {data:maintenanceRows,error:maintenanceError}=await supabase.from("motor_maintenance_source_events")
+   const {data:maintenanceRows,error:maintenanceError}=await maintenanceDb.from("motor_maintenance_source_events")
     .select("id,venue_code,venue_name,motor_number,maintenance_date,maintenance_type,maintenance_detail,racer_name,racer_registration_no,race_no,lane,source,source_url")
     .eq("venue_code",venueCode).in("motor_number",motorNumbers)
     .lte("maintenance_date",date).order("maintenance_date",{ascending:false}).limit(500);
