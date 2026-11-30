@@ -3275,12 +3275,13 @@ async function renderRaceScoreRate({venue,date,entrants,race,section,status,pane
   }
   if(!selected.length){status.textContent='このレースの出走選手と公式得点率データを照合できませんでした。出走表を再読み込みしてからお試しください。';return;}
   const laneClass=n=>'racecard-lane l'+n;
+  const oneDecimal=v=>v===null||v===undefined||v===''?'—':Number.isFinite(Number(v))?Number(v).toFixed(1):fmt(v);
   const metricRows=[
    ['順位',x=>x.official.rank===null||x.official.rank===undefined?'—':Number(x.official.rank)+'位'],
-   ['得点',x=>fmt(x.official.total_points)],
+   ['得点',x=>oneDecimal(x.official.total_points)],
    ['減点',x=>fmt(x.official.deduction_points)],
    ['出走',x=>x.official.starts_count===null||x.official.starts_count===undefined?'—':String(x.official.starts_count)+'走'],
-   ['得点率',x=>fmt(x.official.score_rate)],
+   ['得点率',x=>oneDecimal(x.official.score_rate)],
    ['節間成績',x=>x.official.series_results?esc(x.official.series_results):'—']
   ];
   const head='<thead><tr><th class="score-rate-matrix-label">選手情報</th>'+selected.map(x=>'<th><span class="score-rate-lane '+laneClass(x.lane)+'">'+x.lane+'号艇</span><span>'+esc(x.name)+'</span><small>'+esc(x.reg)+' ／ '+esc(x.racerClass)+'</small></th>').join('')+'</tr></thead>';
