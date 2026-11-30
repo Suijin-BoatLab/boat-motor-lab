@@ -1023,7 +1023,7 @@ async function showRacerRaceCourseDetail(r,lane,course,venue){
  try{
   const all=[];let offset=0,batch=[];
   do{
-   const {data,error}=await cloudClient.from('historical_racer_entries').select('race_date,venue_name,race_no,lane,actual_course,finish_rank,actual_st,actual_st_raw,actual_st_is_f,decision_method').eq('user_id',cloudUser.id).eq('racer_registration_no',reg).order('race_date',{ascending:false}).order('race_no',{ascending:false}).range(offset,offset+999);
+   const {data,error}=await cloudClient.from('historical_racer_entries').select('race_date,venue_code,venue_name,race_no,lane,actual_course,finish_rank,actual_st,actual_st_raw,actual_st_is_f,decision_method').eq('user_id',cloudUser.id).eq('racer_registration_no',reg).order('race_date',{ascending:false}).order('race_no',{ascending:false}).range(offset,offset+999);
    if(error)throw error;
    batch=data||[];all.push(...batch);offset+=batch.length;
   }while(batch.length===1000);
