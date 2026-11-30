@@ -262,7 +262,7 @@ Deno.serve(async(req:Request)=>{
    // Limit display to each current motor's own service life. Motor renewal dates differ by venue,
    // so derive the first recorded race date for each currently active motor number at this venue.
    const motorLifeStart=new Map<number,string>();
-   const lifeMinDate=new Date(Date.parse(date+"T00:00:00Z")-400*86400000).toISOString().slice(0,10);
+   const lifeMinDate=new Date(Date.parse(date+"T00:00:00Z")-365*86400000).toISOString().slice(0,10);
    const {data:lifeRows,error:lifeError}=await supabase.from("historical_motor_entries")
     .select("motor_number,race_date").eq("user_id",auth.user.id).eq("venue_code",venueCode)
     .in("motor_number",motorNumbers).gte("race_date",lifeMinDate).lte("race_date",date)
