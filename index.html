@@ -886,6 +886,7 @@ table.racecard-season-table tbody td{font-size:12px!important;line-height:1.2!im
 table.racecard-season-table tbody td small{font-size:9px!important;line-height:1.1!important}
 @media(max-width:600px){table.racecard-season-table{width:688px!important;min-width:688px!important;max-width:688px!important}}
 .frame-info-racer-link{border:0;background:transparent;padding:0;color:#1472c5;font:inherit;font-weight:800;text-decoration:underline;text-underline-offset:2px;cursor:pointer}.frame-info-racer-link:disabled{opacity:.55}
+.racecard-racer-profile{border:0;background:transparent;padding:0;color:#1472c5;font:inherit;font-weight:800;text-decoration:underline;text-underline-offset:2px;cursor:pointer;text-align:left}.racecard-racer-profile:disabled{opacity:.55}
 </style>
 </head>
 <body>
@@ -3325,7 +3326,7 @@ async function renderVenueRaceCards(){
    const branch=placeVal(p.branch_name,p.branch_number,p.branch),birth=placeVal(p.birthplace,p.home_town,p.home,profileByReg[reg]);
    return '<tr>'+
     '<td class="racecard-sticky-lane"><span class="racecard-lane l'+lane+'">'+lane+'</span></td>'+
-    '<td class="racecard-racer"><b>'+val(p.name)+'</b><small>'+val(p.number)+'</small><strong>'+val(rank)+'</strong></td>'+
+    '<td class="racecard-racer"><button type="button" class="racecard-racer-profile" data-racer-profile-reg="'+' + escapeRaceText(reg) + '">'+val(p.name)+'</button><small>'+val(p.number)+'</small><strong>'+val(rank)+'</strong></td>'+
     '<td>'+age+'歳<br>'+weight+'kg</td>'+
     '<td data-racer-reg="'+escapeRaceText(reg)+'" data-branch="'+branch+'">'+branch+'<br>'+birth+'</td>'+
     '<td>F'+fCount+'<br>L'+lCount+'</td>'+
@@ -4296,6 +4297,20 @@ async function renderVenueRaceCards(){
    panel.innerHTML=style+recentHistoryStyle+'<h3>モーター基本成績</h3><div class="motor-stats-wrap"><table class="motor-stats-table"><thead>'+tableHead+'</thead><tbody>'+tableRows+'</tbody></table></div>'+recentRunTable+notes+historyNotice+'<h3>このレースの機力分析</h3>'+analysis;
    panel.dataset.loaded='true';status.textContent=homeVenue+' '+n+'R｜6艇のモーター成績を表示中。';
   }catch(e){if(request===inlineMotorRequest)status.textContent='モーター情報を取得できませんでした：'+(e.message||'通信エラー');}
+ });
+ $('racecardList').querySelectorAll('[data-racer-profile-reg]').forEach(btn=>btn.onclick=async()=>{
+  const reg=String(btn.dataset.racerProfileReg||'');
+  if(!cloudClient||!cloudUser){alert('選手個別情報を見るにはログインしてください。');return;}
+  btn.disabled=true;
+  try{
+   const {data,error}=await cloudClient.from('racer_master').select('racer_registration_no,racer_name,racer_class,branch,registration_term,hometown,birth_date,gender,height_cm,weight_kg,blood_type,profile_source,profile_checked_at,first_seen_date,last_seen_date,profile_data').eq('user_id',cloudUser.id).eq('racer_registration_no',reg).limit(1);
+   if(error)throw error;
+   const profile=(data||[])[0];
+   if(!profile)throw new Error('登録番号 '+reg+' の選手マスター情報が見つかりません。');
+   showTab('backup');
+   await showRacerMasterDetail(profile);
+  }catch(error){alert('選手個別情報を開けませんでした：'+(error?.message||'不明なエラー'));}
+  finally{btn.disabled=false;}
  });
  $('racecardList').querySelectorAll('[data-result-race]').forEach(b=>b.onclick=()=>{const n=Number(b.dataset.resultRace),section=$('raceResultSection-'+n),panel=$('raceResultPanel-'+n),status=$('raceResultStatus-'+n),isOpen=!section.classList.contains('hidden');if(isOpen){section.classList.add('hidden');b.setAttribute('aria-expanded','false');}else{section.classList.remove('hidden');b.setAttribute('aria-expanded','true');if(!panel.innerHTML.trim())syncSelectedRaceResult({date,venue:homeVenue,race:n,statusId:'raceResultStatus-'+n,panelId:'raceResultPanel-'+n,button:b});}});
  $('racecardList').querySelectorAll('[data-shobugake-race]').forEach(b=>b.onclick=()=>{const n=Number(b.dataset.shobugakeRace),race=rs[String(n)]||{};const panel=$('raceShobugakePanel-'+n);panel.classList.remove('hidden');loadRaceShobugake({date,venue:homeVenue,raceNo:n,racers:race.racers||{},panel,button:b});});
