@@ -259,12 +259,31 @@ Deno.serve(async(req:Request)=>{
   }
   const maintenanceByMotor=new Map<number,any[]>();
   if(motorNumbers.length){
+   // Limit display to each current motor's own service life. Motor renewal dates differ by venue,
+   // so derive the first recorded race date for each currently active motor number at this venue.
+   const motorLifeStart=new Map<number,string>();
+   const lifeMinDate=new Date(Date.parse(date+"T00:00:00Z")-400*86400000).toISOString().slice(0,10);
+   const {data:lifeRows,error:lifeError}=await supabase.from("historical_motor_entries")
+    .select("motor_number,race_date").eq("user_id",auth.user.id).eq("venue_code",venueCode)
+    .in("motor_number",motorNumbers).gte("race_date",lifeMinDate).lte("race_date",date)
+    .order("race_date",{ascending:true}).limit(10000);
+   if(lifeError)return json({error:"現行モーター使用期間取得失敗: "+lifeError.message},500);
+   for(const row of lifeRows??[]){
+    const motor=Number(row.motor_number);
+    if(!motorLifeStart.has(motor))motorLifeStart.set(motor,String(row.race_date));
+   }
    const {data:maintenanceRows,error:maintenanceError}=await maintenanceDb.from("motor_maintenance_source_events")
     .select("id,venue_code,venue_name,motor_number,maintenance_date,maintenance_type,maintenance_detail,racer_name,racer_registration_no,race_no,lane,source,source_url")
     .eq("venue_code",venueCode).in("motor_number",motorNumbers)
-    .lte("maintenance_date",date).order("maintenance_date",{ascending:false}).limit(500);
+    .lte("maintenance_date",date).gte("maintenance_date",lifeMinDate)
+    .order("maintenance_date",{ascending:false}).limit(1000);
    if(maintenanceError)return json({error:"モーター整備履歴取得失敗: "+maintenanceError.message},500);
-   for(const row of maintenanceRows??[]){const list=maintenanceByMotor.get(Number(row.motor_number))??[];list.push(row);maintenanceByMotor.set(Number(row.motor_number),list);}
+   for(const row of maintenanceRows??[]){
+    const motor=Number(row.motor_number),start=motorLifeStart.get(motor);
+    if(!start||String(row.maintenance_date)<start)continue;
+    const list=maintenanceByMotor.get(motor)??[];
+    list.push(row);maintenanceByMotor.set(motor,list);
+   }
   }
   const historyByMotor=new Map<number,any[]>();
   for(const row of allHistory){const list=historyByMotor.get(Number(row.motor_number))??[];list.push(row);historyByMotor.set(Number(row.motor_number),list);}
