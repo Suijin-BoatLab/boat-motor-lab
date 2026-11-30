@@ -846,16 +846,21 @@ html,body{max-width:100%;overflow-x:hidden!important;}
 .score-rate-projection h4{margin:0 0 6px;font-size:16px;color:#202b3b}
 .score-rate-projection p{margin:0 0 8px;color:#68758a;font-size:11px;line-height:1.5}
 .score-rate-projection-scroll{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
-.score-rate-projection table{width:100%;min-width:520px;border-collapse:collapse;table-layout:fixed;text-align:center;font-size:12px}
-.score-rate-projection th,.score-rate-projection td{border:1px solid #d7e0ec;padding:8px 3px;white-space:normal}
+.score-rate-projection table{width:100%;min-width:0;border-collapse:collapse;table-layout:fixed;text-align:center;font-size:12px}
+.score-rate-projection th,.score-rate-projection td{border:1px solid #d7e0ec;padding:7px 2px;white-space:normal;overflow-wrap:anywhere}
 .score-rate-projection thead th{background:#6682cf;color:#fff}
-.score-rate-projection tbody th{background:#6682cf;color:#fff;width:68px}
-.score-rate-projection tbody th small{display:block;font-size:9px;font-weight:600;opacity:.9}
-.score-rate-projection td{font-weight:800;font-size:13px}
-@media(max-width:600px){.score-rate-projection table{min-width:0;font-size:10px}.score-rate-projection th,.score-rate-projection td{padding:7px 1px}.score-rate-projection td{font-size:11px}.score-rate-projection tbody th{width:54px}}
+.score-rate-projection thead th:first-child{width:52px}
+.score-rate-projection thead th small{display:block;font-size:8px;line-height:1.2;font-weight:600}
+.score-rate-projection tbody th{background:#6682cf;color:#fff;width:52px}
+.score-rate-projection td b{display:block;font-size:11px;white-space:nowrap}
+.score-rate-projection td small{display:block;margin-top:3px;font-size:10px;color:#65738a}
+.score-rate-projection-note{font-size:10px;color:#65738a;margin-top:5px}
+@media(max-width:600px){.score-rate-projection table{font-size:9px}.score-rate-projection th,.score-rate-projection td{padding:6px 1px}.score-rate-projection td b{font-size:9px}.score-rate-projection td small{font-size:9px}.score-rate-projection thead th small{font-size:7px}.score-rate-projection thead th:first-child,.score-rate-projection tbody th{width:42px}}
 
 .score-rate-points-scroll{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
-.score-rate-points table{width:100%;border-collapse:collapse;table-layout:fixed;text-align:center;font-size:12px}
+.score-rate-points table{width:100%;min-width:0;border-collapse:collapse;table-layout:fixed;text-align:center;font-size:11px}
+.score-rate-points th:first-child{width:88px}
+@media(max-width:600px){.score-rate-points table{font-size:9px}.score-rate-points th:first-child{width:72px}.score-rate-points th,.score-rate-points td{padding:6px 1px}}
 .score-rate-points th,.score-rate-points td{border:1px solid #d7e0ec;padding:8px 3px;white-space:normal}
 .score-rate-points thead th{background:#6682cf;color:#fff}
 .score-rate-points tbody th{background:#f0f3f8;text-align:left}
@@ -3266,7 +3271,7 @@ async function renderRaceScoreRate({venue,date,entrants,race,section,status,pane
    if(x.official.total_points===null||x.official.total_points===undefined||x.official.total_points===''||x.official.starts_count===null||x.official.starts_count===undefined||x.official.starts_count===''||!Number.isFinite(total)||!Number.isFinite(starts)||starts<0)return '—';
    return ((total+racePoints[place])/(starts+1)).toFixed(2);
   };
-  const projectedTable='<div class="score-rate-projection"><h4>このレースの着順別・想定得点率</h4><p>各選手がこのレースで各着順を取った場合の想定得点率です。着順の下に、その着順で獲得する得点を表示しています。</p><div class="score-rate-projection-scroll"><table><thead><tr><th>着順</th>'+selected.map(x=>'<th>'+x.lane+'号艇</th>').join('')+'</tr></thead><tbody>'+[1,2,3,4,5,6].map(place=>'<tr><th>'+placeNames[place]+'<small>+'+racePoints[place]+'点</small></th>'+selected.map(x=>'<td>'+projectedRate(x,place)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></div>';
+  const projectedTable='<div class="score-rate-projection"><h4>着順別の獲得点・想定得点率</h4><p>各選手がこのレースで各着順になった場合の獲得点と、次走に反映した想定得点率です。</p><div class="score-rate-projection-scroll"><table><thead><tr><th>着順</th>'+selected.map(x=>'<th><span>'+x.lane+'号艇</span><small>'+esc(x.name)+'</small></th>').join('')+'</tr></thead><tbody>'+[1,2,3,4,5,6].map(place=>'<tr><th>'+placeNames[place]+'</th>'+selected.map(x=>'<td><b>+'+racePoints[place]+'点</b><small>'+projectedRate(x,place)+'</small></td>').join('')+'</tr>').join('')+'</tbody></table></div><p class="score-rate-projection-note">上段：獲得点 ／ 下段：想定得点率</p></div>';
   const pointsTable='<div class="score-rate-points"><h4>得点表</h4><div class="score-rate-points-scroll"><table><thead><tr><th>種別</th>'+[1,2,3,4,5,6].map(n=>'<th>'+n+'着</th>').join('')+'</tr></thead><tbody>'+
    [['一般',general],['特選・選抜',tokusen],['ドリーム・ファン選抜',dream]].map(([label,values])=>'<tr><th>'+label+'</th>'+[1,2,3,4,5,6].map(n=>'<td>'+values[n]+'</td>').join('')+'</tr>').join('')+
    '</tbody></table></div></div>';
