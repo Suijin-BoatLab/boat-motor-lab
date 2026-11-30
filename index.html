@@ -842,6 +842,18 @@ html,body{max-width:100%;overflow-x:hidden!important;}
 .score-rate-matrix td{font-size:13px;line-height:1.35}
 .score-rate-points{margin-top:18px}
 .score-rate-points h4{margin:0 0 8px;font-size:16px;color:#202b3b}
+.score-rate-projection{margin-top:18px}
+.score-rate-projection h4{margin:0 0 6px;font-size:16px;color:#202b3b}
+.score-rate-projection p{margin:0 0 8px;color:#68758a;font-size:11px;line-height:1.5}
+.score-rate-projection-scroll{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.score-rate-projection table{width:100%;min-width:520px;border-collapse:collapse;table-layout:fixed;text-align:center;font-size:12px}
+.score-rate-projection th,.score-rate-projection td{border:1px solid #d7e0ec;padding:8px 3px;white-space:normal}
+.score-rate-projection thead th{background:#6682cf;color:#fff}
+.score-rate-projection tbody th{background:#6682cf;color:#fff;width:68px}
+.score-rate-projection tbody th small{display:block;font-size:9px;font-weight:600;opacity:.9}
+.score-rate-projection td{font-weight:800;font-size:13px}
+@media(max-width:600px){.score-rate-projection table{min-width:0;font-size:10px}.score-rate-projection th,.score-rate-projection td{padding:7px 1px}.score-rate-projection td{font-size:11px}.score-rate-projection tbody th{width:54px}}
+
 .score-rate-points-scroll{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
 .score-rate-points table{width:100%;border-collapse:collapse;table-layout:fixed;text-align:center;font-size:12px}
 .score-rate-points th,.score-rate-points td{border:1px solid #d7e0ec;padding:8px 3px;white-space:normal}
@@ -3181,7 +3193,7 @@ async function renderRaceFrameInfo({race,venue,date,panel}){
  };
  render();
 }
-async function renderRaceScoreRate({venue,date,entrants,section,status,panel}){
+async function renderRaceScoreRate({venue,date,entrants,race,section,status,panel}){
  const venueNo=venueCodes[venue];
  status.textContent='各場の公式得点率ランキングを確認しています…';panel.innerHTML='';
  if(!cloudClient){status.textContent='公式データ接続を準備中です。少し待ってから再度開いてください。';return;}
@@ -3246,10 +3258,19 @@ async function renderRaceScoreRate({venue,date,entrants,section,status,panel}){
   const general={1:10,2:8,3:6,4:4,5:2,6:1};
   const tokusen={1:11,2:9,3:7,4:5,5:4,6:3};
   const dream={1:12,2:10,3:9,4:7,5:6,6:5};
+  const raceLabels=[race?.subtitle,race?.race_name,race?.race_title,race?.race_type,race?.race_class,race?.title].filter(v=>typeof v==='string').join(' ').replace(/[\\s　]/g,'');
+  const racePoints=/ドリーム|ファン選抜/.test(raceLabels)?dream:/特選|選抜戦|選抜/.test(raceLabels)?tokusen:general;
+  const placeNames={1:'1着',2:'2着',3:'3着',4:'4着',5:'5着',6:'6着'};
+  const projectedRate=(x,place)=>{
+   const total=Number(x.official.total_points),starts=Number(x.official.starts_count);
+   if(x.official.total_points===null||x.official.total_points===undefined||x.official.total_points===''||x.official.starts_count===null||x.official.starts_count===undefined||x.official.starts_count===''||!Number.isFinite(total)||!Number.isFinite(starts)||starts<0)return '—';
+   return ((total+racePoints[place])/(starts+1)).toFixed(2);
+  };
+  const projectedTable='<div class="score-rate-projection"><h4>次走の着順別・想定得点率</h4><p>各選手が次のレースで各着順を取った場合の得点率です。括弧内はその着順で獲得する得点です。</p><div class="score-rate-projection-scroll"><table><thead><tr><th>着順</th>'+selected.map(x=>'<th>'+x.lane+'号艇</th>').join('')+'</tr></thead><tbody>'+[1,2,3,4,5,6].map(place=>'<tr><th>'+placeNames[place]+'<small>+'+racePoints[place]+'点</small></th>'+selected.map(x=>'<td>'+projectedRate(x,place)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></div>';
   const pointsTable='<div class="score-rate-points"><h4>得点表</h4><div class="score-rate-points-scroll"><table><thead><tr><th>種別</th>'+[1,2,3,4,5,6].map(n=>'<th>'+n+'着</th>').join('')+'</tr></thead><tbody>'+
    [['一般',general],['特選・選抜',tokusen],['ドリーム・ファン選抜',dream]].map(([label,values])=>'<tr><th>'+label+'</th>'+[1,2,3,4,5,6].map(n=>'<td>'+values[n]+'</td>').join('')+'</tr>').join('')+
    '</tbody></table></div></div>';
-  panel.innerHTML='<div class="score-rate-matrix-scroll"><table class="score-rate-matrix">'+head+body+'</table></div>'+pointsTable;
+  panel.innerHTML='<div class="score-rate-matrix-scroll"><table class="score-rate-matrix">'+head+body+'</table></div>'+projectedTable+pointsTable;
   const first=data[0],checked=first.source_checked_at?new Date(first.source_checked_at).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'}):'';
   const unknownDate=dated.some(x=>x.stamp===null);
   status.textContent='公式情報：'+(first.series_name||'開催名未取得')+(first.event_day?'・'+first.event_day:'')+'／対象 '+selected.length+'名'+(first.source_updated_label?'／'+first.source_updated_label:'')+(checked?'（取得 '+checked+'）':'')+(unknownDate?'／公式更新日未掲載・鮮度未確認':'');
@@ -4436,7 +4457,7 @@ async function renderVenueRaceCards(){
   if(!opening){b.setAttribute('aria-expanded','false');return;}
   b.setAttribute('aria-expanded','true');
   if(section.dataset.loaded==='true')return;
-  await renderRaceScoreRate({venue:homeVenue,date,entrants:scoreRateRacersByRace.get(n)||rs[String(n)]?.racers||{},section,status,panel});section.dataset.loaded='true';
+  await renderRaceScoreRate({venue:homeVenue,date,entrants:scoreRateRacersByRace.get(n)||rs[String(n)]?.racers||{},race:rs[String(n)]||{},section,status,panel});section.dataset.loaded='true';
  });
  $('racecardList').querySelectorAll('[data-prediction-build-race]').forEach(b=>b.onclick=()=>{
   const n=Number(b.dataset.predictionBuildRace);
