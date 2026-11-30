@@ -4930,25 +4930,17 @@ function renderDetailedRaceResult(row,date,venue){
   const y=29+(i*43),fills=['#f1f2f3','#222','#d04440','#3979c9','#ffe65a','#4ba892'],inks=['#202124','#fff','#fff','#fff','#202124','#fff'],fill=fills[i],ink=inks[i];
   const c=Number.isInteger(course)&&course>=1&&course<=6?course:'—';
   return '<g transform="translate('+x+' '+y+')">'+
-   '<path d="M-66 1 Q-51 -5 -37 -2 Q-22 1 -8 -1" fill="none" stroke="#fff" stroke-width="3.2" opacity=".88"/>'+
-   '<path d="M-61 7 Q-44 3 -27 6 Q-10 9 9 6" fill="none" stroke="#eff8ff" stroke-width="1.7" opacity=".78"/>'+
-   '<path d="M-43 -3 L-37 -9 L-31 -8 L-33 1 L-42 3Z" fill="#27384a" stroke="#111d2b" stroke-width="1.2"/>'+
-   '<path d="M-40 -7 L-35 -10 L-32 -8 L-35 -3Z" fill="#c8d5df"/>'+
-   '<path d="M-37 -2 L-34 7 L-28 8 L-27 3 L-31 -3Z" fill="#1c2b3a" stroke="#101a26" stroke-width=".9"/>'+
-   '<path d="M-33 -4 Q-20 -9 -5 -8 L17 -8 Q34 -7 48 -2 Q53 0 47 3 Q35 7 18 8 L-8 8 Q-24 7 -37 2 Q-41 0 -33 -4Z" fill="'+fill+'" stroke="#25384d" stroke-width="1.7" stroke-linejoin="round"/>'+
-   '<path d="M-31 -4 Q-13 -8 7 -7 L28 -6 Q39 -4 48 -1 Q33 0 15 1 L-23 1Z" fill="url(#raceHullB)" opacity=".95"/>'+
-   '<path d="M-34 2 Q-16 7 5 7 L28 5 Q13 10 -11 9 L-29 6Z" fill="#102f4b" opacity=".48"/>'+
-   '<path d="M-27 4 Q-4 8 23 5" fill="none" stroke="#fff" stroke-width=".9" opacity=".55"/>'+
-   '<path d="M42 -2 L52 -5 L48 -1 L54 1 L44 2Z" fill="#fff" opacity=".95"/>'+
-   '<path d="M-19 -8 Q-17 -15 -8 -17 L4 -17 Q12 -16 16 -9 L10 -6 L-15 -6Z" fill="#172638" stroke="#0d1927" stroke-width="1.2"/>'+
-   '<path d="M-14 -9 Q-12 -14 -6 -15 L2 -15 Q8 -14 11 -9Z" fill="#9fc8e4" stroke="#dceefa" stroke-width=".8"/>'+
-   '<path d="M-8 -15 Q-4 -19 1 -18 L7 -15 L5 -12 L-5 -12Z" fill="#27394d" stroke="#111d2b" stroke-width=".8"/>'+
-   '<path d="M-5 -18 Q-4 -23 2 -24 Q9 -24 10 -18 L7 -14 L-2 -14Z" fill="#202b39" stroke="#101b29" stroke-width="1"/>'+
-   '<path d="M-2 -19 Q2 -22 7 -20" fill="none" stroke="#e7f2fb" stroke-width="1" opacity=".8"/>'+
-   '<path d="M-17 -7 L-12 -11 L-5 -11" fill="none" stroke="#f1f8ff" stroke-width="1" opacity=".7"/>'+
-   '<path d="M-30 0 L-20 2 L-11 2" fill="none" stroke="#fff" stroke-width=".7" opacity=".65"/>'+
-   '<path d="M-37 8 Q-22 12 -7 10" fill="none" stroke="#dff3ff" stroke-width="1.2" opacity=".8"/>'+
-   '<text x="7" y="4" text-anchor="middle" font-size="8.5" font-weight="900" fill="'+ink+'" stroke="rgba(0,0,0,.14)" stroke-width=".35">'+lane+'</text>'+
+   '<path d="M-68 0 Q-62 -8 -49 -9 L-19 -10 Q8 -11 32 -7 Q48 -4 56 0 Q48 5 32 8 Q8 11 -19 10 L-49 9 Q-62 8 -68 0Z" fill="'+fill+'" stroke="#25384d" stroke-width="1.7" stroke-linejoin="round"/>'+
+   '<path d="M-61 -6 L-48 -7 L-43 7 L-60 6Z" fill="#dce5ec" opacity=".75"/>'+
+   '<path d="M-53 -7 Q-37 -9 -17 -8 L18 -6 Q34 -4 48 0 Q28 1 8 1 L-46 1Z" fill="rgba(255,255,255,.22)"/>'+
+   '<path d="M-46 0 L-36 -5 L-13 -5 Q-2 -5 5 0 Q-2 5 -13 5 L-36 5Z" fill="#1d2b3a" opacity=".86" stroke="#0f1c2b" stroke-width=".8"/>'+
+   '<path d="M-40 -3.5 L-17 -3.5 Q-8 -3.5 -3 0 Q-8 3.5 -17 3.5 L-40 3.5Z" fill="#687f91" opacity=".8"/>'+
+   '<path d="M-45 -7 L-45 7" stroke="#f4f8fb" stroke-width="1" opacity=".7"/>'+
+   '<rect x="-72" y="-5.5" width="9" height="11" rx="1.5" fill="#151b22" stroke="#080d12" stroke-width=".8"/>'+
+   '<rect x="-70" y="-3.5" width="3" height="7" rx=".5" fill="#68717a"/>'+
+   '<path d="M50 -2 Q57 0 50 2" fill="none" stroke="#fff" stroke-width="1.2" opacity=".9"/>'+
+   '<path d="M-71 -7 Q-79 -10 -84 -8 M-71 7 Q-79 10 -84 8" fill="none" stroke="#fff" stroke-width="1.6" opacity=".75"/>'+
+   '<text x="9" y="4.5" text-anchor="middle" font-size="11" font-weight="900" fill="'+ink+'" stroke="rgba(0,0,0,.12)" stroke-width=".35">'+lane+'</text>'+
    '</g>'+
    '<g><rect x="8" y="'+(y-13)+'" width="34" height="26" rx="5" fill="'+fill+'" stroke="#d6deea"/><text x="25" y="'+(y+5)+'" text-anchor="middle" font-size="15" font-weight="900" fill="'+ink+'">'+lane+'</text><text x="610" y="'+(y+5)+'" text-anchor="end" font-size="13" font-weight="800" fill="#334155">'+(has?safe(formatST(st)):'—')+'</text></g>';
  }).join('');
