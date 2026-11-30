@@ -3252,7 +3252,7 @@ async function loadRaceMotors(){
    const typeDetail=type==='判定保留'?'直近180日の展示・直線データ不足':'直近180日の展示・直線タイム順位で判定';
    const maintenance=c.motor_maintenance||{};
    const ringEvents=(maintenance.events||[]).filter(e=>/リング/.test(String(e.maintenance_detail||e.maintenance_type||''))).slice(0,5);
-   const maintenanceHistoryHtml=ringEvents.length?ringEvents.map(e=>'<div class="small muted" style="padding:6px 0;border-top:1px solid var(--line)">'+safe(e.maintenance_date)+'｜'+safe(e.maintenance_detail||e.maintenance_type)+'</div>').join(''):'<div class="small muted" style="padding:6px 0">リング交換履歴なし</div>';
+   const maintenanceHistoryHtml=ringEvents.length?ringEvents.map(e=>'<div class="small muted" style="padding:6px 0;border-top:1px solid var(--line)">'+safe(e.maintenance_date)+'｜'+safe(e.maintenance_detail||e.maintenance_type)+(e.racer_name?'｜'+safe(e.racer_name):'')+'</div>').join(''):'<div class="small muted" style="padding:6px 0">リング交換履歴なし</div>';
    const h7=c.history?.find(h=>h.days===7)||{},h30=c.history?.find(h=>h.days===30)||{},h90=c.history?.find(h=>h.days===90)||{},h180=c.history?.find(h=>h.days===180)||{};
    const currentMotor=c.current||{},racerInfo=c.racer||{},motorRates=c.motor_rates||{},racer90=racerInfo.history_90d||{},startInfo=racerInfo.start_time||{},exStartInfo=racerInfo.exhibition_start_time||{},fInfo=racerInfo.f_history||{},decisionInfo=racerInfo.decision_methods||{},courseSt=racerInfo.start_time?.by_course||{},coursePerformance=racerInfo.course_performance||{},attackProfile=racerInfo.attack_profile||{},courseFit=racerInfo.course_fit||{},fReturn=racerInfo.f_return_performance||{};
    const timeCell=(v,n)=>v==null?'—（'+(Number(n)||0)+'件）':Number(v).toFixed(3)+'秒（'+(Number(n)||0)+'件）';
