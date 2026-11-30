@@ -3186,19 +3186,32 @@ async function renderRaceScoreRate({venue,date,section,status,panel}){
    panel.innerHTML='<div class="notice warning"><b>古い公式データを非表示にしています</b><p>公式ページの更新表示：'+esc(label)+'</p><p>開催日より2日以上古いため、現在の得点率としては使用しません。</p>'+(checked?'<p class="small muted">最終取得：'+esc(checked)+'</p>':'')+'<p class="small muted">データは削除していません。公式ページが更新されると自動で再取得します。</p></div>';
    return;
   }
-  // 公式ランキング表の縦軸・横軸を入れ替え、項目を縦、選手を横に並べる。
-  // 左端の項目列は固定し、選手列だけを横スクロールできるようにする。
-  const matrixRows=[
-   ['順位',x=>((x.rank??'—'))],
-   ['得点',x=>fmt(x.total_points)],
-   ['減点',x=>fmt(x.deduction_points)],
-   ['出走',x=>((x.starts_count??'—'))],
-   ['得点率',x=>'<b>'+fmt(x.score_rate)+'</b>'],
-   ['節間成績',x=>esc(x.series_results||'—')]
-  ];
-  panel.innerHTML='<div class="racecard-scroll-hint">選手を横にスワイプして比較できます　›</div><div class="score-rate-matrix-scroll" tabindex="0"><table class="score-rate-matrix"><thead><tr><th class="score-rate-matrix-label">項目</th>'+
-   data.map(x=>'<th><span>'+esc(x.racer_name||'—')+'</span><small>'+esc(x.racer_registration_no||'')+'</small></th>').join('')+
-   '</tr></thead><tbody>'+matrixRows.map(([label,value])=>'<tr><th scope="row" class="score-rate-matrix-label">'+label+'</th>'+data.map(x=>'<td>'+value(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+  // 選択中レースの出走表にいる6選手だけを、出走表と同じ艇番順で表示する。
+  const selectedRace=races?.[String(raceNo)]||{};
+  const entrants=selectedRace.racers||{};
+  const normalizeReg=value=>String(value??'').replace(/\\D/g,'');
+  const officialByReg=new Map();
+  data.forEach(x=>{const reg=normalizeReg(x.racer_registration_no);if(reg)officialByReg.set(reg,x);});
+  const selected=[];
+  for(let lane=1;lane<=6;lane++){
+   const entrant=entrants[String(lane)]||entrants[lane];
+   if(!entrant)continue;
+   const reg=normalizeReg(entrant.number||entrant.registration_number||entrant.registration_no);
+   if(!/^\\d{4}$/.test(reg))continue;
+   const official=officialByReg.get(reg);
+   if(official)selected.push({lane,reg,name:entrant.name||official.racer_name||'—',racerClass:entrant.class||entrant.racer_class||official.racer_class||'—',official});
+  }
+  if(!selected.length){
+   status.textContent='このレースの出走選手と公式得点率データを照合できませんでした。出走表を再読み込みしてからお試しください。';
+   return;
+  }
+  const laneClass=n=>'racecard-lane l'+n;
+  const header='<thead><tr><th>選手情報</th><th>順位</th><th>得点</th><th>減点</th><th>出走</th><th>得点率</th><th>節間成績</th></tr></thead>';
+  const body='<tbody>'+selected.map(x=>{
+   const row=x.official;
+   return '<tr><th scope="row" class="racecard-season-player"><span class="racecard-season-player-inner"><i class="'+laneClass(x.lane)+'">'+x.lane+'</i><span><b>'+esc(x.name)+'</b><small>'+esc(x.reg)+' ／ '+esc(x.racerClass)+'</small></span></span></th><td>'+esc(row.rank??'—')+'</td><td>'+fmt(row.total_points)+'</td><td>'+fmt(row.deduction_points)+'</td><td>'+esc(row.starts_count??'—')+'</td><td><b>'+fmt(row.score_rate)+'</b></td><td>'+esc(row.series_results||'—')+'</td></tr>';
+  }).join('')+'</tbody>';
+  panel.innerHTML='<div class="racecard-scroll-hint">表は左右にスワイプして確認できます　›</div><div class="racecard-season-scroll" tabindex="0"><table class="racecard-season-table">'+header+body+'</table></div>';
   const first=data[0],checked=first.source_checked_at?new Date(first.source_checked_at).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'}):'';
   const unknownDate=dated.some(x=>x.stamp===null);
   status.textContent='公式情報：'+(first.series_name||'開催名未取得')+(first.event_day?'・'+first.event_day:'')+'／'+data.length+'名'+(first.source_updated_label?'／'+first.source_updated_label:'')+(checked?'（取得 '+checked+'）':'')+(unknownDate?'／公式更新日未掲載・鮮度未確認':'');
@@ -4384,7 +4397,7 @@ async function renderVenueRaceCards(){
   if(!opening){b.setAttribute('aria-expanded','false');return;}
   b.setAttribute('aria-expanded','true');
   if(section.dataset.loaded==='true')return;
-  await renderRaceScoreRate({venue:homeVenue,date,section,status,panel});section.dataset.loaded='true';
+  await renderRaceScoreRate({venue:homeVenue,date,races:rs,raceNo:n,section,status,panel});section.dataset.loaded='true';
  });
  $('racecardList').querySelectorAll('[data-prediction-build-race]').forEach(b=>b.onclick=()=>{
   const n=Number(b.dataset.predictionBuildRace);
