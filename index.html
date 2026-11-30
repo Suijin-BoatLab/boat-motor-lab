@@ -4226,28 +4226,37 @@ async function renderVenueRaceCards(){
    const analysis=$('raceMotorCards').innerHTML||'<div class="racecard-empty">追加の機力分析データはありません。</div>';
    const historyNotice=motorHistoryLoadMessage?'<p class="small muted" style="color:#b45309">'+String(motorHistoryLoadMessage).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c]))+'</p>':'';
 
-   const recentHistoryStyle='<style>.motor-recent-wrap{width:100%;max-width:100%;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;margin:10px 0 16px;border:1px solid #d9dee6;background:#fff}.motor-recent-table{border-collapse:separate;border-spacing:0;min-width:1450px;width:100%;font-size:12px;text-align:center;color:#242832}.motor-recent-table th,.motor-recent-table td{box-sizing:border-box;border-right:1px solid #e0e4eb;border-bottom:1px solid #e0e4eb;padding:8px 7px;min-width:128px;width:128px;vertical-align:middle;background:#fff}.motor-recent-table thead th{position:sticky;top:0;background:#f5f6f8;color:#606875;font-weight:800;z-index:4}.motor-recent-table thead th:first-child{left:0;min-width:42px;width:42px}.motor-recent-table thead th:nth-child(2){left:42px;min-width:82px;width:82px}.motor-recent-table .motor-recent-lane{position:sticky;left:0;z-index:3;min-width:42px;width:42px;padding:8px 4px;font-size:16px}.motor-recent-table .motor-recent-motor{position:sticky;left:42px;z-index:2;min-width:82px;width:82px;background:#f2f3f5;font-weight:800}.motor-recent-date{font-size:10px;color:#8490a0;margin-bottom:5px;white-space:nowrap}.motor-recent-racer{font-size:12px;font-weight:800;line-height:1.4;white-space:normal;overflow-wrap:anywhere}.motor-recent-class{font-size:10px;color:#68758a;margin-bottom:7px}.motor-recent-time{font-weight:800;white-space:nowrap}.motor-recent-time small{display:block;color:#65738a;font-size:10px;font-weight:700;margin-top:2px}.motor-recent-result{display:flex;justify-content:space-between;gap:5px;margin-top:7px;padding-top:6px;border-top:1px solid #edf0f4;font-size:11px;white-space:nowrap}.motor-recent-result b{font-weight:900}.motor-recent-empty{color:#a5a8ad}</style>';
-   const recentRunCell=(run)=>{
-    if(!run)return '<td class="motor-recent-empty">—</td>';
-    const dateLabel=run.race_date?String(run.race_date).slice(5).replace('-','/')+' '+Number(run.race_no||0)+'R':'';
-    const name=escapeRaceText(run.racer_name||'選手未取得');
-    const grade=escapeRaceText(run.racer_class||'—');
-    const time=run.exhibition_time==null?'—':Number(run.exhibition_time).toFixed(2);
-    const rank=run.exhibition_rank==null?'—':Math.round(Number(run.exhibition_rank))+'位';
-    const course=run.actual_course==null?'—':Number(run.actual_course)+'コース';
+   const recentHistoryStyle='<style>.motor-recent-wrap{width:100%;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;margin:8px 0 14px;border:1px solid #d9dee6;background:#fff}.motor-recent-table{border-collapse:separate;border-spacing:0;table-layout:fixed;min-width:1174px;width:1174px;font-size:11px;text-align:center;color:#242832}.motor-recent-table th,.motor-recent-table td{box-sizing:border-box;border-right:1px solid #e0e4eb;border-bottom:1px solid #e0e4eb;padding:3px 4px;vertical-align:middle;background:#fff}.motor-recent-table thead th{position:sticky;top:0;background:#f5f6f8;color:#606875;font-weight:800;height:30px;z-index:8}.motor-recent-table thead th:nth-child(1){left:0;width:42px;z-index:11}.motor-recent-table thead th:nth-child(2){left:42px;width:82px;z-index:10}.motor-recent-table thead th:nth-child(3){left:124px;width:110px;z-index:9}.motor-recent-lane{position:sticky;left:0;z-index:6;width:42px;padding:2px;font-size:15px;font-weight:900}.motor-recent-motor{position:sticky;left:42px;z-index:5;width:82px;background:#f2f3f5!important;font-weight:900;font-size:12px}.motor-recent-label{position:sticky;left:124px;z-index:4;width:110px;background:#f8f9fb!important;color:#515b6b;font-weight:800;font-size:10px;white-space:normal}.motor-recent-run{width:94px;min-width:94px}.motor-recent-date{display:block;font-size:9px;color:#8490a0;line-height:1.1;margin-bottom:2px;white-space:nowrap}.motor-recent-racer{display:block;font-size:11px;font-weight:800;line-height:1.2;white-space:normal;overflow-wrap:anywhere}.motor-recent-class{display:block;font-size:9px;color:#68758a;line-height:1.1;margin-top:2px}.motor-recent-time{font-size:12px;font-weight:900;white-space:nowrap}.motor-recent-time small{display:block;color:#65738a;font-size:10px;font-weight:700;line-height:1.1;margin-top:1px}.motor-recent-result{display:flex;justify-content:space-around;align-items:center;gap:3px;font-size:11px;font-weight:800;white-space:nowrap}.motor-recent-result b{font-size:11px;font-weight:900}.motor-recent-empty{color:#a5a8ad}.motor-recent-group-end th,.motor-recent-group-end td{border-bottom:2px solid #cbd3df}</style>';
+   const recentRunCell=(run,kind)=>{
+    if(!run)return '<td class="motor-recent-run motor-recent-empty">—</td>';
+    if(kind==='racer'){
+     const dateLabel=run.race_date?String(run.race_date).slice(5).replace('-','/')+' '+Number(run.race_no||0)+'R':'';
+     return '<td class="motor-recent-run"><span class="motor-recent-date">'+dateLabel+'</span><span class="motor-recent-racer">'+escapeRaceText(run.racer_name||'選手未取得')+'</span><span class="motor-recent-class">'+escapeRaceText(run.racer_class||'—')+'</span></td>';
+    }
+    if(kind==='time'){
+     const time=run.exhibition_time==null?'—':Number(run.exhibition_time).toFixed(2);
+     const rank=run.exhibition_rank==null?'—':Math.round(Number(run.exhibition_rank))+'位';
+     return '<td class="motor-recent-run"><span class="motor-recent-time">'+time+'<small>'+rank+'</small></span></td>';
+    }
+    const course=run.actual_course==null?'—':Number(run.actual_course);
     const rawFinish=String(run.finish_label??'').trim();
     const finish=rawFinish&&Number.isFinite(Number(rawFinish))?rawFinish+'着':(rawFinish||'未確定');
-    return '<td><div class="motor-recent-date">'+dateLabel+'</div><div class="motor-recent-racer">'+name+'</div><div class="motor-recent-class">'+grade+'</div><div class="motor-recent-time">展示 '+time+'<small>順位 '+rank+'</small></div><div class="motor-recent-result"><span>進入 '+course+'</span><b>'+escapeRaceText(finish)+'</b></div></td>';
+    return '<td class="motor-recent-run"><div class="motor-recent-result"><span>'+course+'</span><b>'+escapeRaceText(finish)+'</b></div></td>';
    };
    const recentRunRows=boats.map(x=>{
     const runs=recentRunsByMotor.get(Number(x.motor))||[];
-    const cells=Array.from({length:10},(_,i)=>recentRunCell(runs[i]));
     const laneColor=laneColors[x.lane-1]||'#fff',laneText=[2,3,4,6].includes(x.lane)?'#fff':'#20242b';
-    return '<tr><th class="motor-recent-lane" style="background:'+laneColor+';color:'+laneText+'">'+x.lane+'</th><td class="motor-recent-motor">No. '+(x.motor??'—')+'</td>'+cells.join('')+'</tr>';
+    const laneCell='<th rowspan="3" class="motor-recent-lane" style="background:'+laneColor+';color:'+laneText+'">'+x.lane+'</th>';
+    const motorCell='<td rowspan="3" class="motor-recent-motor">No. '+(x.motor??'—')+'</td>';
+    const labels=['レーサー','展示タイム／順位','進入／着順'];
+    const kinds=['racer','time','result'];
+    return kinds.map((kind,rowIndex)=>{
+     const cells=Array.from({length:10},(_,i)=>recentRunCell(runs[i],kind)).join('');
+     return '<tr'+(rowIndex===2?' class="motor-recent-group-end"':'')+'>'+(rowIndex===0?laneCell+motorCell:'')+'<th class="motor-recent-label">'+labels[rowIndex]+'</th>'+cells+'</tr>';
+    }).join('');
    }).join('');
-   const recentRunTable='<h3>モーター直近10走</h3><p class="small muted">モーター交換日以降の同一場履歴を、選択レースより前の順に表示。展示順位は同一レース内の展示タイム順位です。未取得項目・未確定の着順は「—」「未確定」で表示します。</p><div class="motor-recent-wrap" tabindex="0" aria-label="モーター直近10走。左右にスクロールできます"><table class="motor-recent-table"><thead><tr><th>枠</th><th>モーターNo.</th>'+Array.from({length:10},(_,i)=>'<th>'+(i+1)+'走前</th>').join('')+'</tr></thead><tbody>'+recentRunRows+'</tbody></table></div>'+(recentHistoryMessage?'<p class="small muted" style="color:#b45309">'+escapeRaceText(recentHistoryMessage)+'</p>':'');
+   const recentRunTable='<h3>モーター直近10走</h3><p class="small muted">モーター交換日以降の同一場履歴を、選択レースより前の順に表示。展示順位は同一レース内の展示タイム順位です。項目名は左側に固定しています。</p><div class="motor-recent-wrap" tabindex="0" aria-label="モーター直近10走。左右にスクロールできます"><table class="motor-recent-table"><thead><tr><th>枠</th><th>モーターNo.</th><th>項目</th>'+Array.from({length:10},(_,i)=>'<th>'+(i+1)+'走前</th>').join('')+'</tr></thead><tbody>'+recentRunRows+'</tbody></table></div>'+(recentHistoryMessage?'<p class="small muted" style="color:#b45309">'+escapeRaceText(recentHistoryMessage)+'</p>':'');
    panel.innerHTML=style+recentHistoryStyle+'<h3>モーター基本成績</h3><div class="motor-stats-wrap"><table class="motor-stats-table"><thead>'+tableHead+'</thead><tbody>'+tableRows+'</tbody></table></div>'+recentRunTable+notes+historyNotice+'<h3>このレースの機力分析</h3>'+analysis;
-
    panel.dataset.loaded='true';status.textContent=homeVenue+' '+n+'R｜6艇のモーター成績を表示中。';
   }catch(e){if(request===inlineMotorRequest)status.textContent='モーター情報を取得できませんでした：'+(e.message||'通信エラー');}
  });
