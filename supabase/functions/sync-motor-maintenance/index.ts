@@ -23,7 +23,7 @@ Deno.serve(async(req:Request)=>{
   const to=String(body.to??jstDate()),from=String(body.from??to);
   if(!validDate(from)||!validDate(to)||from>to)return reply({error:"日付指定が正しくありません"},400);
   const days=Math.floor((Date.parse(to+"T00:00:00Z")-Date.parse(from+"T00:00:00Z"))/86400000)+1;
-  if(days>14)return reply({error:"一度に取得できるのは14日分までです"},400);
+  if(days>30)return reply({error:"一度に取得できるのは30日分までです"},400);
   const saved:any[]=[],empty:any[]=[],errors:any[]=[];
   for(let i=0;i<days;i++){
    const date=new Date(Date.parse(from+"T00:00:00Z")+i*86400000).toISOString().slice(0,10);
