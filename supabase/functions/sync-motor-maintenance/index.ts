@@ -1,7 +1,7 @@
 import postgres from "npm:postgres@3.4.5";
 import { load } from "npm:cheerio@1.0.0";
 
-const ORIGIN = "https://kyoteibiyori.com";
+const ORIGIN = "https://www.kyoteibiyori.com";
 const VENUES: Record<string, number> = {"桐生":1,"戸田":2,"江戸川":3,"平和島":4,"多摩川":5,"浜名湖":6,"蒲郡":7,"常滑":8,"津":9,"三国":10,"びわこ":11,"住之江":12,"尼崎":13,"鳴門":14,"丸亀":15,"児島":16,"宮島":17,"徳山":18,"下関":19,"若松":20,"芦屋":21,"福岡":22,"唐津":23,"大村":24};
 const VENUE_NAMES = Object.fromEntries(Object.entries(VENUES).map(([name,code])=>[String(code),name]));
 const jstDate = () => new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
@@ -40,8 +40,18 @@ Deno.serve(async(req:Request)=>{
      if(head.includes("部品交換")&&head.includes("モーター")&&head.includes("場")){table=el;return false;}
     });
     if(!table){
+     $("table").each((_,el)=>{
+      let found=false;
+      $(el).find("tr").each((__,tr)=>{
+       const cells=$(tr).find("th,td").map((___,td)=>clean($(td).text())).get();
+       if(cells.length>=3&&VENUES[cells[0]]&&/^\\d+$/.test(cells[1])&&cells[2]){table=el;found=true;return false;}
+      });
+      if(found)return false;
+     });
+    }
+    if(!table){
      const text=clean($("body").text());
-     if(text.includes("中間整備情報")){empty.push({date,reason:"当日の中間整備・部品交換掲載なし"});continue;}
+     if(text.includes("本日の中間整備はありません")||text.includes("中間整備情報")){empty.push({date,reason:"掲載情報なし、または場・モーターを特定できる行なし"});continue;}
      throw new Error("中間整備情報テーブルが見つかりません（ページ構造変更の可能性）");
     }
     const rows:any[]=[];
