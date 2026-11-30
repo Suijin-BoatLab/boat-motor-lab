@@ -3326,7 +3326,7 @@ async function renderVenueRaceCards(){
    const branch=placeVal(p.branch_name,p.branch_number,p.branch),birth=placeVal(p.birthplace,p.home_town,p.home,profileByReg[reg]);
    return '<tr>'+
     '<td class="racecard-sticky-lane"><span class="racecard-lane l'+lane+'">'+lane+'</span></td>'+
-    '<td class="racecard-racer"><button type="button" class="racecard-racer-profile" data-racer-profile-reg="'+' + escapeRaceText(reg) + '">'+val(p.name)+'</button><small>'+val(p.number)+'</small><strong>'+val(rank)+'</strong></td>'+
+    '<td class="racecard-racer"><button type="button" class="racecard-racer-profile" data-racer-profile-reg="'+escapeRaceText(reg)+'">'+val(p.name)+'</button><small>'+val(p.number)+'</small><strong>'+val(rank)+'</strong></td>'+
     '<td>'+age+'歳<br>'+weight+'kg</td>'+
     '<td data-racer-reg="'+escapeRaceText(reg)+'" data-branch="'+branch+'">'+branch+'<br>'+birth+'</td>'+
     '<td>F'+fCount+'<br>L'+lCount+'</td>'+
