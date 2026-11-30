@@ -3188,18 +3188,27 @@ async function renderRaceScoreRate({venue,date,races,raceNo,section,status,panel
   }
   // 選択中レースの出走表にいる6選手だけを、出走表と同じ艇番順で表示する。
   const selectedRace=races?.[String(raceNo)]||{};
-  const entrants=selectedRace.racers||{};
+  const entrantSource=selectedRace.racers||{};
   const normalizeReg=value=>String(value??'').replace(/\D/g,'');
+  // 出走表本体と同じく entry_number を優先して艇番を決める。
+  // データによって racers のキーが 0〜5 の配列形式でも6艇を正しく拾う。
+  const entrantsByLane=new Map();
+  Object.entries(entrantSource).forEach(([key,entrant])=>{
+   const lane=Number(entrant?.entry_number||key);
+   if(Number.isInteger(lane)&&lane>=1&&lane<=6)entrantsByLane.set(lane,entrant);
+  });
   const officialByReg=new Map();
-  data.forEach(x=>{const reg=normalizeReg(x.racer_registration_no);if(reg)officialByReg.set(reg,x);});
+  data.forEach(x=>{
+   const reg=normalizeReg(x.racer_registration_no);
+   if(reg)officialByReg.set(reg,x);
+  });
   const selected=[];
   for(let lane=1;lane<=6;lane++){
-   const entrant=entrants[String(lane)]||entrants[lane];
+   const entrant=entrantsByLane.get(lane);
    if(!entrant)continue;
-   const reg=normalizeReg(entrant.number||entrant.registration_number||entrant.registration_no);
-   if(!/^\d{4}$/.test(reg))continue;
-   const official=officialByReg.get(reg);
-   selected.push({lane,reg,name:entrant.name||official?.racer_name||'—',racerClass:entrant.class||entrant.racer_class||official?.racer_class||'—',official:official||{}});
+   const reg=normalizeReg(entrant.number??entrant.registration_number??entrant.registration_no??entrant.racer_registration_no);
+   const official=reg?officialByReg.get(reg):null;
+   selected.push({lane,reg:reg||'—',name:entrant.name||entrant.racer_name||entrant.player_name||official?.racer_name||'—',racerClass:entrant.rank_number||entrant.class||entrant.racer_class||official?.racer_class||'—',official:official||{}});
   }
   if(!selected.length){
    status.textContent='このレースの出走選手と公式得点率データを照合できませんでした。出走表を再読み込みしてからお試しください。';
