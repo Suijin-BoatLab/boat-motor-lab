@@ -1113,7 +1113,7 @@ async function showRacerRaceCourseDetail(r,lane,course,venue){
   };
   // SG/G1: stored race grade number 1=SG, 2=G1. Women's races require six confirmed female entrants.
   const raceKey=x=>String(x.race_date)+'|'+Number(x.venue_code)+'|'+Number(x.race_no);
-  const raceKeyRows=[...new Map(all.map(x=>[raceKey(x),x])).values()];
+  const raceKeyRows=[...new Map([...frameRows,...courseRows].map(x=>[raceKey(x),x])).values()];
   const participantRows=[];
   for(let i=0;i<raceKeyRows.length;i+=10){
    const filters=raceKeyRows.slice(i,i+10).map(x=>'and(race_date.eq.'+x.race_date+',venue_code.eq.'+x.venue_code+',race_no.eq.'+x.race_no+')').join(',');
