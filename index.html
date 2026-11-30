@@ -618,7 +618,20 @@ table{min-width:520px}
  #racerCourseModal .rcm-table th,#racerCourseModal .rcm-table td{padding:3px 0}
  #racerCourseModal .rcm-lane-badge{width:15px;height:18px}
  #racerCourseModal .rcm-combo-ball{width:13px;height:17px;font-size:10px}
-}</style>
+}
+/* Improve scanability while keeping the compact mobile table */
+#racerCourseModal .rcm-section{font-weight:900}
+#racerCourseModal .rcm-info th,#racerCourseModal .rcm-info td{font-weight:800}
+#racerCourseModal #rcmTermLabel,#racerCourseModal .rcm-stat div{font-weight:700}
+#racerCourseModal .rcm-stat b{font-weight:900}
+#racerCourseModal .rcm-tabs button{font-weight:800}
+#racerCourseModal .rcm-body p{font-weight:600}
+#racerCourseModal .rcm-table th{font-weight:900}
+#racerCourseModal .rcm-table td{font-weight:800}
+#racerCourseModal .rcm-table td small{font-weight:800}
+#racerCourseModal .rcm-lane-badge,#racerCourseModal .rcm-combo-ball{font-weight:900}
+#racerCourseModal .rcm-note{font-weight:600}
+</style>
 </head>
 <body>
 <header><div class="brand">BOAT <span>MOTOR</span> LAB</div><div class="sub">MOTOR PERFORMANCE & RACE HISTORY</div><nav><button class="active" data-tab="home">🚩<br>開催一覧</button><button data-tab="targets">🎯<br>狙い目レース</button><button data-tab="prediction">🎯<br>予想</button><button data-tab="entry">✍️<br>データ入力</button><button data-tab="analysis">📊<br>機力分析</button><button data-tab="history">🗂️<br>記録一覧</button><button data-tab="fHistory">🚩<br>F情報</button><button data-tab="backtest">🎯<br>検証</button><button data-tab="backup">☁️<br>保存・設定</button></nav></header>
@@ -1023,7 +1036,7 @@ async function showRacerRaceCourseDetail(r,lane,course,venue){
  try{
   const all=[];let offset=0,batch=[];
   do{
-   const {data,error}=await cloudClient.from('historical_racer_entries').select('race_date,venue_code,venue_name,race_no,lane,actual_course,finish_rank,actual_st,actual_st_raw,actual_st_is_f,decision_method').eq('user_id',cloudUser.id).eq('racer_registration_no',reg).order('race_date',{ascending:false}).order('race_no',{ascending:false}).range(offset,offset+999);
+   const {data,error}=await cloudClient.from('historical_racer_entries').select('race_date,venue_code,venue_name,race_no,lane,actual_course,finish_rank,actual_st,actual_st_raw,actual_st_is_f,decision_method,source_data').eq('user_id',cloudUser.id).eq('racer_registration_no',reg).order('race_date',{ascending:false}).order('race_no',{ascending:false}).range(offset,offset+999);
    if(error)throw error;
    batch=data||[];all.push(...batch);offset+=batch.length;
   }while(batch.length===1000);
@@ -1050,7 +1063,7 @@ async function showRacerRaceCourseDetail(r,lane,course,venue){
    const stRows=entries.map(e=>({boat:Number(e.boat??e.lane),st:Number(e.st??e.actual_st),isF:String(e.st_flag??'').toUpperCase().includes('F')})).filter(e=>e.boat>=1&&e.boat<=6&&!e.isF&&Number.isFinite(e.st));
    const own=stRows.find(e=>e.boat===Number(x.lane)),rank=own?1+stRows.filter(e=>e.st<own.st).length:'—';
    const lane=Number(x.lane);
-   return '<tr><td>'+esc(x.race_date)+'</td><td>'+esc(x.venue_name||'—')+'<br>'+esc(x.race_no)+'R</td><td><span class="rcm-lane-badge" style="background:'+laneColor(lane)+';color:'+laneText(lane)+';'+(lane===1?'border:1px solid #3996bd;':'')+'">'+esc(x.lane??'—')+'</span></td><td>'+esc(x.actual_course??'—')+'</td><td>'+esc(x.finish_rank??'—')+'</td><td>'+esc(x.decision_method||'—')+'</td><td>'+esc(x.actual_st_raw||x.actual_st||'—')+'<small>('+rank+')</small></td><td><span class="rcm-combo">'+renderCombo(combo)+'</span></td></tr>';
+   return '<tr><td>'+esc(x.race_date)+'</td><td>'+esc(x.venue_name||'—')+'<br>'+esc(x.race_no)+'R</td><td><span class="rcm-lane-badge" style="background:'+laneColor(lane)+';color:'+laneText(lane)+';'+(lane===1?'border:1px solid #3996bd;':'')+'">'+esc(x.lane??'—')+'</span></td><td>'+esc(x.actual_course??'—')+'</td><td>'+esc(x.finish_rank??'—')+'</td><td>'+esc(x.decision_method||x.source_data?.decision_method||'—')+'</td><td>'+esc(x.actual_st_raw||x.actual_st||'—')+'<small>('+rank+')</small></td><td><span class="rcm-combo">'+renderCombo(combo)+'</span></td></tr>';
   }).join('')+'</tbody></table>':'<p style="padding:12px">該当する保存済み履歴はありません。</p>';
   const frameRows=all.filter(x=>Number(x.lane)===Number(lane));
   const courseRows=all.filter(x=>Number(x.actual_course)===Number(course));
