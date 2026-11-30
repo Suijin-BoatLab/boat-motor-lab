@@ -3297,9 +3297,17 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
  const current=races?.[String(raceNo)]?.racers||{},lanes=Object.keys(current).sort((a,b)=>Number(a)-Number(b));
  const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null,pct=(count,total)=>total?count/total*100:null;
  const fmt=(v,d=2,suffix='')=>v===null||v===undefined?'—':Number(v).toFixed(d)+suffix;
+ const normalizeReg=value=>String(value??'').replace(/[^0-9]/g,'');
+ const findNextRace=(reg,racer)=>{
+  const declared=Number(String(racer?.early_race??racer?.early_race_no??'').match(/\d+/)?.[0]||0);
+  if(declared>Number(raceNo||0)&&races?.[String(declared)])return {no:declared,race:races[String(declared)]};
+  const found=Object.entries(races||{}).filter(([no,r])=>Number(no)>Number(raceNo||0)&&Object.values(r?.racers||{}).some(p=>normalizeReg(p?.number)===reg)).sort((a,b)=>Number(a[0])-Number(b[0]))[0];
+  return found?{no:Number(found[0]),race:found[1]}:{no:declared||null,race:null};
+ };
  const rows=lanes.map(key=>{
-  const p=current[key]||{},reg=String(p.number||'').replace(/\D/g,''),x=stats.get(reg)||{starts:0,points:0,first:0,top2:0,top3:0,st:[],exhibition:[],courses:[],places:[],precheck:null};
-  return {lane:Number(p.entry_number||key),name:p.name||'—',reg,rate:x.starts?x.points/x.starts:null,officialRank:null,st:avg(x.st),exhibition:avg(x.exhibition),precheck:null,first:pct(x.first,x.starts),top2:pct(x.top2,x.starts),top3:pct(x.top3,x.starts),course:avg(x.courses),place:avg(x.places),starts:x.starts};
+  const p=current[key]||{},reg=normalizeReg(p.number),x=stats.get(reg)||{starts:0,points:0,first:0,top2:0,top3:0,st:[],exhibition:[],courses:[],places:[],precheck:null};
+  const next=findNextRace(reg,p);
+  return {lane:Number(p.entry_number||key),name:p.name||'—',reg,rate:x.starts?x.points/x.starts:null,scorePoints:x.points,officialRank:null,st:avg(x.st),exhibition:avg(x.exhibition),precheck:null,first:pct(x.first,x.starts),top2:pct(x.top2,x.starts),top3:pct(x.top3,x.starts),course:avg(x.courses),place:avg(x.places),starts:x.starts,nextRaceNo:next.no,nextRace:next.race,requiredPoints:null};
  });
  let officialScoreMeta=null,officialScoreError=null,officialQueryInfo=null;
  try{
@@ -3341,6 +3349,7 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
      if(officialSnapshotValid){
       if(official.score_rate!==null&&official.score_rate!==undefined)x.rate=Number(official.score_rate);
       if(official.starts_count!==null&&official.starts_count!==undefined)x.starts=Number(official.starts_count);
+      if(x.rate!==null&&x.starts>0)x.scorePoints=x.rate*x.starts;
      }
     });
     officialScoreMeta={count:data.length,matched:officialRankMatched||0,seriesName:data[0].series_name,eventDay:data[0].event_day,updated:data[0].source_updated_label,checkedAt:data[0].source_checked_at};
@@ -3351,20 +3360,19 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
  // 得点率順位は6艇内の独自順位を作らず、公式ランキングの順位だけを表示する。
  rows.forEach(x=>{x.rateRank=x.officialRank;x.stRank=rankFor(x.st,'st','asc');x.exhibitionRank=rankFor(x.exhibition,'exhibition','asc');x.precheckRank=null;x.firstRank=rankFor(x.first,'first','desc');x.top2Rank=rankFor(x.top2,'top2','desc');x.top3Rank=rankFor(x.top3,'top3','desc');x.placeRank=rankFor(x.place,'place','asc');});
  const laneClass=n=>'racecard-lane l'+n;
- const fields=[
-  {label:'得点率',rank:'rateRank',value:x=>(x.rate===null?'—':fmt(x.rate))+'<small>'+(x.rateRank!==null&&x.rateRank!==undefined?x.rateRank+'位｜':'')+x.starts+'走</small>'},
-  {label:'平均ST',rank:'stRank',value:x=>x.st===null?'—':fmt(x.st)+'<small>'+x.stRank+'位</small>'},
-  {label:'平均展示',rank:'exhibitionRank',value:x=>fmt(x.exhibition)},
-  {label:'前検タイム',rank:'precheckRank',value:x=>fmt(x.precheck)},
-  {label:'1着率',rank:'firstRank',value:x=>fmt(x.first,1,'%')},
-  {label:'2連対率',rank:'top2Rank',value:x=>fmt(x.top2,1,'%')},
-  {label:'3連対率',rank:'top3Rank',value:x=>fmt(x.top3,1,'%')},
-  {label:'平均着順',rank:'placeRank',value:x=>fmt(x.place)}
- ];
- const header='<thead><tr><th class="racecard-season-racer">選手</th>'+fields.map(f=>'<th>'+f.label+'</th>').join('')+'</tr></thead>';
- const body='<tbody>'+rows.map(x=>'<tr><th scope="row" class="racecard-season-racer"><span class="'+laneClass(x.lane)+'">'+x.lane+'号艇</span><span class="racecard-season-racer-name">'+escapeRaceText(x.name)+'</span><small>'+escapeRaceText(x.reg)+'</small></th>'+fields.map(f=>{const rank=f.rank?x[f.rank]:null;return '<td'+(rank===1?' class="racecard-rank-first"':rank===2?' class="racecard-rank-second"':'')+'>'+f.value(x)+'</td>';}).join('')+'</tr>').join('')+'</tbody>';
+ const placeLabels=['1着','2着','3着','4着','5着','6着'];
+ rows.forEach(x=>{
+  const scoring=x.nextRace?scoringForRace(x.nextRace):null;
+  x.nextRaceRates=scoring&&x.starts>=0?placeLabels.map((_,i)=>(x.scorePoints+scoring[i+1])/(x.starts+1)):null;
+ });
+ const header='<thead><tr><th class="racecard-season-racer">選手情報</th><th>順位</th><th>得点率</th>'+placeLabels.map(label=>'<th>'+label+'</th>').join('')+'<th>必要<br>得点</th><th>次レース</th></tr></thead>';
+ const body='<tbody>'+rows.map(x=>{
+  const rateRank=x.rateRank,rankClass=rateRank===1?' racecard-rank-first':rateRank===2?' racecard-rank-second':'';
+  const scenario=(x.nextRaceRates||Array(6).fill(null)).map(v=>'<td>'+fmt(v)+'</td>').join('');
+  return '<tr><th scope="row" class="racecard-season-racer"><span class="'+laneClass(x.lane)+'">'+x.lane+'号艇</span><span class="racecard-season-racer-name">'+escapeRaceText(x.name)+'</span><small>'+escapeRaceText(x.reg)+'</small></th><td>'+((x.officialRank!==null&&x.officialRank!==undefined)?x.officialRank+'位':'—')+'</td><td class="'+rankClass.trim()+'">'+fmt(x.rate)+'<small>'+x.starts+'走</small></td>'+scenario+'<td>'+((x.requiredPoints!==null&&x.requiredPoints!==undefined)?fmt(x.requiredPoints,0):'—')+'</td><td>'+(x.nextRaceNo?x.nextRaceNo+'R':'—')+'</td></tr>';
+ }).join('')+'</tbody>';
  const rankStatus=officialScoreMeta?'公式順位照合：'+(officialScoreMeta.matched||0)+'／'+rows.length+'艇（取得 '+(officialScoreMeta.count||0)+'件）':(cloudClient?'公式順位データ：'+escapeRaceText(officialScoreError||'取得結果0件')+'｜条件 '+escapeRaceText(JSON.stringify(officialQueryInfo||{})):'クラウド接続準備中のため公式順位は未取得です。');
- panel.innerHTML='<div class="racecard-scroll-hint">選手名を固定して左右にスワイプできます　›</div><div class="racecard-season-scroll" tabindex="0"><table class="racecard-season-table">'+header+body+'</table></div><p class="small muted">'+rankStatus+'</p><p class="small muted">データ取得タイミングにより公式と多少異なることがあります。</p>';
+ panel.innerHTML='<div class="racecard-scroll-hint">選手情報を固定して左右にスワイプできます　›</div><div class="racecard-season-scroll" tabindex="0"><table class="racecard-season-table">'+header+body+'</table></div><p class="small muted">1着〜6着は次レースの配点で試算した得点率です。必要得点は取得元に項目がないため、現在は「—」で表示しています。</p><p class="small muted">'+rankStatus+'</p><p class="small muted">データ取得タイミングにより公式と多少異なることがあります。</p>';
 }
 async function loadRacecardSeriesHistory({date,venue,races,dayNo}){
  const statusEls=document.querySelectorAll('[id^="racecardSeriesStatus-"]');
