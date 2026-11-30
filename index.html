@@ -822,6 +822,15 @@ html,body{max-width:100%;overflow-x:hidden!important;}
 .race-preview-panel .preview-start-diagram-legend i{display:inline-block;width:4px;height:13px;background:#e34b45;border-radius:2px}
 
 /* 今節成績：6艇比較の横スクロール表 */
+.score-rate-matrix-scroll{width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;background:#fff;border:1px solid #dfe4ec;border-radius:8px}
+.score-rate-matrix{border-collapse:collapse;width:max-content;min-width:100%;table-layout:fixed;text-align:center;font-size:12px;color:#202b3b;background:#fff}
+.score-rate-matrix th,.score-rate-matrix td{border:1px solid #d7e0ec;padding:8px 7px;min-width:104px;white-space:nowrap;vertical-align:middle}
+.score-rate-matrix thead th{background:#f0f3f8;font-weight:800}
+.score-rate-matrix th.score-rate-matrix-label{position:sticky;left:0;z-index:1;min-width:82px;background:#6682cf;color:#fff;text-align:left}
+.score-rate-matrix thead th.score-rate-matrix-label{z-index:2}
+.score-rate-matrix td{font-size:14px;font-weight:700}
+.score-rate-matrix th span,.score-rate-matrix th small{display:block}
+.score-rate-matrix th small{margin-top:3px;font-size:10px;color:inherit;opacity:.75}
 .racecard-season-panel{margin-top:12px;padding:10px;background:#f7f8fb;border:1px solid #dfe4ec;border-radius:10px;overflow:hidden}
 .racecard-season-scroll{width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;background:#fff;border:1px solid #dfe4ec}
 .racecard-season-table{border-collapse:collapse;width:max-content;min-width:100%;table-layout:fixed;text-align:center;font-size:12px;color:#202b3b;background:#fff}
@@ -3177,8 +3186,19 @@ async function renderRaceScoreRate({venue,date,section,status,panel}){
    panel.innerHTML='<div class="notice warning"><b>古い公式データを非表示にしています</b><p>公式ページの更新表示：'+esc(label)+'</p><p>開催日より2日以上古いため、現在の得点率としては使用しません。</p>'+(checked?'<p class="small muted">最終取得：'+esc(checked)+'</p>':'')+'<p class="small muted">データは削除していません。公式ページが更新されると自動で再取得します。</p></div>';
    return;
   }
-  panel.innerHTML='<div class="tablewrap"><table><thead><tr><th>順位</th><th>選手</th><th>得点</th><th>減点</th><th>出走</th><th>得点率</th><th>節間成績</th></tr></thead><tbody>'+
-   data.map(x=>'<tr><td>'+((x.rank??'—'))+'</td><td>'+esc(x.racer_name||'—')+'<br><span class="small muted">'+esc(x.racer_registration_no||'')+'</span></td><td>'+fmt(x.total_points)+'</td><td>'+fmt(x.deduction_points)+'</td><td>'+(x.starts_count??'—')+'</td><td><b>'+fmt(x.score_rate)+'</b></td><td>'+esc(x.series_results||'—')+'</td></tr>').join('')+'</tbody></table></div>';
+  // 公式ランキング表の縦軸・横軸を入れ替え、項目を縦、選手を横に並べる。
+  // 左端の項目列は固定し、選手列だけを横スクロールできるようにする。
+  const matrixRows=[
+   ['順位',x=>((x.rank??'—'))],
+   ['得点',x=>fmt(x.total_points)],
+   ['減点',x=>fmt(x.deduction_points)],
+   ['出走',x=>((x.starts_count??'—'))],
+   ['得点率',x=>'<b>'+fmt(x.score_rate)+'</b>'],
+   ['節間成績',x=>esc(x.series_results||'—')]
+  ];
+  panel.innerHTML='<div class="racecard-scroll-hint">選手を横にスワイプして比較できます　›</div><div class="score-rate-matrix-scroll" tabindex="0"><table class="score-rate-matrix"><thead><tr><th class="score-rate-matrix-label">項目</th>'+
+   data.map(x=>'<th><span>'+esc(x.racer_name||'—')+'</span><small>'+esc(x.racer_registration_no||'')+'</small></th>').join('')+
+   '</tr></thead><tbody>'+matrixRows.map(([label,value])=>'<tr><th scope="row" class="score-rate-matrix-label">'+label+'</th>'+data.map(x=>'<td>'+value(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
   const first=data[0],checked=first.source_checked_at?new Date(first.source_checked_at).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'}):'';
   const unknownDate=dated.some(x=>x.stamp===null);
   status.textContent='公式情報：'+(first.series_name||'開催名未取得')+(first.event_day?'・'+first.event_day:'')+'／'+data.length+'名'+(first.source_updated_label?'／'+first.source_updated_label:'')+(checked?'（取得 '+checked+'）':'')+(unknownDate?'／公式更新日未掲載・鮮度未確認':'');
