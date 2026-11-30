@@ -543,6 +543,26 @@ table{min-width:520px}
 @media(max-width:600px){.venue-race-top h1{font-size:19px}.venue-race-top select{max-width:130px}.venue-race-event strong{font-size:14px}.venue-race-page .racecard-table{font-size:13px}.venue-race-page .racecard-table th,.venue-race-page .racecard-table td{padding:9px 3px}.venue-race-menu{gap:7px;padding:12px 9px}.venue-race-menu button{font-size:12px;min-height:42px;padding:8px 2px}}
 .frame-info-racer-link{border:0;background:transparent;padding:0;color:#1472c5;font:inherit;font-weight:800;text-decoration:underline;text-underline-offset:2px;cursor:pointer}.frame-info-racer-link:disabled{opacity:.55}
 .racecard-racer-profile{border:0;background:transparent;padding:0;color:#1472c5;font:inherit;font-weight:800;text-decoration:underline;text-underline-offset:2px;cursor:pointer;text-align:left}.racecard-racer-profile:disabled{opacity:.55}
+
+#racerCourseModal{position:fixed;inset:0;z-index:10050;background:#fff;display:none;overflow-y:auto;color:#111;font-family:Arial,"Noto Sans JP",sans-serif}
+#racerCourseModal.is-open{display:block}
+#racerCourseModal .rcm-closebar{position:sticky;top:0;z-index:2;background:#ed3024;color:#fff;text-align:center;font-size:22px;font-weight:800;padding:17px 12px;border:0;width:100%}
+#racerCourseModal .rcm-section{margin:16px 0 8px;background:linear-gradient(110deg,#424bd4,#3f4bd6 80%,#47b7e9);color:#fff;font-size:20px;font-weight:800;padding:9px 14px;border-radius:8px}
+#racerCourseModal .rcm-info{width:100%;border-collapse:collapse;table-layout:fixed}
+#racerCourseModal .rcm-info th{background:#68adcb;color:#fff;width:25%}
+#racerCourseModal .rcm-info th,#racerCourseModal .rcm-info td{border:1px solid #999;padding:8px 5px;text-align:center;font-weight:700}
+#racerCourseModal .rcm-stat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;margin:8px 0}
+#racerCourseModal .rcm-stat div{background:#68adcb;color:#fff;text-align:center;padding:8px 3px;font-weight:800}
+#racerCourseModal .rcm-stat b{display:block;background:#fff;color:#111;padding:7px 2px;font-size:18px}
+#racerCourseModal .rcm-table-wrap{overflow-x:auto}
+#racerCourseModal .rcm-table{width:100%;border-collapse:collapse;min-width:650px;text-align:center}
+#racerCourseModal .rcm-table th{background:#68adcb;color:#fff}
+#racerCourseModal .rcm-table th,#racerCourseModal .rcm-table td{border:1px solid #999;padding:8px 5px;font-weight:700;white-space:nowrap}
+#racerCourseModal .rcm-tabs{display:flex;gap:14px;padding:8px;overflow-x:auto;color:#4296bd;font-weight:800}
+#racerCourseModal .rcm-tabs button{border:0;background:transparent;color:inherit;font:inherit;white-space:nowrap;padding:5px 8px}
+#racerCourseModal .rcm-tabs button.active{background:#e76b6b;color:#fff}
+#racerCourseModal .rcm-body{padding:0 0 28px}
+#racerCourseModal .rcm-note{font-size:12px;color:#777;padding:8px}
 </style>
 </head>
 <body>
@@ -937,6 +957,38 @@ async function loadRacerMaster(page=0){
  list.querySelectorAll('[data-racer-index]').forEach(btn=>btn.addEventListener('click',()=>showRacerMasterDetail(data[Number(btn.dataset.racerIndex)])));
  $('racerMasterPrev')?.addEventListener('click',()=>loadRacerMaster(Math.max(0,racerMasterPage-1)));
  $('racerMasterNext')?.addEventListener('click',()=>loadRacerMaster(racerMasterPage+1));
+}
+async function showRacerRaceCourseDetail(r,lane,course,venue){
+ const reg=String(r.racer_registration_no||'').replace(/\\D/g,'');
+ const modal=$('racerCourseModal')||document.createElement('div');
+ modal.id='racerCourseModal';modal.className='is-open';
+ if(!modal.isConnected)document.body.appendChild(modal);
+ modal.innerHTML='<button class="rcm-closebar" type="button" id="rcmClose">閉じる</button><div class="rcm-body"><div class="rcm-section">ⓘ 基本情報</div><table class="rcm-info"><tr><th>選手情報</th><td colspan="2">'+racerMasterEsc(reg)+' '+racerMasterEsc(r.racer_name)+' '+racerMasterEsc(r.registration_term||'')+'期</td></tr><tr><th>支部・出身</th><td colspan="2">'+racerMasterEsc(r.branch||'未取得')+'支部 / '+racerMasterEsc(r.hometown||'未取得')+'</td></tr></table><div class="rcm-section">ⓘ 期別成績</div><p id="rcmTermLabel" style="padding:8px">保存済み履歴から集計</p><div id="rcmTermStats"></div><div class="rcm-section">ⓘ 枠別直近10走</div><div class="rcm-tabs"><button class="active" type="button">総合</button><button type="button" disabled>当地</button><button type="button" disabled>SG/G1</button><button type="button" disabled>女子戦</button></div><p style="padding:0 8px">今回と同じ <b>'+lane+'枠</b> で出走した直近10走</p><div class="rcm-table-wrap" id="rcmFrameRows">読み込み中…</div><div class="rcm-section">ⓘ 艇番別直近10走</div><div class="rcm-tabs"><button class="active" type="button">総合</button><button type="button" disabled>当地</button><button type="button" disabled>女子戦</button></div><p style="padding:0 8px">今回と同じ <b>'+course+'コース</b> に進入した直近10走</p><div class="rcm-table-wrap" id="rcmCourseRows">読み込み中…</div><p class="rcm-note">※登録番号で選手を識別しています。履歴はアプリに保存済みのデータのみを表示します。未取得データは0として扱いません。</p></div>';
+ $('rcmClose').onclick=()=>modal.classList.remove('is-open');
+ try{
+  const all=[];let offset=0,batch=[];
+  do{
+   const {data,error}=await cloudClient.from('historical_racer_entries').select('race_date,venue_name,race_no,lane,actual_course,finish_rank,actual_st,actual_st_raw,actual_st_is_f,decision_method').eq('user_id',cloudUser.id).eq('racer_registration_no',reg).order('race_date',{ascending:false}).order('race_no',{ascending:false}).range(offset,offset+999);
+   if(error)throw error;
+   batch=data||[];all.push(...batch);offset+=batch.length;
+  }while(batch.length===1000);
+  const esc=racerMasterEsc;
+  const validST=x=>x.actual_st!==null&&x.actual_st!==undefined&&x.actual_st!==''&&!x.actual_st_is_f&&Number.isFinite(Number(x.actual_st));
+  const renderRows=items=>items.length?'<table class="rcm-table"><thead><tr><th>日</th><th>場</th><th>枠</th><th>進</th><th>着</th><th>決</th><th>ST（順）</th><th>組番</th></tr></thead><tbody>'+items.slice(0,10).map(x=>'<tr><td>'+esc(x.race_date)+'</td><td>'+esc(x.venue_name||'—')+'<br>'+esc(x.race_no)+'R</td><td>'+esc(x.lane??'—')+'</td><td>'+esc(x.actual_course??'—')+'</td><td>'+esc(x.finish_rank??'—')+'</td><td>'+esc(x.decision_method||'—')+'</td><td>'+esc(x.actual_st_raw||x.actual_st||'—')+'</td><td>—</td></tr>').join('')+'</tbody></table>':'<p style="padding:12px">該当する保存済み履歴はありません。</p>';
+  const frameRows=all.filter(x=>Number(x.lane)===Number(lane));
+  const courseRows=all.filter(x=>Number(x.actual_course)===Number(course));
+  $('rcmFrameRows').innerHTML=renderRows(frameRows);
+  $('rcmCourseRows').innerHTML=renderRows(courseRows);
+  const now=new Date(),month=now.getMonth()+1,year=now.getFullYear(),termYear=month>=11?year:month<=4?year-1:year;
+  const termType=month>=5&&month<=10?'前期':'後期';
+  const termRows=all.filter(x=>{const d=String(x.race_date||''),m=Number(d.slice(5,7)),y=Number(d.slice(0,4));return termType==='前期'?y===termYear&&m>=5&&m<=10:(y===termYear&&m>=11)||(y===termYear+1&&m<=4);});
+  const wins=termRows.filter(x=>Number(x.finish_rank)===1).length,seconds=termRows.filter(x=>Number(x.finish_rank)===2).length,st=termRows.filter(validST),avg=st.length?(st.reduce((sum,x)=>sum+Number(x.actual_st),0)/st.length).toFixed(3):'未取得';
+  $('rcmTermLabel').textContent=termYear+'年'+termType+'（'+(termType==='前期'?termYear+'/05/01〜'+termYear+'/10/31':termYear+'/11/01〜'+(termYear+1)+'/04/30')+'）';
+  $('rcmTermStats').innerHTML='<div class="rcm-stat"><div>出走数<b>'+termRows.length+'</b></div><div>1着数<b>'+wins+'</b></div><div>2着数<b>'+seconds+'</b></div><div>勝率<b>'+(termRows.length?(wins/termRows.length*100).toFixed(1)+'%':'—')+'</b></div><div>平均ST<b>'+avg+'</b></div><div>有効ST<b>'+st.length+'</b></div></div>';
+ }catch(error){
+  $('rcmFrameRows').textContent='履歴を取得できませんでした：'+(error?.message||'通信エラー');
+  $('rcmCourseRows').textContent='履歴を取得できませんでした。';
+ }
 }
 async function showRacerMasterDetail(r){
  const box=$('racerMasterDetail');box.classList.remove('hidden');box.innerHTML='<div class="panel"><p>選手情報を読み込んでいます…</p></div>';
@@ -2763,7 +2815,7 @@ async function renderVenueRaceCards(){
    const branch=placeVal(p.branch_name,p.branch_number,p.branch),birth=placeVal(p.birthplace,p.home_town,p.home,profileByReg[reg]);
    return '<tr>'+
     '<td class="racecard-sticky-lane"><span class="racecard-lane l'+lane+'">'+lane+'</span></td>'+
-    '<td class="racecard-racer"><button type="button" class="racecard-racer-profile" data-racer-profile-reg="'+escapeRaceText(reg)+'">'+val(p.name)+'</button><small>'+val(p.number)+'</small><strong>'+val(rank)+'</strong></td>'+
+    '<td class="racecard-racer"><button type="button" class="racecard-racer-profile" data-racer-profile-reg="'+escapeRaceText(reg)+'" data-racer-profile-lane="'+lane+'" data-racer-profile-course="'+lane+'">'+val(p.name)+'</button><small>'+val(p.number)+'</small><strong>'+val(rank)+'</strong></td>'+
     '<td>'+age+'歳<br>'+weight+'kg</td>'+
     '<td>'+branch+'<br>'+birth+'</td>'+
     '<td>F'+fCount+'<br>L'+lCount+'</td>'+
@@ -3013,8 +3065,8 @@ async function renderVenueRaceCards(){
    if(error)throw error;
    const profile=(data||[])[0];
    if(!profile)throw new Error('登録番号 '+reg+' の選手マスター情報が見つかりません。');
-   showTab('backup');
-   await showRacerMasterDetail(profile);
+   const lane=Number(btn.dataset.racerProfileLane||1),course=Number(btn.dataset.racerProfileCourse||lane);
+   await showRacerRaceCourseDetail(profile,lane,course,homeVenue);
   }catch(error){alert('選手個別情報を開けませんでした：'+(error?.message||'不明なエラー'));}
   finally{btn.disabled=false;}
  });
