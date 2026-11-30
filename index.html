@@ -1805,8 +1805,8 @@ async function loadHybridTrialResults(){
   for(const t of (trials||[])){
    const key=String(t.race_date)+'|'+Number(t.venue_code)+'|'+Number(t.race_no),result=resultMap.get(key);
    const rankings=Array.isArray(t.boat_rankings)?t.boat_rankings:[],rankLane=Number(rankings[0]?.lane)||null;
-   const scenarios=Array.isArray(t.scenario_snapshot?.scenarios)?t.scenario_snapshot.scenarios:[],attack=scenarios.find(x=>String(x.id||'').startsWith('outside_attack_'));
-   const attackLane=Number(attack?.candidate_lanes?.[0])||null;
+   const scenarios=Array.isArray(t.scenario_snapshot?.scenarios)?t.scenario_snapshot.scenarios:[],attack=t.scenario_snapshot?.selected_a_scenario||scenarios.find(x=>String(x.id||'').startsWith('outside_attack_'));
+   const attackLane=Number(t.input_snapshot?.a_candidate_lane??attack?.candidate_lanes?.[0])||null;
    if(!result){pending++;rows.push({trial:t,rankLane,attackLane,result:null});continue;}
    const match=String(result.result_combination).match(/^\s*([1-6])\s*[-－]/);
    const winner=match?Number(match[1]):null;
