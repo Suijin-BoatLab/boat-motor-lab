@@ -3156,7 +3156,7 @@ async function renderRaceFrameInfo({race,venue,date,panel}){
  };
  render();
 }
-async function renderRaceScoreRate({venue,date,races,raceNo,section,status,panel}){
+async function renderRaceScoreRate({venue,date,entrants,section,status,panel}){
  const venueNo=venueCodes[venue];
  status.textContent='各場の公式得点率ランキングを確認しています…';panel.innerHTML='';
  if(!cloudClient){status.textContent='公式データ接続を準備中です。少し待ってから再度開いてください。';return;}
@@ -3187,16 +3187,13 @@ async function renderRaceScoreRate({venue,date,races,raceNo,section,status,panel
    return;
   }
   // 選択中レースの出走表にいる6選手だけを、出走表と同じ艇番順で表示する。
-  const selectedRace=races?.[String(raceNo)]||{};
-  const entrantSource=selectedRace.racers||{};
-  const normalizeReg=value=>String(value??'').replace(/\D/g,'');
-  // 出走表本体と同じく entry_number を優先して艇番を決める。
-  // データによって racers のキーが 0〜5 の配列形式でも6艇を正しく拾う。
+  const entrantSource=entrants||{};
   const entrantsByLane=new Map();
   Object.entries(entrantSource).forEach(([key,entrant])=>{
    const lane=Number(entrant?.entry_number||key);
    if(Number.isInteger(lane)&&lane>=1&&lane<=6)entrantsByLane.set(lane,entrant);
   });
+  const normalizeReg=value=>String(value??'').replace(/\D/g,'');
   const officialByReg=new Map();
   data.forEach(x=>{
    const reg=normalizeReg(x.racer_registration_no);
@@ -3208,7 +3205,7 @@ async function renderRaceScoreRate({venue,date,races,raceNo,section,status,panel
    if(!entrant)continue;
    const reg=normalizeReg(entrant.number??entrant.registration_number??entrant.registration_no??entrant.racer_registration_no);
    const official=reg?officialByReg.get(reg):null;
-   selected.push({lane,reg:reg||'—',name:entrant.name||entrant.racer_name||entrant.player_name||official?.racer_name||'—',racerClass:entrant.rank_number||entrant.class||entrant.racer_class||official?.racer_class||'—',official:official||{}});
+   selected.push({lane,reg:reg||'—',name:entrant.name||entrant.racer_name||entrant.player_name||official?.racer_name||'—',racerClass:entrant.rank_number_source||entrant.rank_number||entrant.class||entrant.racer_class||official?.racer_class||'—',official:official||{}});
   }
   if(!selected.length){
    status.textContent='このレースの出走選手と公式得点率データを照合できませんでした。出走表を再読み込みしてからお試しください。';
@@ -3543,6 +3540,8 @@ async function renderVenueRaceCards(){
  const storedMotorByRaceLane=new Map(),storedEntryByRaceLane=new Map();
  const motorHistoryStats=new Map(),boatHistoryStats=new Map();
  let motorHistoryLoadMessage='';
+ // 得点率表示にも、実際に出走表を描画した6選手データをそのまま渡す。
+ const scoreRateRacersByRace=new Map();
  // モーターとボートは別々の交換日を基準に集計する。
  let motorStartDate=date,boatStartDate=date;
  const addHistoryStat=(map,number,rank)=>{
@@ -3572,6 +3571,7 @@ async function renderVenueRaceCards(){
    }
    return [k,merged];
   }));
+  scoreRateRacersByRace.set(n,racers);
   const racecardMetricDefs={
    average_start_timing:{field:'average_start_timing',alt:['avg_start_timing','average_st','avg_st'],lower:true},
    predicted_start_timing:{field:'predicted_start_timing',alt:['predicted_st','expected_start_timing'],lower:true},
@@ -4406,7 +4406,7 @@ async function renderVenueRaceCards(){
   if(!opening){b.setAttribute('aria-expanded','false');return;}
   b.setAttribute('aria-expanded','true');
   if(section.dataset.loaded==='true')return;
-  await renderRaceScoreRate({venue:homeVenue,date,races:rs,raceNo:n,section,status,panel});section.dataset.loaded='true';
+  await renderRaceScoreRate({venue:homeVenue,date,entrants:scoreRateRacersByRace.get(n)||rs[String(n)]?.racers||{},section,status,panel});section.dataset.loaded='true';
  });
  $('racecardList').querySelectorAll('[data-prediction-build-race]').forEach(b=>b.onclick=()=>{
   const n=Number(b.dataset.predictionBuildRace);
