@@ -2088,7 +2088,7 @@ $('importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{co
 /* Cloud sync for BOAT MOTOR LAB v11. The local backup remains independent. */
 const SUPABASE_URL='https://lampwxgrkrxjszmeodls.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_pecHHkePLOHtu8jdf1XHFw_9G45JYZ4';
-let cloudClient=null,cloudUser=null,cloudBusy=false,cloudApplyingRemote=false,cloudSyncQueued=false;
+let cloudClient=null,cloudUser=null,cloudBusy=false,cloudApplyingRemote=false,cloudSyncQueued=false,cloudInitPromise=null;
 const cloudStatus=msg=>{const el=$('cloudStatus');if(el)el.textContent=msg};
 const cloudNum=v=>{if(v===null||v===undefined||String(v).trim()==='')return null;const n=Number(v);return Number.isFinite(n)?n:null};
 const cloudST=v=>{const raw=String(v??'').trim();const isF=/^F(?:\.|-|\s)?\d/i.test(raw);return {raw:raw||null,value:isF?null:cloudNum(raw),isF};};
@@ -2483,7 +2483,7 @@ $('cloudLogout').onclick=async()=>{
  const {error}=await cloudClient.auth.signOut();
  if(error)cloudStatus('ログアウトできません：'+error.message);
 };
-window.addEventListener('load',()=>cloudInit());
+window.addEventListener('load',()=>{cloudInitPromise=cloudInit();});
 
 
 /* v13 race-first dashboard */
@@ -3213,6 +3213,7 @@ async function renderVenueRaceCards(){
  // 公式データを優先し、DB値は空欄だけを埋める。
  const storedMotorByRaceLane=new Map(),storedEntryByRaceLane=new Map();
  const motorHistoryStats=new Map(),boatHistoryStats=new Map();
+ let motorHistoryLoadMessage='';
  // モーターとボートは別々の交換日を基準に集計する。
  let motorStartDate=date,boatStartDate=date;
  const addHistoryStat=(map,number,rank)=>{
@@ -3334,14 +3335,23 @@ async function renderVenueRaceCards(){
   }
  });
  const equipmentHistoryPromise=(async()=>{
- if(cloudClient&&cloudUser){
+  // 認証セッションの復元完了前に履歴取得を開始すると、未ログイン扱いで空の表になるため待機する。
+  try{
+   if(!cloudInitPromise)cloudInitPromise=cloudInit();
+   await cloudInitPromise;
+  }catch(initError){motorHistoryLoadMessage='ログイン状態を確認できません：'+(initError.message||'認証初期化エラー');}
+  if(!cloudClient||!cloudUser){
+   motorHistoryLoadMessage=motorHistoryLoadMessage||'過去のモーター履歴を表示するには「保存・移行」からログインしてください。';
+   return;
+  }
+  if(cloudClient&&cloudUser){
   try{
    try{
     const {data:generation,error:generationError}=await cloudClient.from('venue_equipment_generations').select('motor_start_date,boat_start_date').eq('venue_code',venueCodes[venue]).maybeSingle();
     if(generationError)throw generationError;
     if(generation?.motor_start_date)motorStartDate=generation.motor_start_date;
     if(generation?.boat_start_date)boatStartDate=generation.boat_start_date;
-   }catch(error){console.warn('機材交換日マスターを取得できません。交換日不明のため当日分のみ集計します:',error);}
+   }catch(error){motorHistoryLoadMessage='機材交換日マスターを取得できません：'+(error.message||'取得エラー');throw error;}
    const historyFrom=motorStartDate<boatStartDate?motorStartDate:boatStartDate;
    // そのレースに搭載されているモーター・ボート番号だけを対象にする。
    // 場内の全履歴をページング取得する旧方式を避け、不要な行の転送を抑える。
@@ -3385,7 +3395,7 @@ async function renderVenueRaceCards(){
      });
     });
    }
-  }catch(error){console.warn('モーター・ボート成績の集計に失敗しました:',error);}
+  }catch(error){motorHistoryLoadMessage='モーター履歴の集計に失敗しました：'+(error.message||'取得エラー');console.warn('モーター・ボート成績の集計に失敗しました:',error);}
   // 当日履歴と保存済み出走情報は独立した取得なので並列化する。
   const [historyResult,savedResult]=await Promise.all([
    cloudClient.from('historical_motor_entries')
@@ -4142,7 +4152,8 @@ async function renderVenueRaceCards(){
     }
    });
    const analysis=$('raceMotorCards').innerHTML||'<div class="racecard-empty">追加の機力分析データはありません。</div>';
-   panel.innerHTML=style+'<h3>モーター基本成績</h3><div class="motor-stats-wrap"><table class="motor-stats-table"><thead>'+tableHead+'</thead><tbody>'+tableRows+'</tbody></table></div>'+notes+'<h3>このレースの機力分析</h3>'+analysis;
+   const historyNotice=motorHistoryLoadMessage?'<p class="small muted" style="color:#b45309">'+String(motorHistoryLoadMessage).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c]))+'</p>':'';
+   panel.innerHTML=style+'<h3>モーター基本成績</h3><div class="motor-stats-wrap"><table class="motor-stats-table"><thead>'+tableHead+'</thead><tbody>'+tableRows+'</tbody></table></div>'+notes+historyNotice+'<h3>このレースの機力分析</h3>'+analysis;
    panel.dataset.loaded='true';status.textContent=homeVenue+' '+n+'R｜6艇のモーター成績を表示中。';
   }catch(e){if(request===inlineMotorRequest)status.textContent='モーター情報を取得できませんでした：'+(e.message||'通信エラー');}
  });
