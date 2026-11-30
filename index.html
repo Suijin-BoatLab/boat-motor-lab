@@ -4873,6 +4873,7 @@ function renderRaceResultsSummary(rows,date,venue){
  const host=$('racecardResults');if(!host)return;
  const byRace=new Map((rows||[]).map(x=>[Number(x.race_no),x]));
  const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const raceTimeOf=e=>{const v=e?.race_time??e?.time??e?.result_time??e?.finish_time??e?.resultTime??e?.['レースタイム']??e?.['タイム'];return v===null||v===undefined||String(v).trim()===''?'—':String(v).trim()};
  const cells=Array.from({length:12},(_,i)=>{
   const n=i+1,row=byRace.get(n),raw=row?.source_data||{},payouts=Array.isArray(raw.payouts)?raw.payouts:[];
   const tri=payouts.find(p=>String(p.bet_type??'').toLowerCase()==='trifecta'||String(p.bet_label??'').includes('3連単')||String(p.bet_type??'').includes('3連単'));
@@ -4917,18 +4918,31 @@ function renderDetailedRaceResult(row,date,venue){
   const rankText=Number.isInteger(rank)&&rank>=1&&rank<=6?rank+'着':(e.result_code??'—');
   const crown=rank===1?'♛':rank===2||rank===3?'♛':'';
   const st=e.st_flag||((e.st!==null&&e.st!==undefined)?formatST(e.st):'—');
-  return '<tr><td class="result-rank">'+(crown?'<span class="crown">'+crown+'</span>':'')+safe(rankText)+'</td><td><span class="result-boat '+laneClass(boat)+'">'+safe(boat||'—')+'</span></td><td class="result-racer">'+safe(e.name??'—')+'</td><td>'+safe(e.race_time??'—')+'</td><td>'+safe(e.course??'—')+'</td><td>'+safe(st)+'</td></tr>';
+  return '<tr><td class="result-rank">'+(crown?'<span class="crown">'+crown+'</span>':'')+safe(rankText)+'</td><td><span class="result-boat '+laneClass(boat)+'">'+safe(boat||'—')+'</span></td><td class="result-racer">'+safe(e.name??'—')+'</td><td>'+safe(raceTimeOf(e))+'</td><td>'+safe(e.course??'—')+'</td><td>'+safe(st)+'</td></tr>';
  }).join('');
  const actualStartRows=Array.from({length:6},(_,i)=>{
   const lane=i+1,e=entries.find(x=>Number(x.boat)===lane)||{},course=Number(e.course??e.entry_course??lane),st=e.st_flag||e.st;
   const text=String(st??'').trim().toUpperCase(),isF=/^F|^-/.test(text),num=Number(text.replace(/[FＦ]/g,''));
   const has=st!==null&&st!==undefined&&text!==''&&Number.isFinite(num);
   const x=has?(isF?Math.min(535,530+Math.max(.01,Math.abs(num))*420-25):Math.max(330,Math.min(505,505-num*420))):390;
-  const y=22+(i*37),fills=['#f1f2f3','#222','#d04440','#3979c9','#ffe65a','#4ba892'],inks=['#202124','#fff','#fff','#fff','#202124','#fff'],fill=fills[i],ink=inks[i];
+  const y=29+(i*43),fills=['#f1f2f3','#222','#d04440','#3979c9','#ffe65a','#4ba892'],inks=['#202124','#fff','#fff','#fff','#202124','#fff'],fill=fills[i],ink=inks[i];
   const c=Number.isInteger(course)&&course>=1&&course<=6?course:'—';
-  return '<g><rect x="8" y="'+(y-13)+'" width="38" height="26" rx="5" fill="'+fill+'" stroke="#d6deea"/><text x="27" y="'+(y+5)+'" text-anchor="middle" font-size="16" font-weight="900" fill="'+ink+'">'+lane+'</text><path d="M'+(x-25)+' '+(y-7)+' L'+(x+13)+' '+(y-7)+' L'+(x+25)+' '+y+' L'+(x+13)+' '+(y+7)+' L'+(x-25)+' '+(y+7)+' Z" fill="'+fill+'" stroke="#34445a" stroke-width="1.5"/><text x="'+(x-6)+'" y="'+(y+3.5)+'" text-anchor="middle" font-size="10" font-weight="900" fill="'+ink+'">'+lane+'</text><text x="610" y="'+(y+5)+'" text-anchor="end" font-size="13" font-weight="800" fill="#334155">'+(has?safe(formatST(st)):'—')+'</text></g>';
+  return '<g transform="translate('+x+' '+y+')">'+
+   '<path d="M-58 0 Q-35 -8 -8 -4 T24 -2" fill="none" stroke="#fff" stroke-width="3" opacity=".88"/>'+
+   '<path d="M-52 5 Q-26 1 -4 5 T22 6" fill="none" stroke="#fff" stroke-width="1.6" opacity=".65"/>'+
+   '<rect x="-43" y="-7" width="15" height="14" rx="2" fill="#303943" stroke="#17212c" stroke-width="1"/>'+
+   '<rect x="-40" y="-5" width="8" height="10" rx="1" fill="#aeb9c5"/>'+
+   '<path d="M-29 -8 L22 -8 Q34 -7 45 0 Q34 8 22 8 L-29 8 Q-35 4 -29 -8Z" fill="'+fill+'" stroke="#34445a" stroke-width="1.6"/>'+
+   '<path d="M-23 -6 L18 -6 Q25 -5 31 0 L18 2 L-23 2Z" fill="rgba(255,255,255,.26)"/>'+
+   '<path d="M-5 -8 Q-2 -18 12 -17 Q22 -16 23 -8Z" fill="#26384d" stroke="#17212c" stroke-width="1.2"/>'+
+   '<path d="M-1 -9 Q1 -16 11 -15 Q17 -14 18 -9Z" fill="#b9d8ec" opacity=".9"/>'+
+   '<circle cx="7" cy="-15" r="4.5" fill="'+(i===0?'#f5f5f5':fill)+'" stroke="#26384d" stroke-width="1"/>'+
+   '<path d="M44 0 L52 -3 L47 0 L52 3Z" fill="#fff" opacity=".95"/>'+
+   '<text x="-5" y="4" text-anchor="middle" font-size="10" font-weight="900" fill="'+ink+'">'+lane+'</text>'+
+   '</g>'+
+   '<g><rect x="8" y="'+(y-13)+'" width="34" height="26" rx="5" fill="'+fill+'" stroke="#d6deea"/><text x="25" y="'+(y+5)+'" text-anchor="middle" font-size="15" font-weight="900" fill="'+ink+'">'+lane+'</text><text x="610" y="'+(y+5)+'" text-anchor="end" font-size="13" font-weight="800" fill="#334155">'+(has?safe(formatST(st)):'—')+'</text></g>';
  }).join('');
- const startSvg='<div class="result-start-wrap"><b>実際のスタート情報</b><svg class="result-start-svg" viewBox="0 0 630 250" role="img" aria-label="本番STを反映した6艇のスタート隊形"><rect width="630" height="250" rx="10" fill="#cfe8ff"/>'+Array.from({length:6},(_,i)=>'<path d="M48 '+(37+i*37)+' Q105 '+(27+i*37)+' 160 '+(37+i*37)+' T272 '+(37+i*37)+' T384 '+(37+i*37)+' T496 '+(37+i*37)+'" fill="none" stroke="#fff" stroke-width="2" opacity=".8"/>').join('')+'<line x1="530" y1="7" x2="530" y2="243" stroke="#e34b45" stroke-width="7"/>'+actualStartRows+'</svg><p class="result-note">本番STをもとにした表示です。STが取得できない艇は位置を確定していません。</p></div>';
+ const startSvg='<div class="result-start-wrap"><b>実際のスタート情報</b><svg class="result-start-svg" viewBox="0 0 630 300" role="img" aria-label="本番STを反映した6艇のリアルなスタート隊形"><defs><linearGradient id="raceWaterB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9bc9f3"/><stop offset=".52" stop-color="#d4eaff"/><stop offset="1" stop-color="#8ebde9"/></linearGradient><linearGradient id="raceHullB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".65"/><stop offset=".45" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#163b60" stop-opacity=".25"/></linearGradient></defs><rect width="630" height="300" rx="10" fill="url(#raceWaterB)"/>'+Array.from({length:6},(_,i)=>'<path d="M48 '+(29+i*43)+' Q105 '+(19+i*43)+' 160 '+(29+i*43)+' T272 '+(29+i*43)+' T384 '+(29+i*43)+' T496 '+(29+i*43)+'" fill="none" stroke="#fff" stroke-width="2" opacity=".55"/>').join('')+'<line x1="530" y1="7" x2="530" y2="293" stroke="#e34b45" stroke-width="7"/>'+actualStartRows+'</svg><p class="result-note">本番STをもとにした表示です。STが取得できない艇は位置を確定していません。</p></div>';
  const wind=windLabel(preview.wind_direction_number)||preview.wind_direction||'未取得';
  const weather=weatherLabel(preview.weather_number)||preview.weather||'未取得';
  const windSpeed=preview.wind_speed==null?'未取得':preview.wind_speed+'m/s';
