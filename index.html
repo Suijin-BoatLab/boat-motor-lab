@@ -5421,4 +5421,28 @@ bootScheduleOnce();
 // Independent final startup fallback: run the schedule loader even if another startup handler threw earlier.
 window.addEventListener('load',()=>{if(typeof loadSchedule==='function'&&!window.__bmlScheduleStarted){window.__bmlScheduleStarted=true;loadSchedule();}});
 </script>
+<script>
+/* Independent dashboard startup fallback: recover if the primary inline bootstrap did not run. */
+window.addEventListener('load',function(){
+ setTimeout(function(){
+  var status=document.getElementById('scheduleStatus');
+  if(!status||status.textContent.trim()!=='開催情報を取得しています…')return;
+  try{
+   if(typeof window.loadSchedule==='function'){
+    window.loadSchedule();
+   }else{
+    status.textContent='画面の初期化に失敗しました。ページを再読み込みしてください。';
+   }
+  }catch(error){
+   status.textContent='画面の初期化エラー：'+(error&&error.message?error.message:String(error));
+  }
+ },300);
+});
+window.addEventListener('error',function(event){
+ var status=document.getElementById('scheduleStatus');
+ if(status&&status.textContent.trim()==='開催情報を取得しています…'){
+  status.textContent='画面の起動エラー：'+(event.message||'JavaScriptエラー')+'。再読み込みしてください。';
+ }
+});
+</script>
 </body></html>
