@@ -828,6 +828,13 @@ button{font-weight:700}
   <div id="targetsList"></div>
  </div>
  <div class="panel" style="margin-top:16px">
+  <div class="racecard-heading"><div><h2>検索条件②｜隣接艇の平均ST差</h2><div class="racecard-meta">2→3・3→4・4→5・5→6号艇を比較し、外側の艇が0.060秒以上速いレース</div></div></div>
+  <p class="small muted">直近10走・30日・90日・180日の4期間を同時に比較します。Fスタートは平均から除外し、各期間の有効件数も表示します。データが少ない場合も候補から勝手に除外せず、件数を明示します。</p>
+  <p class="small muted" id="targetStStatus" aria-live="polite">平均STデータを照合します。</p>
+  <div id="targetStSummary"></div>
+  <div id="targetStList"></div>
+ </div>
+ <div class="panel" style="margin-top:16px">
   <div class="racecard-heading"><div><h2>2頭型｜2号艇1着候補</h2><div class="racecard-meta">2号艇の展示・回り足優位 ＋ 3号艇の3コース攻撃率</div></div></div>
   <p class="small muted">暫定条件：2号艇が1号艇より展示タイム・回り足とも0.03秒以上良い／3号艇の過去180日間の3コース攻撃率（まくり＋まくり差し）が15％以上かつ10走以上／3号艇の展示タイム・回り足が2号艇より各0.03秒以上劣る。</p>
   <p class="small muted" id="twoHeadStatus" aria-live="polite">既存データを照合します。</p>
@@ -1878,6 +1885,17 @@ async function renderTargetRaces(){
    .in('racer_registration_no',batch);
   if(!masterError)for(const x of masterRows||[])if(x.racer_class)racerClassByReg.set(String(x.racer_registration_no),String(x.racer_class));
  }
+ // 検索条件②用：対象日の前日までの有効本番STを4期間で集計する。条件①とは独立して失敗を扱う。
+ const stPeriodByReg=new Map();let stPeriodError=null;
+ for(let i=0;i<regList.length;i+=100){
+  const batch=regList.slice(i,i+100);
+  const {data:stRows,error:stError}=await cloudClient.rpc('get_racer_average_st_periods_pre_race',{
+   p_target_date:date,
+   p_registration_numbers:batch
+  });
+  if(stError){stPeriodError=stError.message;break;}
+  for(const x of stRows||[])stPeriodByReg.set(String(x.racer_registration_no),x);
+ }
  // 当日オリジナル展示の保存値を、開催日・場・レース・艇番で照合する。
  let motorExhibitionByRaceLane=new Map();
  const {data:motorRows,error:motorRowsError}=await cloudClient.from('historical_motor_entries')
@@ -1926,6 +1944,47 @@ async function renderTargetRaces(){
  box.querySelectorAll('[data-target-predict]').forEach(b=>b.onclick=()=>{const [v,n]=b.dataset.targetPredict.split('|');$('predictionDate').value=date;$('predictionVenue').value=v;$('predictionRaceNo').value=n;showTab('prediction');});
  box.querySelectorAll('[data-target-card]').forEach(b=>b.onclick=()=>{const [v,n]=b.dataset.targetCard.split('|');homeVenue=v;homeRace=Number(n);renderVenueRaceCards();showTab('racecards');});
  status.textContent='照合完了：出走選手 '+regs.size+'名／取得 '+stats.length+'件／展示進入枠なり '+frameNariConfirmed+'レース／非枠なり除外 '+nonFrameNariExcluded+'レース／展示進入未確認 '+entryUnknown+'レース／1号艇履歴不足 '+unavailable.length+'レース／1号艇逃げ率50％超 '+firstRateOverThreshold+'レース／2〜6号艇コース履歴あり '+attackHistoryAvailable+'艇分・不足 '+attackHistoryMissing+'艇分／攻め手条件未達 '+noAttackRate+'レース／候補 '+rows.length+'レース（差捲率＝差し＋まくり＋まくり差し）';
+ // 検索条件②：隣接する2艇を比較。外側の艇の平均STが0.060秒以上速い場合に該当。
+ const stBox=$('targetStList'),stStatus=$('targetStStatus'),stSummary=$('targetStSummary');
+ const stPeriods=[
+  {key:'10',label:'直近10走',avg:'avg_st_10',count:'st_count_10'},
+  {key:'30',label:'直近30日',avg:'avg_st_30d',count:'st_count_30d'},
+  {key:'90',label:'直近90日',avg:'avg_st_90d',count:'st_count_90d'},
+  {key:'180',label:'直近180日',avg:'avg_st_180d',count:'st_count_180d'}
+ ];
+ const stMatchesByRace=[];
+ if(stPeriodError){
+  stStatus.textContent='平均STの照合に失敗しました：'+stPeriodError+'。検索条件①は通常どおり表示しています。';
+  stSummary.innerHTML='';stBox.innerHTML='';
+ }else{
+  for(const item of racePool){
+   const matches=[];
+   for(let lane=2;lane<=5;lane++){
+    const innerReg=item.laneRegs[lane],outerReg=item.laneRegs[lane+1];
+    const inner=innerReg?stPeriodByReg.get(innerReg):null,outer=outerReg?stPeriodByReg.get(outerReg):null;
+    for(const period of stPeriods){
+     const innerCount=Number(inner?.[period.count]||0),outerCount=Number(outer?.[period.count]||0);
+     const innerAvg=Number(inner?.[period.avg]),outerAvg=Number(outer?.[period.avg]);
+     if(innerCount<1||outerCount<1||!Number.isFinite(innerAvg)||!Number.isFinite(outerAvg))continue;
+     const diff=innerAvg-outerAvg;
+     if(diff>=0.06-0.0000001)matches.push({period:period.label,innerLane:lane,outerLane:lane+1,innerAvg,outerAvg,diff,innerCount,outerCount,smallSample:innerCount<5||outerCount<5});
+    }
+   }
+   if(matches.length)stMatchesByRace.push({...item,matches});
+  }
+  const stSorted=stMatchesByRace.slice().sort((a,b)=>targetSortDescending?cutoffMinutes(b.race)-cutoffMinutes(a.race):cutoffMinutes(a.race)-cutoffMinutes(b.race));
+  const periodCounts=stPeriods.map(p=>({label:p.label,count:stMatchesByRace.filter(r=>r.matches.some(m=>m.period===p.label)).length}));
+  const dataCounts=stPeriods.map(p=>({label:p.label,count:[...stPeriodByReg.values()].filter(x=>Number(x[p.count])>0).length}));
+  stSummary.innerHTML='<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:10px 0">'+periodCounts.map((x,i)=>'<div style="border:1px solid #d5dfec;border-radius:8px;padding:9px;background:#f7f9fc"><b style="display:block;color:#2054b5;font-size:13px">'+x.label+'</b><strong style="font-size:21px">'+x.count+'レース</strong><small style="display:block;color:#718096">データあり '+dataCounts[i].count+'/'+regs.size+'選手</small></div>').join('')+'</div>';
+  stBox.innerHTML=stSorted.length?stSorted.map(r=>{
+   const closed=r.race.closed_at?escapeRaceText(r.race.closed_at.slice(11,16)):'時刻未取得';
+   const detail=r.matches.map(m=>'<div style="display:grid;grid-template-columns:68px minmax(0,1fr);gap:6px;padding:7px 4px;border-bottom:1px solid #e2e8f0"><b style="color:#2054b5">'+m.period+'</b><div><b>'+m.innerLane+'号艇 '+m.innerAvg.toFixed(3)+' → '+m.outerLane+'号艇 '+m.outerAvg.toFixed(3)+'</b><div style="font-size:11px;color:#475569">差 '+m.diff.toFixed(3)+'秒／有効 '+m.innerCount+'走・'+m.outerCount+'走'+(m.smallSample?'　<span style="color:#b45309;font-weight:700">少数データ</span>':'')+'</div></div></div>').join('');
+   return '<section style="margin:10px 0;border:1px solid #cbd8e8;border-radius:6px;overflow:hidden;background:#fff"><div style="background:#2054b5;color:#fff;font-weight:800;font-size:16px;padding:10px 12px">'+escapeRaceText(r.venue)+'　'+r.raceNo+'R</div><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;border-bottom:1px solid #d7e0ec;flex-wrap:wrap"><b style="font-size:15px">'+r.raceNo+'R 締切：'+closed+'</b><div class="racecard-actions" style="margin:0"><button class="btn primary" data-target-predict="'+r.venue+'|'+r.raceNo+'">このレースを予想</button><button class="btn secondary" data-target-card="'+r.venue+'|'+r.raceNo+'">出走表 ›</button></div></div><div style="padding:4px 9px">'+detail+'</div></section>';
+  }).join(''):'<div class="racecard-empty">平均ST差0.060秒以上の候補はありません。期間内の履歴がない選手同士は判定対象外です。</div>';
+  stStatus.textContent='照合完了：候補 '+stMatchesByRace.length+'レース／隣接4ペア×4期間で照合／平均STデータ取得 '+stPeriodByReg.size+'/'+regs.size+'名。';
+ }
+ stBox.querySelectorAll('[data-target-predict]').forEach(b=>b.onclick=()=>{const [v,n]=b.dataset.targetPredict.split('|');$('predictionDate').value=date;$('predictionVenue').value=v;$('predictionRaceNo').value=n;showTab('prediction');});
+ stBox.querySelectorAll('[data-target-card]').forEach(b=>b.onclick=()=>{const [v,n]=b.dataset.targetCard.split('|');homeVenue=v;homeRace=Number(n);renderVenueRaceCards();showTab('racecards');});
  // 2頭型は既存の抽出ロジックとは独立して判定する。
  const twoHeadRows=[],twoHeadMissing={entry:0,stats:0};
  for(const item of racePool){
