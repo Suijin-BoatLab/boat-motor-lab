@@ -3014,7 +3014,7 @@ const APP_VIEW_KEY='boatMotorLab_view_state_v1';
 function readAppViewState(){try{return JSON.parse(localStorage.getItem(APP_VIEW_KEY)||sessionStorage.getItem(APP_VIEW_KEY)||'{}')||{}}catch(_){return {};}}
 function saveAppViewState(extra={}){try{const old=readAppViewState();const next={...old,...extra,scrollY:window.scrollY,updatedAt:Date.now()};const value=JSON.stringify(next);localStorage.setItem(APP_VIEW_KEY,value);sessionStorage.setItem(APP_VIEW_KEY,value);}catch(_){}}
 let appViewRestored=false;
-var homePayload=null,homeVenue='',homeRace=1,motorRequestId=0,officialVenueStatusMap={};
+var homePayload=null,homeVenue='',homeRace=1,motorRequestId=0,officialVenueStatusMap=(window.__bmlOfficialVenueStatusMap&&typeof window.__bmlOfficialVenueStatusMap==='object')?window.__bmlOfficialVenueStatusMap:{};window.__bmlOfficialVenueStatusMap=officialVenueStatusMap;
 let predictionTrialCapture=false;
 const localDate=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
 const savedInitialView=readAppViewState();
@@ -3037,7 +3037,7 @@ $('homePrevDay').onclick=()=>shiftHomeDate(-1);
 $('homeNextDay').onclick=()=>shiftHomeDate(1);
 $('homeToday').onclick=()=>{ $('homeDate').value=localDate();$('homeDateLabel').textContent=$('homeDate').value;loadSchedule(); };
 function shiftHomeDate(days){const input=$('homeDate');const d=new Date((input.value||localDate())+'T12:00:00');d.setDate(d.getDate()+days);input.value=d.toLocaleDateString('sv-SE');$('homeDateLabel').textContent=input.value;loadSchedule();}
-async function loadSchedule(){const requestId=++scheduleRequestId,d=$('homeDate').value,compact=d.replaceAll('-','');$('scheduleStatus').textContent='全国24場の開催情報を取得中…（最大20秒）';const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),15000);try{const r=await fetch('https://boatraceopenapi.github.io/api/v1/'+d.slice(0,4)+'/'+compact+'.json',{cache:'no-store',signal:controller.signal});if(requestId!==scheduleRequestId)return;if(!r.ok)throw Error(r.status===404?'開催データがまだ公開されていないか、開催がありません':'開催情報取得エラー '+r.status);const payload=await r.json();if(requestId!==scheduleRequestId)return;if(!payload?.programs?.stadiums)throw Error('開催データの形式が想定と異なります');homePayload=payload;officialVenueStatusMap={};renderVenues();loadOfficialVenueStatus(d).then(()=>{if(requestId===scheduleRequestId)renderVenues();});if(requestId!==scheduleRequestId)return;const st=homePayload?.programs?.stadiums||{};const first=venues.find(v=>Object.keys(st[String(venueCodes[v])] ?.races||{}).length>0);const saved=readAppViewState();
+async function loadSchedule(){const requestId=++scheduleRequestId,d=$('homeDate').value,compact=d.replaceAll('-','');$('scheduleStatus').textContent='全国24場の開催情報を取得中…（最大20秒）';const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),15000);try{const r=await fetch('https://boatraceopenapi.github.io/api/v1/'+d.slice(0,4)+'/'+compact+'.json',{cache:'no-store',signal:controller.signal});if(requestId!==scheduleRequestId)return;if(!r.ok)throw Error(r.status===404?'開催データがまだ公開されていないか、開催がありません':'開催情報取得エラー '+r.status);const payload=await r.json();if(requestId!==scheduleRequestId)return;if(!payload?.programs?.stadiums)throw Error('開催データの形式が想定と異なります');homePayload=payload;officialVenueStatusMap={};window.__bmlOfficialVenueStatusMap=officialVenueStatusMap;renderVenues();loadOfficialVenueStatus(d).then(()=>{if(requestId===scheduleRequestId)renderVenues();});if(requestId!==scheduleRequestId)return;const st=homePayload?.programs?.stadiums||{};const first=venues.find(v=>Object.keys(st[String(venueCodes[v])] ?.races||{}).length>0);const saved=readAppViewState();
 if(savedInitialTab==='racecards'){
  const preferredVenue=venues.includes(saved.venue)&&Object.keys(st[String(venueCodes[saved.venue])] ?.races||{}).length>0?saved.venue:first;
  if(preferredVenue){
@@ -3065,7 +3065,7 @@ if(savedInitialTab==='racecards'){
 $('scheduleStatus').textContent=d+' の開催情報';
 const y=Number(saved.scrollY);
 if(Number.isFinite(y)&&y>0)setTimeout(()=>window.scrollTo(0,y),180);
-}catch(e){if(requestId!==scheduleRequestId)return;homePayload=null;homeVenue='';renderVenues();$('selectedVenueTitle').textContent='開催情報を表示できません';$('racePills').innerHTML='';$('raceMotorCards').innerHTML='';$('selectedRaceTitle').textContent='6艇のモーター機力比較';$('raceAnalysisStatus').textContent='開催情報を取得できません。';$('scheduleStatus').textContent=(e.name==='AbortError'?'開催情報の取得が15秒以内に完了しませんでした。通信先APIまたは通信環境を確認してください':(e.message||'不明なエラー'))+'。再読み込みしてください。';}finally{clearTimeout(timeout);}}
+}catch(e){if(requestId!==scheduleRequestId)return;homePayload=null;homeVenue='';try{renderVenues();}catch(renderError){console.error('schedule recovery render failed',renderError);const grid=$('venueGrid');if(grid)grid.innerHTML='';}$('selectedVenueTitle').textContent='開催情報を表示できません';$('racePills').innerHTML='';$('raceMotorCards').innerHTML='';$('selectedRaceTitle').textContent='6艇のモーター機力比較';$('raceAnalysisStatus').textContent='開催情報を取得できません。';$('scheduleStatus').textContent=(e.name==='AbortError'?'開催情報の取得が15秒以内に完了しませんでした。通信先APIまたは通信環境を確認してください':(e.message||'不明なエラー'))+'。再読み込みしてください。';}finally{clearTimeout(timeout);}}
 // Start the venue schedule as soon as its loader is defined. This prevents unrelated later startup code from leaving the initial loading placeholder on screen.
 let scheduleBootStarted=false;
 function bootScheduleOnce(){if(scheduleBootStarted||window.__bmlScheduleStarted)return;scheduleBootStarted=true;window.__bmlScheduleStarted=true;window.__bmlScheduleStartedAt=Date.now();loadSchedule();}
@@ -3092,11 +3092,15 @@ function getVenueLiveRace(racesForVenue,date,now=new Date()){
  return entries.find(x=>x.cutoff.getTime()>now.getTime())||null;
 }
 async function loadOfficialVenueStatus(date){
- officialVenueStatusMap={};
+ officialVenueStatusMap={};window.__bmlOfficialVenueStatusMap=officialVenueStatusMap;
  try{const url=SUPABASE_URL+'/rest/v1/official_venue_status?race_date=eq.'+encodeURIComponent(date)+'&select=venue_code,venue_name,status,status_detail,official_updated_at,checked_at';const r=await fetch(url,{cache:'no-store',headers:{apikey:SUPABASE_PUBLISHABLE_KEY}});if(!r.ok)throw new Error('公式開催状況の取得に失敗しました（'+r.status+'）');const rows=await r.json();for(const x of rows||[])officialVenueStatusMap[String(x.venue_code)]=x;}catch(e){console.warn('official venue status',e);}
 }
 function getVenueOfficialStatus(data,venue){
- const official=officialVenueStatusMap[String(venueCodes[venue])];if(official)return official;
+ // Guard the optional official-status cache: it must never prevent the base 24-venue schedule from rendering.
+ const statusMap=(typeof officialVenueStatusMap!=='undefined'&&officialVenueStatusMap&&typeof officialVenueStatusMap==='object')?officialVenueStatusMap:((window.__bmlOfficialVenueStatusMap&&typeof window.__bmlOfficialVenueStatusMap==='object')?window.__bmlOfficialVenueStatusMap:{});
+ const codeMap=(typeof venueCodes!=='undefined'&&venueCodes&&typeof venueCodes==='object')?venueCodes:{};
+ const code=codeMap[venue];
+ const official=code!==undefined?statusMap[String(code)]:null;if(official)return official;
  const labels=Object.values(data?.races||{}).map(r=>String(r?.day_number_source||'').trim());
  const label=labels.find(x=>/中止|順延/.test(x));
  return label?{status:/以降中止|途中中止/.test(label)?'一部中止':/順延/.test(label)?'順延':'開催中止',status_detail:label}:null;
