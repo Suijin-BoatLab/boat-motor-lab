@@ -1828,7 +1828,7 @@ async function renderTargetRaces(){
  const box=$('targetsList'),status=$('targetsStatus');
  if(!homePayload?.programs?.stadiums){status.textContent='先に開催一覧で開催情報を更新してください。';box.innerHTML='';return;}
  if(!cloudClient){status.textContent='集計データベースに接続できません。通信状態を確認して「再読み込み」をお試しください。';box.innerHTML='';return;}
- const racePool=[];
+ const racePool=[],stRacePool=[];
  const regs=new Set();
  let nonFrameNariExcluded=0,entryUnknown=0,frameNariConfirmed=0;
  for(const venue of venues){
@@ -1856,9 +1856,11 @@ async function renderTargetRaces(){
    // Only exclude when all six exhibition courses form a valid 1-6 permutation
    // and at least one boat is explicitly outside its lane. Partial/malformed data is unknown.
    const isExplicitNonFrameNari=isValidCoursePermutation&&previewCourses.some((course,i)=>course!==i+1);
+   const raceItem={venue,raceNo:Number(raceNo),race,laneRegs,frameNariConfirmed:isValidCoursePermutation};
+   stRacePool.push(raceItem);
    if(isExplicitNonFrameNari){nonFrameNariExcluded++;continue;}
    if(isValidCoursePermutation)frameNariConfirmed++;else entryUnknown++;
-   racePool.push({venue,raceNo:Number(raceNo),race,laneRegs,frameNariConfirmed:isValidCoursePermutation});
+   racePool.push(raceItem);
   }
  }
  if(!regs.size){status.textContent='開催データから選手登録番号を取得できません。開催情報を更新してください。';box.innerHTML='';return;}
@@ -1957,7 +1959,7 @@ async function renderTargetRaces(){
   stStatus.textContent='平均STの照合に失敗しました：'+stPeriodError+'。検索条件①は通常どおり表示しています。';
   stSummary.innerHTML='';stBox.innerHTML='';
  }else{
-  for(const item of racePool){
+  for(const item of stRacePool){
    const matches=[];
    for(let lane=2;lane<=5;lane++){
     const innerReg=item.laneRegs[lane],outerReg=item.laneRegs[lane+1];
