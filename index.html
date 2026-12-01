@@ -1911,7 +1911,7 @@ async function renderTargetRaces(){
  box.innerHTML=sortedRows.length?sortedRows.map(r=>{
   const preview=r.race.preview?.racers||{},lanes=[1,...new Set(r.attacks.map(a=>a.lane))];
   const boatRows=lanes.map(lane=>{
-   const p=r.race.racers?.[String(lane)]||{},reg=String(p.number??p.registration_number??'—'),name=p.name??p.racer_name??'選手情報なし',grade=racerClassByReg.get(reg)||p.class||p.racer_class||'—',course=preview[String(lane)]?.course_number??'—';
+   const p=r.race.racers?.[String(lane)]||{},reg=String(p.number??p.registration_number??'—'),name=p.name??p.racer_name??'選手情報なし',grade=(()=>{const c=String(racerClassByReg.get(reg)||p.class||p.racer_class||'');return ({'1':'A1','2':'A2','3':'B1','4':'B2'})[c]||c||'—';})(),course=preview[String(lane)]?.course_number??'—';
    const rateText=lane===1?'逃げ率 '+r.firstRate.toFixed(1)+'%（'+r.firstCount+'/'+r.firstStarts+'走）':r.attacks.filter(a=>a.lane===lane).map(a=>a.method+' '+a.rate.toFixed(1)+'%（'+a.count+'/'+a.starts+'走）').join(' ／ ');
    return '<tr><td style="font-weight:800;text-align:center">'+lane+'</td><td>'+escapeRaceText(reg)+'</td><td style="font-weight:700">'+escapeRaceText(name)+'</td><td>'+escapeRaceText(grade)+'</td><td>'+rateText+'</td><td>'+escapeRaceText(course)+'</td></tr>';
   }).join('');
