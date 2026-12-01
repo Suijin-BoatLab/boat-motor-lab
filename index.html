@@ -904,7 +904,16 @@ button{font-weight:700}
 </section>
 
 <section id="backtest" class="hidden">
- <h1>予測バックテスト</h1>
+ <h1>検証</h1>
+ <div class="panel" id="outerTrialPanel">
+  <h2>外側艇の逆転狙い・自動検証</h2>
+  <p class="muted small">候補を自動保存し、レース結果・3連単払戻と照合します。購入想定は1点100円です。</p>
+  <div class="actions"><button class="btn primary" id="outerTrialCheck">未照合の結果を取得・照合</button><button class="btn secondary" id="outerTrialRefresh">履歴を更新</button></div>
+  <p class="muted small" id="outerTrialStatus" aria-live="polite">ログイン後に候補と検証履歴を表示します。</p>
+  <div class="venue-grid" id="outerTrialSummary"></div>
+  <div id="outerTrialList"></div>
+ </div>
+ <h2>予測バックテスト</h2>
  <p class="muted small">過去の履歴だけを使って当時の予測スコアを再計算し、実際の着順と照合します。未来のデータは計算に含めません。</p>
  <div class="panel">
   <h2>検証する期間（最大14日間）</h2>
@@ -1250,7 +1259,75 @@ $('racerMasterSearchBtn')?.addEventListener('click',()=>loadRacerMaster(0));
 $('racerMasterRefresh')?.addEventListener('click',()=>{$('racerMasterSearch').value='';$('racerMasterReg').value='';$('racerMasterGrade').value='';$('racerMasterBranch').value='';$('racerMasterList').innerHTML='';$('racerMasterDetail').classList.add('hidden');$('racerMasterStatus').textContent='選手名または登録番号を入力して検索してください。';});
 $('racerMasterSearch')?.addEventListener('keydown',e=>{if(e.key==='Enter')loadRacerMaster(0);});
 $('racerMasterReg')?.addEventListener('keydown',e=>{if(e.key==='Enter')loadRacerMaster(0);});
-function showTab(tab){document.querySelectorAll('main section').forEach(s=>s.classList.toggle('hidden',s.id!==tab));const navTab=tab==='racecards'?'home':tab;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===navTab));const nav=document.querySelector('header nav'),activeNav=nav?.querySelector('button[data-tab="'+navTab+'"]');if(nav&&activeNav){const targetLeft=Math.max(0,activeNav.offsetLeft-(nav.clientWidth-activeNav.offsetWidth)/2);nav.scrollTo({left:targetLeft,behavior:'smooth'});}if(tab==='history')renderHistory();if(tab==='fHistory')renderFHistory();if(tab==='shobugake')renderShobugake();if(tab==='backtest')loadBacktestRuns();if(tab==='backup')loadRacerMaster();if(tab==='targets')renderTargetRaces();if(tab==='analysis'){renderAnalysis();loadHistoricalMotorHistory();}if(tab==='backup'){$('backupCount').textContent=races.length+'レース';updateBackupStatus();const notice=$('storageRecoveryNotice');if(notice)notice.classList.toggle('hidden',!startupStorageIssue);}saveAppViewState({tab,venue:homeVenue,race:homeRace,date:$('homeDate')?.value||localDate()});window.scrollTo(0,0)}
+function showTab(tab){document.querySelectorAll('main section').forEach(s=>s.classList.toggle('hidden',s.id!==tab));const navTab=tab==='racecards'?'home':tab;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===navTab));const nav=document.querySelector('header nav'),activeNav=nav?.querySelector('button[data-tab="'+navTab+'"]');if(nav&&activeNav){const targetLeft=Math.max(0,activeNav.offsetLeft-(nav.clientWidth-activeNav.offsetWidth)/2);nav.scrollTo({left:targetLeft,behavior:'smooth'});}if(tab==='history')renderHistory();if(tab==='fHistory')renderFHistory();if(tab==='shobugake')renderShobugake();if(tab==='backtest'){loadBacktestRuns();loadOuterTrialHistory();}if(tab==='backup')loadRacerMaster();if(tab==='targets')renderTargetRaces();if(tab==='analysis'){renderAnalysis();loadHistoricalMotorHistory();}if(tab==='backup'){$('backupCount').textContent=races.length+'レース';updateBackupStatus();const notice=$('storageRecoveryNotice');if(notice)notice.classList.toggle('hidden',!startupStorageIssue);}saveAppViewState({tab,venue:homeVenue,race:homeRace,date:$('homeDate')?.value||localDate()});window.scrollTo(0,0)}
+function outerTrialCombos(matches){
+ const combos=new Set();
+ for(const m of matches||[]){
+  const target=Number(m.lane);
+  for(let winner=target+1;winner<=6;winner++)for(let other=1;other<=6;other++){
+   if(other===winner||other===target)continue;
+   combos.add(winner+'-'+target+'-'+other);combos.add(winner+'-'+other+'-'+target);
+  }
+ }
+ return [...combos].sort();
+}
+async function saveOuterTrialCandidates(date,rows){
+ if(!cloudClient||!cloudUser||!rows?.length)return {saved:0};
+ const payload=rows.map(r=>({user_id:cloudUser.id,race_date:date,venue_code:venues.indexOf(r.venue)+1,venue_name:r.venue,race_no:r.raceNo,condition_snapshot:{version:'outer_start_v1',rule:'adjacent_lane_avg_st_difference_gte_0.06',history_days:180,exclude_f:true,matches:r.matches},bet_combinations:outerTrialCombos(r.matches),unit_stake_yen:100}));
+ const {data,error}=await cloudClient.from('outer_start_reversal_trials').upsert(payload,{onConflict:'user_id,race_date,venue_code,race_no',ignoreDuplicates:true}).select('id');
+ if(error)throw error;return {saved:data?.length||0};
+}
+function normalizeTrifectaCombo(v){const digits=String(v??'').replace(/[^1-6]/g,'');return digits.length===3?digits.split('').join('-'):'';}
+async function loadOuterTrialHistory(){
+ const status=$('outerTrialStatus'),summary=$('outerTrialSummary'),list=$('outerTrialList');
+ if(!cloudClient||!cloudUser){status.textContent='検証履歴を見るには「保存・設定」からログインしてください。';summary.innerHTML='';list.innerHTML='';return;}
+ status.textContent='検証履歴を読み込んでいます…';
+ const {data,error}=await cloudClient.from('outer_start_reversal_trials').select('*').eq('user_id',cloudUser.id).order('race_date',{ascending:false}).order('venue_code').order('race_no').limit(500);
+ if(error){status.textContent='履歴を読み込めません：'+error.message;return;}
+ const rows=data||[],checked=rows.filter(x=>x.result_status==='checked'),pending=rows.filter(x=>x.result_status==='pending'),hits=checked.filter(x=>(x.hit_combinations||[]).length>0);
+ const investment=checked.reduce((s,x)=>s+Number(x.investment_yen||0),0),returned=checked.reduce((s,x)=>s+Number(x.returned_yen||0),0);
+ const pct=checked.length?(hits.length/checked.length*100).toFixed(1)+'%':'—',roi=investment?(returned/investment*100).toFixed(1)+'%':'—';
+ summary.innerHTML=[['候補レース',rows.length+'レース'],['結果照合済み',checked.length+'レース'],['買い目的中率',pct],['回収率',roi],['投資想定',investment.toLocaleString()+'円'],['払戻想定',returned.toLocaleString()+'円']].map(x=>'<div class="panel"><b>'+x[0]+'</b><h2>'+x[1]+'</h2></div>').join('');
+ list.innerHTML=rows.length?rows.map(x=>{
+  const matches=Array.isArray(x.condition_snapshot?.matches)?x.condition_snapshot.matches:[];
+  const condition=matches.map(m=>m.lane+'号艇（ST差 '+Number(m.diff).toFixed(2)+'秒）').join('／');
+  const label=x.result_status==='checked'?'照合済み':x.result_status==='cancelled'?'中止':x.result_status==='no_result'?'結果未公開':'結果待ち';
+  return '<article class="panel"><div class="racecard-heading"><h3>'+escapeRaceText(x.race_date)+' '+escapeRaceText(x.venue_name)+' '+x.race_no+'R</h3><span class="tag">'+label+'</span></div><p>'+escapeRaceText(condition)+'</p><p class="small">買い目 '+(x.bet_combinations||[]).length+'点／投資想定 '+Number(x.investment_yen||((x.bet_combinations||[]).length*100)).toLocaleString()+'円</p>'+(x.result_status==='checked'?'<p>実際の3連単：<b>'+escapeRaceText(x.actual_order||'—')+'</b>／的中 '+(x.hit_combinations||[]).length+'点／払戻 '+Number(x.returned_yen||0).toLocaleString()+'円</p>':'')+'</article>';
+ }).join(''):'<div class="racecard-empty">候補はまだ保存されていません。「狙い目レース」を開くと条件一致レースを自動保存します。</div>';
+ status.textContent='候補 '+rows.length+'レース／結果待ち '+pending.length+'レース／照合済み '+checked.length+'レース（最大500件）';
+}
+async function checkOuterTrialResults(){
+ const btn=$('outerTrialCheck'),status=$('outerTrialStatus');
+ if(!cloudClient||!cloudUser){status.textContent='結果照合にはログインが必要です。';return;}if(btn.disabled)return;
+ btn.disabled=true;status.textContent='未照合レースの結果を取得しています…';
+ try{
+  const {data:pending,error}=await cloudClient.from('outer_start_reversal_trials').select('id,race_date,venue_code,race_no,bet_combinations').eq('user_id',cloudUser.id).eq('result_status','pending').order('race_date').limit(100);
+  if(error)throw error;let done=0,waiting=0,failed=0;
+  for(const t of pending||[]){
+   try{
+    const {data:sync,error:syncError}=await cloudClient.functions.invoke('sync-race-results',{body:{date:t.race_date,venue_code:Number(t.venue_code),race_no:Number(t.race_no)}});
+    if(syncError||sync?.error){waiting++;continue;}
+    const {data:result,error:readError}=await cloudClient.from('race_payout_results').select('source_data').eq('user_id',cloudUser.id).eq('race_date',t.race_date).eq('venue_code',t.venue_code).eq('race_no',t.race_no).maybeSingle();
+    if(readError||!result?.source_data){waiting++;continue;}
+    const entries=Array.isArray(result.source_data.entries)?result.source_data.entries:[];
+    const ordered=entries.filter(e=>Number(e.rank)>=1&&Number(e.rank)<=6).sort((a,b)=>Number(a.rank)-Number(b.rank));
+    if(ordered.length<3){waiting++;continue;}
+    const actual=ordered.slice(0,3).map(e=>Number(e.boat)).join('-');
+    const payouts=Array.isArray(result.source_data.payouts)?result.source_data.payouts:[];
+    const trifecta=payouts.filter(p=>String(p.bet_type||'').toLowerCase()==='trifecta'||String(p.bet_label||'').includes('3連単'));
+    const hit=(t.bet_combinations||[]).filter(c=>normalizeTrifectaCombo(c)===actual);
+    const payout=trifecta.find(p=>normalizeTrifectaCombo(p.combo??p.combination)===actual);
+    const returned=hit.length?Math.round(Number(String(payout?.amount??0).replace(/[^0-9]/g,''))):0,investment=(t.bet_combinations||[]).length*100;
+    const {error:updateError}=await cloudClient.from('outer_start_reversal_trials').update({result_status:'checked',actual_order:actual,hit_combinations:hit,payout_yen:returned,investment_yen:investment,returned_yen:returned,checked_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',t.id).eq('user_id',cloudUser.id);
+    if(updateError)throw updateError;done++;
+   }catch(e){failed++;}
+  }
+  await loadOuterTrialHistory();status.textContent='照合完了：新規照合 '+done+'レース／結果待ち '+waiting+'レース／取得エラー '+failed+'レース。';
+ }catch(e){status.textContent='結果照合に失敗しました：'+(e?.message||String(e));}
+ finally{btn.disabled=false;}
+}
+$('outerTrialCheck')?.addEventListener('click',checkOuterTrialResults);
+$('outerTrialRefresh')?.addEventListener('click',loadOuterTrialHistory);
 async function loadBacktestRuns(){
  const box=$('backtestRuns');if(!box)return;
  if(!cloudClient||!cloudUser){box.textContent='検証履歴を見るにはログインしてください。';return}
@@ -1966,7 +2043,11 @@ async function renderTargetRaces(){
  }).join(''):'<div class="racecard-empty">平均ST差0.06秒以上の条件に一致するレースはありません。平均ST履歴がない選手を含むレースは判定対象外です。</div>';
  outerBox.querySelectorAll('[data-outer-predict]').forEach(b=>b.onclick=()=>{const [v,n]=b.dataset.outerPredict.split('|');$('predictionDate').value=date;$('predictionVenue').value=v;$('predictionRaceNo').value=n;showTab('prediction');});
  outerBox.querySelectorAll('[data-outer-card]').forEach(b=>b.onclick=()=>{const [v,n]=b.dataset.outerCard.split('|');homeVenue=v;homeRace=Number(n);renderVenueRaceCards();showTab('racecards');});
- outerStatus.textContent='照合完了：平均ST履歴 '+outerStats.length+'件／候補 '+outerRows.length+'レース。Fは平均STから除外。';
+ if(cloudUser&&outerRows.length){
+  try{const saved=await saveOuterTrialCandidates(date,outerRows);outerStatus.textContent='照合完了：平均ST履歴 '+outerStats.length+'件／候補 '+outerRows.length+'レース。検証履歴へ自動保存（新規 '+saved.saved+'レース）。Fは平均STから除外。';}
+  catch(e){outerStatus.textContent='照合完了：候補 '+outerRows.length+'レース。検証履歴への保存に失敗：'+(e?.message||String(e));}
+ }else{outerStatus.textContent='照合完了：平均ST履歴 '+outerStats.length+'件／候補 '+outerRows.length+'レース。'+(cloudUser?'':'ログインすると検証履歴に自動保存されます。')+' Fは平均STから除外。';}
+
  const collectBtn=$('collectTwoHeadData');
  collectBtn.disabled=!cloudClient||!cloudUser||racePool.length===0;
  collectBtn.onclick=async()=>{
