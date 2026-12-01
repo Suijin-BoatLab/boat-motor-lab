@@ -823,7 +823,7 @@ button{font-weight:700}
  <h1>狙い目レース</h1>
  <p class="muted small">選手個人のコース別決まり手率から、第1条件に一致するレースを全国24場から抽出します。</p>
  <div class="panel">
-  <div class="racecard-heading"><div><h2>候補レース一覧</h2><div class="racecard-meta">1号艇の逃げ率50％以下 ＋ 2〜6号艇の差率（差し＋まくり差し）・捲率（まくり）のいずれか20％以上</div></div><div class="actions" style="margin:0;gap:7px"><button class="btn secondary" id="sortTargets" type="button">締切が早い順</button><button class="btn secondary" id="refreshTargets">候補を更新</button></div></div>
+  <div class="racecard-heading"><div><h2>候補レース一覧</h2><div class="racecard-meta">1号艇の逃げ率50％以下 ＋ 2〜6号艇の差捲率（差し＋まくり＋まくり差し）20％以上</div></div><div class="actions" style="margin:0;gap:7px"><button class="btn secondary" id="sortTargets" type="button">締切が早い順</button><button class="btn secondary" id="refreshTargets">候補を更新</button></div></div>
   <p class="small muted" id="targetsStatus" aria-live="polite">開催情報を読み込んでいます。</p>
   <div id="targetsList"></div>
  </div>
@@ -834,7 +834,7 @@ button{font-weight:700}
   <div class="actions"><button class="btn secondary" id="collectTwoHeadData" type="button">不足レースの展示・回り足データを取得</button></div>
   <div id="twoHeadList"></div>
  </div>
- <div class="notice">率は対象日の前日までの過去6か月間を対象に、選手本人の実際の進入コース別に算出しています。対象日当日の結果は含みません。差率は差し＋まくり差し、捲率はまくりとして集計します（ボートレース日和の決まり手検索方式に合わせています）。抽出時は枠なりを前提とし、直前情報の展示進入6艇分が揃い、1〜6コースの有効な組み合わせで枠なり以外と確認できたレースは除外します。展示進入は本番進入と異なる場合があります。展示進入未取得のレースは枠なり未確認として暫定判定します。履歴がない選手・コースは判定対象外です。表示率の横に分子／出走数を表示します。</div>
+ <div class="notice">率は対象日の前日までの過去6か月間を対象に、選手本人の実際の進入コース別に算出しています。対象日当日の結果は含みません。差捲率は差し＋まくり＋まくり差しの合計を出走数で割って集計します（穴レース検索の差捲率に合わせています）。抽出時は枠なりを前提とし、直前情報の展示進入6艇分が揃い、1〜6コースの有効な組み合わせで枠なり以外と確認できたレースは除外します。展示進入は本番進入と異なる場合があります。展示進入未取得のレースは枠なり未確認として暫定判定します。履歴がない選手・コースは判定対象外です。表示率の横に分子／出走数を表示します。</div>
 </section>
 <section id="prediction" class="hidden">
  <div class="racecard-toolbar"><button class="btn secondary" id="predictionBackToSchedule">← 開催一覧へ戻る</button><span class="muted small">予想システム</span></div>
@@ -1890,8 +1890,8 @@ async function renderTargetRaces(){
    if(!x||Number(x.course_starts)<=0){attackHistoryMissing++;continue;}
    attackHistoryAvailable++;
    const starts=Number(x.course_starts);
-   // ボートレース日和方式：差率には差し＋まくり差しを合算し、捲率はまくり単独で判定。
-   const vals=[['差率',Number(x.sashi_count||0)+Number(x.makuri_sashi_count||0)],['捲率',Number(x.makuri_count||0)]];
+   // ボートレース日和の穴レース検索に合わせ、差し・まくり・まくり差しを合算した差捲率で判定。
+   const vals=[['差捲率',Number(x.sashi_count||0)+Number(x.makuri_count||0)+Number(x.makuri_sashi_count||0)]];
    for(const [method,count] of vals){const rate=starts>0?count/starts*100:NaN;if(Number.isFinite(rate)&&count/starts>=0.2)attacks.push({lane,name:x.racer_name||'選手',method,rate,count,starts});}
   }
   if(attacks.length)rows.push({...item,firstRate,firstCount:firstNige,firstStarts,attacks});else noAttackRate++;
@@ -1916,7 +1916,7 @@ async function renderTargetRaces(){
  $('sortTargets')?.addEventListener('click',()=>{targetSortDescending=!targetSortDescending;renderTargetRaces();});
  box.querySelectorAll('[data-target-predict]').forEach(b=>b.onclick=()=>{const [v,n]=b.dataset.targetPredict.split('|');$('predictionDate').value=date;$('predictionVenue').value=v;$('predictionRaceNo').value=n;showTab('prediction');});
  box.querySelectorAll('[data-target-card]').forEach(b=>b.onclick=()=>{const [v,n]=b.dataset.targetCard.split('|');homeVenue=v;homeRace=Number(n);renderVenueRaceCards();showTab('racecards');});
- status.textContent='照合完了：出走選手 '+regs.size+'名／取得 '+stats.length+'件／展示進入枠なり '+frameNariConfirmed+'レース／非枠なり除外 '+nonFrameNariExcluded+'レース／展示進入未確認 '+entryUnknown+'レース／1号艇履歴不足 '+unavailable.length+'レース／1号艇逃げ率50％超 '+firstRateOverThreshold+'レース／2〜6号艇コース履歴あり '+attackHistoryAvailable+'艇分・不足 '+attackHistoryMissing+'艇分／攻め手条件未達 '+noAttackRate+'レース／候補 '+rows.length+'レース（差率＝差し＋まくり差し）';
+ status.textContent='照合完了：出走選手 '+regs.size+'名／取得 '+stats.length+'件／展示進入枠なり '+frameNariConfirmed+'レース／非枠なり除外 '+nonFrameNariExcluded+'レース／展示進入未確認 '+entryUnknown+'レース／1号艇履歴不足 '+unavailable.length+'レース／1号艇逃げ率50％超 '+firstRateOverThreshold+'レース／2〜6号艇コース履歴あり '+attackHistoryAvailable+'艇分・不足 '+attackHistoryMissing+'艇分／攻め手条件未達 '+noAttackRate+'レース／候補 '+rows.length+'レース（差捲率＝差し＋まくり＋まくり差し）';
  // 2頭型は既存の抽出ロジックとは独立して判定する。
  const twoHeadRows=[],twoHeadMissing={entry:0,stats:0};
  for(const item of racePool){
