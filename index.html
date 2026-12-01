@@ -1515,6 +1515,7 @@ button{font-weight:700}
 <footer>BOAT MOTOR LAB v20 · レース別機力分析 / データは入力者の確認を前提とした分析用記録です</footer>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+var scheduleRequestId=0;
 const venues=['桐生','戸田','江戸川','平和島','多摩川','浜名湖','蒲郡','常滑','津','三国','びわこ','住之江','尼崎','鳴門','丸亀','児島','宮島','徳山','下関','若松','芦屋','福岡','唐津','大村'];
 const $=id=>document.getElementById(id);
 // Early boot diagnostic: if this text remains unchanged, this deployed HTML's scripts did not execute.
@@ -3013,7 +3014,7 @@ const APP_VIEW_KEY='boatMotorLab_view_state_v1';
 function readAppViewState(){try{return JSON.parse(localStorage.getItem(APP_VIEW_KEY)||sessionStorage.getItem(APP_VIEW_KEY)||'{}')||{}}catch(_){return {};}}
 function saveAppViewState(extra={}){try{const old=readAppViewState();const next={...old,...extra,scrollY:window.scrollY,updatedAt:Date.now()};const value=JSON.stringify(next);localStorage.setItem(APP_VIEW_KEY,value);sessionStorage.setItem(APP_VIEW_KEY,value);}catch(_){}}
 let appViewRestored=false;
-let homePayload=null,homeVenue='',homeRace=1,scheduleRequestId=0,motorRequestId=0,officialVenueStatusMap={};
+let homePayload=null,homeVenue='',homeRace=1,motorRequestId=0,officialVenueStatusMap={};
 let predictionTrialCapture=false;
 const localDate=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
 const savedInitialView=readAppViewState();
