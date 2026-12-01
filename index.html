@@ -1896,7 +1896,7 @@ async function renderTargetRaces(){
   }
   if(attacks.length)rows.push({...item,firstRate,firstCount:firstNige,firstStarts,attacks});else noAttackRate++;
  }
- const cutoffMinutes=r=>{const t=String(r.race.closed_at||'').slice(11,16),m=t.match(/^(\\d{1,2}):(\\d{2})$/);return m?Number(m[1])*60+Number(m[2]):9999;};
+ const cutoffMinutes=r=>{const t=String(r.race.closed_at||'').slice(11,16),m=t.match(/^(\d{1,2}):(\d{2})$/);return m?Number(m[1])*60+Number(m[2]):9999;};
  const sortedRows=rows.slice().sort((a,b)=>targetSortDescending?cutoffMinutes(b)-cutoffMinutes(a):cutoffMinutes(a)-cutoffMinutes(b));
  const venueGroups=[...new Set(sortedRows.map(r=>r.venue))].map(v=>({venue:v,items:sortedRows.filter(r=>r.venue===v)}));
  box.innerHTML=sortedRows.length?venueGroups.map(group=>{
@@ -1912,6 +1912,7 @@ async function renderTargetRaces(){
   }).join('');
   return '<section style="margin:12px 0;border:1px solid #cbd8e8;border-radius:4px;overflow:hidden"><div style="background:#2054b5;color:#fff;font-weight:800;font-size:17px;padding:10px 12px">'+escapeRaceText(group.venue)+'</div>'+raceHtml+'</section>';
  }).join(''):'<div class="racecard-empty">設定した2条件を両方満たすレースはありません。履歴不足のレースは候補に含めず、判定保留として集計しています。</div>';
+ $('sortTargets').textContent=targetSortDescending?'締切が遅い順':'締切が早い順';
  $('sortTargets')?.addEventListener('click',()=>{targetSortDescending=!targetSortDescending;renderTargetRaces();});
  box.querySelectorAll('[data-target-predict]').forEach(b=>b.onclick=()=>{const [v,n]=b.dataset.targetPredict.split('|');$('predictionDate').value=date;$('predictionVenue').value=v;$('predictionRaceNo').value=n;showTab('prediction');});
  box.querySelectorAll('[data-target-card]').forEach(b=>b.onclick=()=>{const [v,n]=b.dataset.targetCard.split('|');homeVenue=v;homeRace=Number(n);renderVenueRaceCards();showTab('racecards');});
