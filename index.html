@@ -1372,11 +1372,11 @@ button{font-weight:700}
  <div class="notice">率は対象日の前日までの過去6か月間を対象に、選手本人の実際の進入コース別に算出しています。対象日当日の結果は含みません。抽出時は枠なりを前提とし、直前情報の展示進入6艇分が揃い、1〜6コースの有効な組み合わせで枠なり以外と確認できたレースは除外します。展示進入は本番進入と異なる場合があります。展示進入未取得のレースは枠なり未確認として暫定判定します。履歴がない選手・コースは判定対象外です。表示率の横に分子／出走数を表示します。</div>
 </section>
 <section id="racePredictionWorkspace" class="hidden">
- <div class="racecard-toolbar"><button class="btn secondary" id="predictionBackToSchedule">← 開催一覧へ戻る</button><span class="muted small">予想システム</span></div>
- <h1>レース予想</h1>
+ <div class="racecard-toolbar"><button class="btn secondary" id="predictionBackToSchedule">← 戻る</button><span class="muted small">レース別ワークスペース</span></div>
+ <h1 id="racePredictionWorkspaceTitle">レース予想</h1>
  <p class="muted small">当日データと過去履歴を照合し、狙いコース・展開材料・6艇の評価をまとめます。データ不足の項目は無理に判定しません。</p>
  <div class="panel">
-  <h2>予想するレース</h2>
+  <h2>アプリ側の分析・予想</h2>
   <div class="grid">
    <div class="field"><label for="predictionDate">開催日</label><input id="predictionDate" type="date"></div>
    <div class="field"><label for="predictionVenue">競艇場</label><select id="predictionVenue"><option>桐生</option><option>戸田</option><option>江戸川</option><option>平和島</option><option>多摩川</option><option>浜名湖</option><option>蒲郡</option><option>常滑</option><option>津</option><option>三国</option><option>びわこ</option><option>住之江</option><option>尼崎</option><option>鳴門</option><option>丸亀</option><option>児島</option><option>宮島</option><option>徳山</option><option>下関</option><option>若松</option><option>芦屋</option><option>福岡</option><option>唐津</option><option>大村</option></select></div>
@@ -2567,7 +2567,7 @@ function openRacePredictionWorkspace(date,venue,raceNo,returnTab='racecards'){pr
  const n=Number(raceNo);if(!date||!venue||!Number.isInteger(n)||n<1||n>12)return;
  $('predictionDate').value=date;$('predictionVenue').value=venue;$('predictionRaceNo').value=String(n);
  $('predictionWindDir').value='';$('predictionWindSpeed').value='';$('predictionWaveHeight').value='';$('predictionEntry').value='';
- $('predictionOutput').innerHTML='';$('predictionStatus').textContent=venue+' '+n+'R のアプリ分析を開始します。';
+ $('predictionOutput').innerHTML='';$('racePredictionWorkspaceTitle').textContent=venue+' '+n+'R｜予想組み立て';$('predictionStatus').textContent=venue+' '+n+'R のアプリ分析を開始します。';
  showTab('racePredictionWorkspace');loadUserPredictionForCurrentRace();$('runPrediction').click();
 }
 function loadUserPredictionForCurrentRace(){
