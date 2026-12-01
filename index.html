@@ -1889,12 +1889,16 @@ async function renderTargetRaces(){
  }
  // 検索条件②用：対象日の前日までの有効本番STを4期間で集計する。条件①とは独立して失敗を扱う。
  const stPeriodByReg=new Map();let stPeriodError=null;
+ $('targetStStatus').textContent='平均ST履歴を取得中…（'+regList.length+'名）';
  const {data:stRows,error:stError}=await cloudClient.rpc('get_racer_average_st_periods_pre_race',{
   p_target_date:date,
   p_registration_numbers:regList
  });
  if(stError)stPeriodError=stError.message;
- else for(const x of stRows||[])stPeriodByReg.set(String(x.racer_registration_no),x);
+ else {
+  for(const x of stRows||[])stPeriodByReg.set(String(x.racer_registration_no),x);
+  $('targetStStatus').textContent='平均ST履歴取得完了：'+stPeriodByReg.size+'/'+regList.length+'名。4期間の候補を判定中…';
+ }
  // 当日オリジナル展示の保存値を、開催日・場・レース・艇番で照合する。
  let motorExhibitionByRaceLane=new Map();
  const {data:motorRows,error:motorRowsError}=await cloudClient.from('historical_motor_entries')
@@ -1944,6 +1948,7 @@ async function renderTargetRaces(){
  box.querySelectorAll('[data-target-card]').forEach(b=>b.onclick=()=>{const [v,n]=b.dataset.targetCard.split('|');homeVenue=v;homeRace=Number(n);renderVenueRaceCards();showTab('racecards');});
  status.textContent='照合完了：出走選手 '+regs.size+'名／取得 '+stats.length+'件／展示進入枠なり '+frameNariConfirmed+'レース／非枠なり除外 '+nonFrameNariExcluded+'レース／展示進入未確認 '+entryUnknown+'レース／1号艇履歴不足 '+unavailable.length+'レース／1号艇逃げ率50％超 '+firstRateOverThreshold+'レース／2〜6号艇コース履歴あり '+attackHistoryAvailable+'艇分・不足 '+attackHistoryMissing+'艇分／攻め手条件未達 '+noAttackRate+'レース／候補 '+rows.length+'レース（差捲率＝差し＋まくり＋まくり差し）';
  // 検索条件②：隣接する2艇を比較。外側の艇の平均STが0.060秒以上速い場合に該当。
+ try {
  const stBox=$('targetStList'),stStatus=$('targetStStatus'),stSummary=$('targetStSummary');
  const stPeriods=[
   {key:'10',label:'直近10走',avg:'avg_st_10',count:'st_count_10'},
@@ -1984,6 +1989,11 @@ async function renderTargetRaces(){
  }
  stBox.querySelectorAll('[data-target-predict]').forEach(b=>b.onclick=()=>{const [v,n]=b.dataset.targetPredict.split('|');$('predictionDate').value=date;$('predictionVenue').value=v;$('predictionRaceNo').value=n;showTab('prediction');});
  stBox.querySelectorAll('[data-target-card]').forEach(b=>b.onclick=()=>{const [v,n]=b.dataset.targetCard.split('|');homeVenue=v;homeRace=Number(n);renderVenueRaceCards();showTab('racecards');});
+ } catch(stRenderError) {
+  $('targetStStatus').textContent='平均STの判定・表示処理でエラーが発生しました：'+(stRenderError?.message||String(stRenderError));
+  $('targetStSummary').innerHTML='';
+  $('targetStList').innerHTML='<div class="racecard-empty">検索条件②の処理を完了できませんでした。上記のエラー内容を確認してください。</div>';
+ }
  // 2頭型は既存の抽出ロジックとは独立して判定する。
  const twoHeadRows=[],twoHeadMissing={entry:0,stats:0};
  for(const item of racePool){
