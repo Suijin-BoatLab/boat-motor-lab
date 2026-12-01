@@ -3014,7 +3014,7 @@ const APP_VIEW_KEY='boatMotorLab_view_state_v1';
 function readAppViewState(){try{return JSON.parse(localStorage.getItem(APP_VIEW_KEY)||sessionStorage.getItem(APP_VIEW_KEY)||'{}')||{}}catch(_){return {};}}
 function saveAppViewState(extra={}){try{const old=readAppViewState();const next={...old,...extra,scrollY:window.scrollY,updatedAt:Date.now()};const value=JSON.stringify(next);localStorage.setItem(APP_VIEW_KEY,value);sessionStorage.setItem(APP_VIEW_KEY,value);}catch(_){}}
 let appViewRestored=false;
-let homePayload=null,homeVenue='',homeRace=1,motorRequestId=0,officialVenueStatusMap={};
+var homePayload=null,homeVenue='',homeRace=1,motorRequestId=0,officialVenueStatusMap={};
 let predictionTrialCapture=false;
 const localDate=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
 const savedInitialView=readAppViewState();
