@@ -1889,15 +1889,12 @@ async function renderTargetRaces(){
  }
  // 検索条件②用：対象日の前日までの有効本番STを4期間で集計する。条件①とは独立して失敗を扱う。
  const stPeriodByReg=new Map();let stPeriodError=null;
- for(let i=0;i<regList.length;i+=100){
-  const batch=regList.slice(i,i+100);
-  const {data:stRows,error:stError}=await cloudClient.rpc('get_racer_average_st_periods_pre_race',{
-   p_target_date:date,
-   p_registration_numbers:batch
-  });
-  if(stError){stPeriodError=stError.message;break;}
-  for(const x of stRows||[])stPeriodByReg.set(String(x.racer_registration_no),x);
- }
+ const {data:stRows,error:stError}=await cloudClient.rpc('get_racer_average_st_periods_pre_race',{
+  p_target_date:date,
+  p_registration_numbers:regList
+ });
+ if(stError)stPeriodError=stError.message;
+ else for(const x of stRows||[])stPeriodByReg.set(String(x.racer_registration_no),x);
  // 当日オリジナル展示の保存値を、開催日・場・レース・艇番で照合する。
  let motorExhibitionByRaceLane=new Map();
  const {data:motorRows,error:motorRowsError}=await cloudClient.from('historical_motor_entries')
