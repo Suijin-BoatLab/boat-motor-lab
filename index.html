@@ -1207,7 +1207,7 @@ button{font-weight:700}
 </style>
 </head>
 <body>
-<header><div class="brand">BOAT <span>MOTOR</span> LAB</div><div class="sub">MOTOR PERFORMANCE & RACE HISTORY</div><nav><button class="active" data-tab="home">🚩<br>開催一覧</button><button data-tab="targets">🎯<br>狙い目レース</button><button data-tab="prediction">🎯<br>予想</button><button data-tab="entry">✍️<br>データ入力</button><button data-tab="analysis">📊<br>機力分析</button><button data-tab="history">🗂️<br>記録一覧</button><button data-tab="fHistory">🚩<br>F情報</button><button data-tab="backtest">🎯<br>検証</button><button data-tab="backup">☁️<br>保存・設定</button></nav></header>
+<header><div class="brand">BOAT <span>MOTOR</span> LAB</div><div class="sub">MOTOR PERFORMANCE & RACE HISTORY</div><nav><button class="active" data-tab="home">🚩<br>開催一覧</button><button data-tab="prediction">🎯<br>予想</button><button data-tab="entry">✍️<br>データ入力</button><button data-tab="analysis">📊<br>機力分析</button><button data-tab="history">🗂️<br>記録一覧</button><button data-tab="fHistory">🚩<br>F情報</button><button data-tab="backtest">🎯<br>検証</button><button data-tab="backup">☁️<br>保存・設定</button></nav></header>
 <main>
 <section id="home" class="home-page">
  <div class="home-datebar">
@@ -1353,7 +1353,7 @@ button{font-weight:700}
  <div class="notice">出典：<a href="https://www.kyoteibiyori.com/" target="_blank" rel="noopener">ボートレース日和</a>。コメントに記載された表現を原文のまま保存し、独自の勝負がけ判定や予想評価は行いません。</div>
 </section>
 
-<section id="targets" class="hidden">
+<section id="prediction" class="hidden">
  <div class="racecard-toolbar"><button class="btn secondary" id="targetsBack">← 開催一覧へ戻る</button><span class="muted small" id="targetsDateLabel"></span></div>
  <h1>狙い目レース</h1>
  <p class="muted small">選手個人のコース別決まり手率から、第1条件に一致するレースを全国24場から抽出します。</p>
@@ -1371,7 +1371,7 @@ button{font-weight:700}
  </div>
  <div class="notice">率は対象日の前日までの過去6か月間を対象に、選手本人の実際の進入コース別に算出しています。対象日当日の結果は含みません。抽出時は枠なりを前提とし、直前情報の展示進入6艇分が揃い、1〜6コースの有効な組み合わせで枠なり以外と確認できたレースは除外します。展示進入は本番進入と異なる場合があります。展示進入未取得のレースは枠なり未確認として暫定判定します。履歴がない選手・コースは判定対象外です。表示率の横に分子／出走数を表示します。</div>
 </section>
-<section id="prediction" class="hidden">
+<section id="racePredictionWorkspace" class="hidden">
  <div class="racecard-toolbar"><button class="btn secondary" id="predictionBackToSchedule">← 開催一覧へ戻る</button><span class="muted small">予想システム</span></div>
  <h1>レース予想</h1>
  <p class="muted small">当日データと過去履歴を照合し、狙いコース・展開材料・6艇の評価をまとめます。データ不足の項目は無理に判定しません。</p>
@@ -1390,6 +1390,17 @@ button{font-weight:700}
   <p class="small muted" id="predictionStatus" aria-live="polite">レースを選択して予想を実行してください。</p>
  </div>
  <div id="predictionOutput"></div>
+ <div class="panel" id="userPredictionPanel" style="margin-top:16px">
+  <h2>自分の予想を入力</h2><p class="small muted">アプリの分析結果とは別に保存します。1着・2着・3着の艇を選び、アプリの総合評価順位や実際の結果との一致を確認できます。</p>
+  <div class="grid">
+   <div class="field"><label for="userPickFirst">自分の1着予想</label><select id="userPickFirst"><option value="">選択してください</option><option value="1">1号艇</option><option value="2">2号艇</option><option value="3">3号艇</option><option value="4">4号艇</option><option value="5">5号艇</option><option value="6">6号艇</option></select></div>
+   <div class="field"><label for="userPickSecond">自分の2着予想</label><select id="userPickSecond"><option value="">選択してください</option><option value="1">1号艇</option><option value="2">2号艇</option><option value="3">3号艇</option><option value="4">4号艇</option><option value="5">5号艇</option><option value="6">6号艇</option></select></div>
+   <div class="field"><label for="userPickThird">自分の3着予想</label><select id="userPickThird"><option value="">選択してください</option><option value="1">1号艇</option><option value="2">2号艇</option><option value="3">3号艇</option><option value="4">4号艇</option><option value="5">5号艇</option><option value="6">6号艇</option></select></div>
+  </div>
+  <div class="field"><label for="userPredictionNote">予想メモ（任意）</label><textarea id="userPredictionNote" rows="2" placeholder="展開・気になる選手・買い目など"></textarea></div>
+  <div class="actions"><button class="btn primary" id="saveUserPrediction" type="button">自分の予想を保存</button></div>
+  <p class="small muted" id="userPredictionStatus" aria-live="polite">アプリ予想とユーザー予想は別々に保存されます。</p><div id="userPredictionComparison"></div>
+ </div>
 </section>
 <section id="analysis" class="hidden">
   <div class="racecard-toolbar"><button class="btn secondary" id="backToRaceCards">← 出走表一覧へ戻る</button><span class="muted small" id="analysisBackLabel"></span></div>
@@ -1794,7 +1805,7 @@ $('racerMasterSearchBtn')?.addEventListener('click',()=>loadRacerMaster(0));
 $('racerMasterRefresh')?.addEventListener('click',()=>{$('racerMasterSearch').value='';$('racerMasterReg').value='';$('racerMasterGrade').value='';$('racerMasterBranch').value='';$('racerMasterList').innerHTML='';$('racerMasterDetail').classList.add('hidden');$('racerMasterStatus').textContent='選手名または登録番号を入力して検索してください。';});
 $('racerMasterSearch')?.addEventListener('keydown',e=>{if(e.key==='Enter')loadRacerMaster(0);});
 $('racerMasterReg')?.addEventListener('keydown',e=>{if(e.key==='Enter')loadRacerMaster(0);});
-function showTab(tab){document.querySelectorAll('main section').forEach(s=>s.classList.toggle('hidden',s.id!==tab));const navTab=tab==='racecards'?'home':tab;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===navTab));const nav=document.querySelector('header nav'),activeNav=nav?.querySelector('button[data-tab="'+navTab+'"]');if(nav&&activeNav){const targetLeft=Math.max(0,activeNav.offsetLeft-(nav.clientWidth-activeNav.offsetWidth)/2);nav.scrollTo({left:targetLeft,behavior:'smooth'});}if(tab==='history')renderHistory();if(tab==='fHistory')renderFHistory();if(tab==='shobugake')renderShobugake();if(tab==='backtest')loadBacktestRuns();if(tab==='backup')loadRacerMaster();if(tab==='targets')renderTargetRaces();if(tab==='analysis'){renderAnalysis();loadHistoricalMotorHistory();}if(tab==='backup'){$('backupCount').textContent=races.length+'レース';updateBackupStatus();const notice=$('storageRecoveryNotice');if(notice)notice.classList.toggle('hidden',!startupStorageIssue);}saveAppViewState({tab,venue:homeVenue,race:homeRace,date:$('homeDate')?.value||localDate()});window.scrollTo(0,0)}
+function showTab(tab){if(tab==='targets')tab='prediction';document.querySelectorAll('main section').forEach(s=>s.classList.toggle('hidden',s.id!==tab));const navTab=(tab==='racecards'?'home':tab==='racePredictionWorkspace'?'prediction':tab);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===navTab));const nav=document.querySelector('header nav'),activeNav=nav?.querySelector('button[data-tab="'+navTab+'"]');if(nav&&activeNav){const targetLeft=Math.max(0,activeNav.offsetLeft-(nav.clientWidth-activeNav.offsetWidth)/2);nav.scrollTo({left:targetLeft,behavior:'smooth'});}if(tab==='history')renderHistory();if(tab==='fHistory')renderFHistory();if(tab==='shobugake')renderShobugake();if(tab==='backtest')loadBacktestRuns();if(tab==='backup')loadRacerMaster();if(tab==='prediction')renderTargetRaces();if(tab==='analysis'){renderAnalysis();loadHistoricalMotorHistory();}if(tab==='backup'){$('backupCount').textContent=races.length+'レース';updateBackupStatus();const notice=$('storageRecoveryNotice');if(notice)notice.classList.toggle('hidden',!startupStorageIssue);}saveAppViewState({tab,venue:homeVenue,race:homeRace,date:$('homeDate')?.value||localDate()});window.scrollTo(0,0)}
 function setHybridTrialReviewDates(){
  const from=$('trialReviewFrom'),to=$('trialReviewTo');if(!from||!to||from.value||to.value)return;
  const start=new Date(localDate()+'T00:00:00');const end=new Date(start);end.setDate(end.getDate()+2);
@@ -2414,6 +2425,7 @@ async function runAnalysisForSelectedRace(){
 }
 $('runAnalysisRace').onclick=runAnalysisForSelectedRace;
 $('targetsBack').onclick=()=>showTab('home');
+$('predictionBackToSchedule').onclick=()=>showTab('racecards');
 $('refreshTargets').onclick=renderTargetRaces;
 setInterval(async()=>{if(document.visibilityState==='visible'&&$('homeDate').value===localDate()){await loadOfficialVenueStatus(localDate());renderVenues();}},300000);
 async function renderTargetRaces(){
@@ -2500,7 +2512,7 @@ async function renderTargetRaces(){
   const attackText=r.attacks.map(a=>'<li>'+a.lane+'号艇 '+escapeRaceText(a.name)+'：'+a.method+'率 <b>'+a.rate.toFixed(1)+'%</b>（'+a.count+'/'+a.starts+'走）</li>').join('');
   return '<article class="panel"><div class="racecard-heading"><div><h2>'+r.venue+' '+r.raceNo+'R</h2><div class="racecard-meta">'+(r.race.closed_at?escapeRaceText(r.race.closed_at.slice(11,16)+'締切'):'締切時刻未取得')+'</div></div><span class="tag">2条件一致</span></div><p>1号艇の逃げ率：<b>'+r.firstRate.toFixed(1)+'%</b>（'+r.firstCount+'/'+r.firstStarts+'走）</p><p>攻め手のある選手</p><ul>'+attackText+'</ul><div class="racecard-actions"><button class="btn primary" data-target-predict="'+r.venue+'|'+r.raceNo+'">このレースを予想</button><button class="btn secondary" data-target-card="'+r.venue+'|'+r.raceNo+'">出走表を見る</button></div></article>';
  }).join(''):'<div class="racecard-empty">設定した2条件を両方満たすレースはありません。データ不足のレースは候補に含めていません。</div>';
- box.querySelectorAll('[data-target-predict]').forEach(b=>b.onclick=()=>{const [v,n]=b.dataset.targetPredict.split('|');$('predictionDate').value=date;$('predictionVenue').value=v;$('predictionRaceNo').value=n;showTab('prediction');});
+ box.querySelectorAll('[data-target-predict]').forEach(b=>b.onclick=()=>{const [v,n]=b.dataset.targetPredict.split('|');openRacePredictionWorkspace(date,v,n);});
  box.querySelectorAll('[data-target-card]').forEach(b=>b.onclick=()=>{const [v,n]=b.dataset.targetCard.split('|');homeVenue=v;homeRace=Number(n);renderVenueRaceCards();showTab('racecards');});
  status.textContent='照合完了：出走選手 '+regs.size+'名／取得 '+stats.length+'件／展示進入枠なり '+frameNariConfirmed+'レース／非枠なり除外 '+nonFrameNariExcluded+'レース／展示進入未確認 '+entryUnknown+'レース／1号艇履歴不足 '+unavailable.length+'レース／1号艇逃げ率50％超 '+firstRateOverThreshold+'レース／2〜6号艇コース履歴あり '+attackHistoryAvailable+'艇分・不足 '+attackHistoryMissing+'艇分／攻め手率20％未満 '+noAttackRate+'レース／候補 '+rows.length+'レース';
  // 2頭型は既存の抽出ロジックとは独立して判定する。
@@ -2521,7 +2533,7 @@ async function renderTargetRaces(){
  }
  const twoBox=$('twoHeadList'),twoStatus=$('twoHeadStatus');
  twoBox.innerHTML=twoHeadRows.length?twoHeadRows.map(r=>'<article class="panel"><div class="racecard-heading"><div><h3>'+r.venue+' '+r.raceNo+'R</h3><div class="racecard-meta">'+(r.race.closed_at?escapeRaceText(r.race.closed_at.slice(11,16)+'締切'):'締切時刻未取得')+'</div></div><span class="tag">2頭型条件一致</span></div><p>2号艇 展示：'+r.ex2.toFixed(2)+'秒（1号艇 '+r.ex1.toFixed(2)+'秒）／回り足：'+r.turn2.toFixed(2)+'秒（1号艇 '+r.turn1.toFixed(2)+'秒）</p><p>3号艇 3コース攻撃率：<b>'+r.attackRate.toFixed(1)+'%</b>（'+r.attackCount+'/'+r.starts+'走）</p><p>3号艇 展示：'+r.ex3.toFixed(2)+'秒／回り足：'+r.turn3.toFixed(2)+'秒</p><div class="racecard-actions"><button class="btn primary" data-twohead-predict="'+r.venue+'|'+r.raceNo+'">このレースを予想</button><button class="btn secondary" data-twohead-card="'+r.venue+'|'+r.raceNo+'">出走表を見る</button></div></article>').join(''):'<div class="racecard-empty">現在のデータで2頭型の全条件を満たすレースはありません。</div>';
- twoBox.querySelectorAll('[data-twohead-predict]').forEach(b=>b.onclick=()=>{const [v,n]=b.dataset.twoheadPredict.split('|');$('predictionDate').value=date;$('predictionVenue').value=v;$('predictionRaceNo').value=n;showTab('prediction');});
+ twoBox.querySelectorAll('[data-twohead-predict]').forEach(b=>b.onclick=()=>{const [v,n]=b.dataset.twoheadPredict.split('|');openRacePredictionWorkspace(date,v,n);});
  twoBox.querySelectorAll('[data-twohead-card]').forEach(b=>b.onclick=()=>{const [v,n]=b.dataset.twoheadCard.split('|');homeVenue=v;homeRace=Number(n);renderVenueRaceCards();showTab('racecards');});
  twoStatus.textContent='照合完了：候補 '+twoHeadRows.length+'レース／当日保存済み展示データ '+motorExhibitionByRaceLane.size+'艇分を照合／展示・回り足データ不足 '+twoHeadMissing.entry+'レース／3号艇の3コース履歴不足 '+twoHeadMissing.stats+'レース。'+(motorRowsError?' 当日展示データベースの参照エラー：'+motorRowsError.message:'');
  const collectBtn=$('collectTwoHeadData');
@@ -2546,7 +2558,38 @@ async function renderTargetRaces(){
   }
  };
 }
-$('predictionBackToSchedule').onclick=()=>showTab('home');
+
+const USER_PREDICTIONS_KEY='BML_USER_PREDICTIONS_V1',APP_PREDICTIONS_KEY='BML_APP_PREDICTIONS_V1';
+function predictionRaceKey(date,venue,raceNo){return [date,venue,Number(raceNo)].join('|')}
+function readPredictionStore(key){try{const x=JSON.parse(localStorage.getItem(key)||'{}');return x&&typeof x==='object'?x:{}}catch(_){return {}}}
+function openRacePredictionWorkspace(date,venue,raceNo){
+ const n=Number(raceNo);if(!date||!venue||!Number.isInteger(n)||n<1||n>12)return;
+ $('predictionDate').value=date;$('predictionVenue').value=venue;$('predictionRaceNo').value=String(n);
+ $('predictionWindDir').value='';$('predictionWindSpeed').value='';$('predictionWaveHeight').value='';$('predictionEntry').value='';
+ $('predictionOutput').innerHTML='';$('predictionStatus').textContent=venue+' '+n+'R のアプリ分析を開始します。';
+ showTab('racePredictionWorkspace');loadUserPredictionForCurrentRace();$('runPrediction').click();
+}
+function loadUserPredictionForCurrentRace(){
+ const key=predictionRaceKey($('predictionDate').value,$('predictionVenue').value,$('predictionRaceNo').value),saved=readPredictionStore(USER_PREDICTIONS_KEY)[key]||{};
+ $('userPickFirst').value=saved.first||'';$('userPickSecond').value=saved.second||'';$('userPickThird').value=saved.third||'';$('userPredictionNote').value=saved.note||'';renderUserPredictionComparison();
+}
+function renderUserPredictionComparison(){
+ const date=$('predictionDate').value,venue=$('predictionVenue').value,raceNo=Number($('predictionRaceNo').value),key=predictionRaceKey(date,venue,raceNo),user=readPredictionStore(USER_PREDICTIONS_KEY)[key],app=readPredictionStore(APP_PREDICTIONS_KEY)[key],box=$('userPredictionComparison');
+ if(!box)return;if(!user){box.innerHTML='<p class="small muted">自分の予想はまだ保存されていません。</p>';return;}
+ const appRanks=Array.isArray(app?.rankings)?app.rankings.slice(0,3).map(x=>Number(x.lane)):[],userRanks=[Number(user.first),Number(user.second),Number(user.third)],appHits=appRanks.length===3?userRanks.filter((x,i)=>x===appRanks[i]).length:null;
+ const savedRace=(Array.isArray(races)?races:[]).find(r=>r.date===date&&r.venue===venue&&Number.parseInt(r.raceNo,10)===raceNo&&Array.isArray(r.results));
+ const actual=savedRace?savedRace.results.filter(x=>Number(x.rank)>=1&&Number(x.rank)<=3).sort((a,b)=>Number(a.rank)-Number(b.rank)).slice(0,3).map(x=>Number(x.lane)):[];
+ const resultHits=actual.length===3?userRanks.filter((x,i)=>x===actual[i]).length:null,list=a=>a.length===3?a.map((x,i)=>(i+1)+'着 '+x+'号艇').join(' ／ '):'比較データなし';
+ box.innerHTML='<div class="panel" style="margin-top:12px"><h3>予想の一致度</h3><p><b>自分の予想：</b>'+list(userRanks)+'</p><p><b>アプリ総合評価順位：</b>'+list(appRanks)+'</p><p><b>アプリとの着順一致：</b>'+(appHits===null?'アプリ予想データ待ち':appHits+'/3')+'</p><p><b>実際の結果との着順一致：</b>'+(resultHits===null?'レース結果の保存待ち':resultHits+'/3')+'</p><p class="small muted">アプリ順位は既存の総合評価点による比較順位で、着順確率ではありません。一致度は同じ着順に同じ艇を選んだ数です。</p></div>';
+}
+$('saveUserPrediction').onclick=()=>{
+ const picks=[$('userPickFirst').value,$('userPickSecond').value,$('userPickThird').value],status=$('userPredictionStatus');
+ if(picks.some(x=>!x)){status.textContent='1着・2着・3着をすべて選択してください。';return}
+ if(new Set(picks).size!==3){status.textContent='1着・2着・3着に同じ艇は選べません。';return}
+ const date=$('predictionDate').value,venue=$('predictionVenue').value,raceNo=Number($('predictionRaceNo').value),key=predictionRaceKey(date,venue,raceNo),store=readPredictionStore(USER_PREDICTIONS_KEY);
+ store[key]={date,venue,raceNo,first:picks[0],second:picks[1],third:picks[2],note:$('userPredictionNote').value,updatedAt:new Date().toISOString()};
+ try{localStorage.setItem(USER_PREDICTIONS_KEY,JSON.stringify(store));status.textContent='自分の予想をこのレース専用で保存しました。アプリ側の分析結果は変更されません。';renderUserPredictionComparison()}catch(e){status.textContent='保存できませんでした。端末の保存容量を確認してください。'}
+};
 $('predictionDate').value=new Date().toLocaleDateString('sv-SE');
 $('predictionVenue').value='桐生';
 $('predictionRaceNo').value='1';
@@ -4688,15 +4731,7 @@ async function renderVenueRaceCards(){
   const buttonRace=Number(b.dataset.predictionBuildRace);
   const n=Number.isInteger(cardRace)&&cardRace>=1&&cardRace<=12?cardRace:buttonRace;
   if(!Number.isInteger(n)||n<1||n>12){console.error('予想対象レース番号を特定できません',card,b);return;}
-  const selectedDate=date,selectedVenue=venue;
-  showTab('prediction');
-  // Assign after tab navigation so no view-restore or navigation code can overwrite the target.
-  $('predictionDate').value=selectedDate;
-  $('predictionVenue').value=selectedVenue;
-  $('predictionRaceNo').value=String(n);
-  $('predictionWindDir').value='';$('predictionWindSpeed').value='';$('predictionWaveHeight').value='';$('predictionEntry').value='';
-  $('predictionStatus').textContent=selectedVenue+' '+n+'R の予想を開始します。';
-  $('runPrediction').click();
+  openRacePredictionWorkspace(date,venue,n);
  });
  $('racecardList').querySelectorAll('[data-analyze-race]').forEach(b=>b.onclick=async()=>{
   const n=Number(b.dataset.analyzeRace),section=$('raceMotorInlineSection-'+n),panel=$('raceMotorInlinePanel-'+n),status=$('raceMotorInlineStatus-'+n);
@@ -5284,6 +5319,7 @@ async function loadRaceMotors(){
   const anyEvidence=!!insideScenario||outsideScenarios.length>0;
   const priorityType=aEligible&&bEligible?(Math.abs(aMaterialScore-bMaterialScore)<=8?"AB":aMaterialScore>bMaterialScore?"A":"B"):aEligible?"A":bEligible?"B":anyEvidence?"HOLD":"SKIP";
   const boatRankings=boats.map(b=>({lane:Number(b.lane),name:b.racer?.name??null,score:scores.get(Number(b.lane))??null,motor_score:motorScores.get(Number(b.lane))??null,motor_trend:b.motor_signal?.trend??"判定保留"})).filter(x=>x.score!==null).sort((a,b)=>b.score-a.score);
+   if(predictionTrialCapture){const appStore=readPredictionStore(APP_PREDICTIONS_KEY),appKey=predictionRaceKey(date,venue,raceNo);appStore[appKey]={date,venue,raceNo,rankings:boatRankings.map(x=>({lane:x.lane,score:x.score})),generatedAt:new Date().toISOString()};try{localStorage.setItem(APP_PREDICTIONS_KEY,JSON.stringify(appStore));}catch(e){console.warn('App prediction snapshot save failed',e);}if(typeof renderUserPredictionComparison==='function')renderUserPredictionComparison();}
   const hybridTrialPanel='<section class="card" style="margin-top:14px;padding:14px"><h3 style="margin:0 0 8px">A・Bハイブリッド試験判定 v0.2</h3><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px"><div><div class="small muted">A 一撃型・材料点</div><b style="font-size:22px;color:#e05b55">'+aMaterialScore+'</b><div class="small muted">'+(aEligible?'候補採用':'条件未達・保留')+'</div></div><div><div class="small muted">B 中穴型・材料点</div><b style="font-size:22px;color:#15966b">'+bMaterialScore+'</b><div class="small muted">'+(bEligible?'候補採用':'条件未達・保留')+'</div></div><div><div class="small muted">優先判定</div><b style="font-size:20px">'+(priorityType==="SKIP"?"候補データなし":priorityType==="HOLD"?"判定保留":priorityType==="AB"?"A・B両候補":priorityType+"優先")+'</b></div></div><div class="home-sub" style="margin-top:8px"><b>Aの根拠：</b>'+(aBestScenario?aBestScenario.scenario.title+'／'+(aBestScenario.reasons.join('・')||'加点根拠なし'):'該当する攻めシナリオなし')+'</div><div class="home-sub"><b>Bの根拠：</b>'+(bReasons.join('・')||'加点根拠なし')+'</div><div class="home-sub">採用条件：Aは決まり手3勝以上・コース適性・ST・機力比較が揃うこと。Bは1コース適性「高め」・ST5件以上・選手またはモーター評価があること。60点未満または必須材料不足は見送り／保留。A/B各50%は検証用の仮配分で、勝率・期待回収率ではありません。</div><div id="hybridTrialSaveStatus" class="small muted" style="margin-top:6px">試験記録を保存中…</div>'+(boatRankings.length?'<div class="home-sub"><b>既存総合評価順位：</b>'+boatRankings.map((x,i)=>(i+1)+'位 '+x.lane+'号艇 '+x.score+'点').join(' ／ ')+'</div>':'<div class="home-sub">総合評価の比較データ不足。順位判定は保留。</div>')+'</section>'
   if(predictionTrialCapture){
    $('raceMotorCards').insertAdjacentHTML('beforeend',hybridTrialPanel);
