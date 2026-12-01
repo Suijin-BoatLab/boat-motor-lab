@@ -1823,6 +1823,7 @@ $('refreshTargets').onclick=renderTargetRaces;
 setInterval(async()=>{if(document.visibilityState==='visible'&&$('homeDate').value===localDate()){await loadOfficialVenueStatus(localDate());renderVenues();}},300000);
 let targetSortDescending=false;
 async function renderTargetRaces(){
+ try {
  const date=$('homeDate').value||$('predictionDate').value;
  $('targetsDateLabel').textContent=date;
  const box=$('targetsList'),status=$('targetsStatus');
@@ -2036,6 +2037,14 @@ async function renderTargetRaces(){
    collectBtn.disabled=false;collectBtn.textContent='不足レースの展示・回り足データを取得';
   }
  };
+ } catch(renderError) {
+  const message=renderError?.message||String(renderError);
+  const targetStatus=$('targetsStatus'),stStatus=$('targetStStatus');
+  if(targetStatus)targetStatus.textContent='狙い目レースの処理でエラーが発生しました：'+message;
+  if(stStatus)stStatus.textContent='検索条件②も処理を完了できませんでした：'+message;
+  const stList=$('targetStList');
+  if(stList)stList.innerHTML='<div class="racecard-empty">処理エラー：'+escapeRaceText(message)+'</div>';
+ }
 }
 $('predictionBackToSchedule').onclick=()=>showTab('home');
 $('predictionDate').value=new Date().toLocaleDateString('sv-SE');
