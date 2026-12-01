@@ -1517,6 +1517,11 @@ button{font-weight:700}
 <script>
 const venues=['桐生','戸田','江戸川','平和島','多摩川','浜名湖','蒲郡','常滑','津','三国','びわこ','住之江','尼崎','鳴門','丸亀','児島','宮島','徳山','下関','若松','芦屋','福岡','唐津','大村'];
 const $=id=>document.getElementById(id);
+// Early boot diagnostic: if this text remains unchanged, this deployed HTML's scripts did not execute.
+try{const bootStatus=document.getElementById('scheduleStatus');if(bootStatus)bootStatus.textContent='画面スクリプト起動確認中…';}catch(_){}
+window.addEventListener('error',event=>{const el=document.getElementById('scheduleStatus');if(el)el.textContent='起動エラー：'+(event.message||'JavaScriptエラー')+'（'+(event.filename||'inline script')+'）';});
+window.addEventListener('unhandledrejection',event=>{const el=document.getElementById('scheduleStatus');if(el)el.textContent='非同期処理エラー：'+(event.reason?.message||String(event.reason||'不明なエラー'));});
+
 const DBKEY='boatMotorLab_races_v1';
 const BACKUPKEY='boatMotorLab_races_autobackup_v1';
 let races=[],startupStorageIssue=false;
