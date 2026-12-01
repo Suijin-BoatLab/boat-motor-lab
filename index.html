@@ -1947,7 +1947,7 @@ async function renderTargetRaces(){
    if(x&&Number(x.st_count_180d)>0&&Number.isFinite(Number(x.avg_st_180d)))averages[lane]={avg:Number(x.avg_st_180d),count:Number(x.st_count_180d),name:x.racer_name||racers[String(lane)]?.name||'選手'};
   }
   const matches=[];
-  for(let lane=3;lane<=6;lane++){
+  for(let lane=3;lane<=5;lane++){
    const inner=averages[lane-1],outer=averages[lane];
    if(!inner||!outer)continue;
    const diff=inner.avg-outer.avg;
