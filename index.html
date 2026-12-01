@@ -4682,10 +4682,20 @@ async function renderVenueRaceCards(){
   await renderRaceScoreRate({venue:homeVenue,date,entrants:scoreRateRacersByRace.get(n)||rs[String(n)]?.racers||{},race:rs[String(n)]||{},section,status,panel});section.dataset.loaded='true';
  });
  $('racecardList').querySelectorAll('[data-prediction-build-race]').forEach(b=>b.onclick=()=>{
-  const n=Number(b.dataset.predictionBuildRace);
-  $('predictionDate').value=date;$('predictionVenue').value=homeVenue;$('predictionRaceNo').value=String(n);
-  $('predictionWindDir').value='';$('predictionWindSpeed').value='';$('predictionWaveHeight').value='';$('predictionEntry').value='';
+  // Use the containing race card as the source of truth, not a potentially stale button dataset.
+  const card=b.closest('article[id^="racecard-"]');
+  const cardRace=card?Number(card.id.replace('racecard-','')):NaN;
+  const buttonRace=Number(b.dataset.predictionBuildRace);
+  const n=Number.isInteger(cardRace)&&cardRace>=1&&cardRace<=12?cardRace:buttonRace;
+  if(!Number.isInteger(n)||n<1||n>12){console.error('予想対象レース番号を特定できません',card,b);return;}
+  const selectedDate=date,selectedVenue=venue;
   showTab('prediction');
+  // Assign after tab navigation so no view-restore or navigation code can overwrite the target.
+  $('predictionDate').value=selectedDate;
+  $('predictionVenue').value=selectedVenue;
+  $('predictionRaceNo').value=String(n);
+  $('predictionWindDir').value='';$('predictionWindSpeed').value='';$('predictionWaveHeight').value='';$('predictionEntry').value='';
+  $('predictionStatus').textContent=selectedVenue+' '+n+'R の予想を開始します。';
   $('runPrediction').click();
  });
  $('racecardList').querySelectorAll('[data-analyze-race]').forEach(b=>b.onclick=async()=>{
