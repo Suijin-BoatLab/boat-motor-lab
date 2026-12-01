@@ -3009,7 +3009,7 @@ window.addEventListener('load',()=>{if(!cloudInitPromise)cloudInitPromise=cloudI
 
 
 /* v13 race-first dashboard */
-const venueCodes={'桐生':1,'戸田':2,'江戸川':3,'平和島':4,'多摩川':5,'浜名湖':6,'蒲郡':7,'常滑':8,'津':9,'三国':10,'びわこ':11,'住之江':12,'尼崎':13,'鳴門':14,'丸亀':15,'児島':16,'宮島':17,'徳山':18,'下関':19,'若松':20,'芦屋':21,'福岡':22,'唐津':23,'大村':24};
+var venueCodes={'桐生':1,'戸田':2,'江戸川':3,'平和島':4,'多摩川':5,'浜名湖':6,'蒲郡':7,'常滑':8,'津':9,'三国':10,'びわこ':11,'住之江':12,'尼崎':13,'鳴門':14,'丸亀':15,'児島':16,'宮島':17,'徳山':18,'下関':19,'若松':20,'芦屋':21,'福岡':22,'唐津':23,'大村':24};
 const APP_VIEW_KEY='boatMotorLab_view_state_v1';
 function readAppViewState(){try{return JSON.parse(localStorage.getItem(APP_VIEW_KEY)||sessionStorage.getItem(APP_VIEW_KEY)||'{}')||{}}catch(_){return {};}}
 function saveAppViewState(extra={}){try{const old=readAppViewState();const next={...old,...extra,scrollY:window.scrollY,updatedAt:Date.now()};const value=JSON.stringify(next);localStorage.setItem(APP_VIEW_KEY,value);sessionStorage.setItem(APP_VIEW_KEY,value);}catch(_){}}
