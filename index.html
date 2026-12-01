@@ -3037,7 +3037,7 @@ $('homePrevDay').onclick=()=>shiftHomeDate(-1);
 $('homeNextDay').onclick=()=>shiftHomeDate(1);
 $('homeToday').onclick=()=>{ $('homeDate').value=localDate();$('homeDateLabel').textContent=$('homeDate').value;loadSchedule(); };
 function shiftHomeDate(days){const input=$('homeDate');const d=new Date((input.value||localDate())+'T12:00:00');d.setDate(d.getDate()+days);input.value=d.toLocaleDateString('sv-SE');$('homeDateLabel').textContent=input.value;loadSchedule();}
-async function loadSchedule(){const requestId=++scheduleRequestId,d=$('homeDate').value,compact=d.replaceAll('-','');$('scheduleStatus').textContent='全国24場の開催情報を取得中…（最大20秒）';const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),20000);try{const r=await fetch('https://boatraceopenapi.github.io/api/v1/'+d.slice(0,4)+'/'+compact+'.json',{cache:'no-store',signal:controller.signal});if(requestId!==scheduleRequestId)return;if(!r.ok)throw Error(r.status===404?'開催データがまだ公開されていないか、開催がありません':'開催情報取得エラー '+r.status);const payload=await r.json();if(requestId!==scheduleRequestId)return;if(!payload?.programs?.stadiums)throw Error('開催データの形式が想定と異なります');homePayload=payload;officialVenueStatusMap={};renderVenues();loadOfficialVenueStatus(d).then(()=>{if(requestId===scheduleRequestId)renderVenues();});if(requestId!==scheduleRequestId)return;const st=homePayload?.programs?.stadiums||{};const first=venues.find(v=>Object.keys(st[String(venueCodes[v])] ?.races||{}).length>0);const saved=readAppViewState();
+async function loadSchedule(){const requestId=++scheduleRequestId,d=$('homeDate').value,compact=d.replaceAll('-','');$('scheduleStatus').textContent='全国24場の開催情報を取得中…（最大20秒）';const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),15000);try{const r=await fetch('https://boatraceopenapi.github.io/api/v1/'+d.slice(0,4)+'/'+compact+'.json',{cache:'no-store',signal:controller.signal});if(requestId!==scheduleRequestId)return;if(!r.ok)throw Error(r.status===404?'開催データがまだ公開されていないか、開催がありません':'開催情報取得エラー '+r.status);const payload=await r.json();if(requestId!==scheduleRequestId)return;if(!payload?.programs?.stadiums)throw Error('開催データの形式が想定と異なります');homePayload=payload;officialVenueStatusMap={};renderVenues();loadOfficialVenueStatus(d).then(()=>{if(requestId===scheduleRequestId)renderVenues();});if(requestId!==scheduleRequestId)return;const st=homePayload?.programs?.stadiums||{};const first=venues.find(v=>Object.keys(st[String(venueCodes[v])] ?.races||{}).length>0);const saved=readAppViewState();
 if(savedInitialTab==='racecards'){
  const preferredVenue=venues.includes(saved.venue)&&Object.keys(st[String(venueCodes[saved.venue])] ?.races||{}).length>0?saved.venue:first;
  if(preferredVenue){
@@ -3065,10 +3065,10 @@ if(savedInitialTab==='racecards'){
 $('scheduleStatus').textContent=d+' の開催情報';
 const y=Number(saved.scrollY);
 if(Number.isFinite(y)&&y>0)setTimeout(()=>window.scrollTo(0,y),180);
-}catch(e){if(requestId!==scheduleRequestId)return;homePayload=null;homeVenue='';renderVenues();$('selectedVenueTitle').textContent='開催情報を表示できません';$('racePills').innerHTML='';$('raceMotorCards').innerHTML='';$('selectedRaceTitle').textContent='6艇のモーター機力比較';$('raceAnalysisStatus').textContent='開催情報を取得できません。';$('scheduleStatus').textContent=(e.name==='AbortError'?'開催情報の取得が20秒以内に完了しませんでした。通信先APIまたは通信環境を確認してください':(e.message||'不明なエラー'))+'。再読み込みしてください。';}finally{clearTimeout(timeout);}}
+}catch(e){if(requestId!==scheduleRequestId)return;homePayload=null;homeVenue='';renderVenues();$('selectedVenueTitle').textContent='開催情報を表示できません';$('racePills').innerHTML='';$('raceMotorCards').innerHTML='';$('selectedRaceTitle').textContent='6艇のモーター機力比較';$('raceAnalysisStatus').textContent='開催情報を取得できません。';$('scheduleStatus').textContent=(e.name==='AbortError'?'開催情報の取得が15秒以内に完了しませんでした。通信先APIまたは通信環境を確認してください':(e.message||'不明なエラー'))+'。再読み込みしてください。';}finally{clearTimeout(timeout);}}
 // Start the venue schedule as soon as its loader is defined. This prevents unrelated later startup code from leaving the initial loading placeholder on screen.
 let scheduleBootStarted=false;
-function bootScheduleOnce(){if(scheduleBootStarted||window.__bmlScheduleStarted)return;scheduleBootStarted=true;window.__bmlScheduleStarted=true;loadSchedule();}
+function bootScheduleOnce(){if(scheduleBootStarted||window.__bmlScheduleStarted)return;scheduleBootStarted=true;window.__bmlScheduleStarted=true;window.__bmlScheduleStartedAt=Date.now();loadSchedule();}
 setTimeout(bootScheduleOnce,0);
 window.addEventListener('error',event=>{if(!homePayload){const status=$('scheduleStatus');if(status)status.textContent='画面の初期化エラー：'+(event.message||'JavaScriptエラー')+'。再読み込みしてください。';}});
 function raceCutoffDate(race,date){
@@ -5450,5 +5450,33 @@ window.addEventListener('error',function(event){
   status.textContent='画面の起動エラー：'+(event.message||'JavaScriptエラー')+'。再読み込みしてください。';
  }
 });
+</script>
+<script>
+/* Independent startup watchdog: recover if an earlier inline initializer stopped before booting the schedule. */
+(function(){
+ const run=function(){
+  const status=document.getElementById('scheduleStatus');
+  if(window.__bmlScheduleStarted){
+   if(!window.__bmlScheduleFinished && status && /取得しています|取得中/.test(status.textContent||'')){
+    setTimeout(function(){
+     if(!window.__bmlScheduleFinished && status && /取得しています|取得中/.test(status.textContent||'')){
+      status.textContent='開催データの取得が完了していません。右上の更新ボタンを押してください。15秒を超える場合は通信先APIの応答を確認する必要があります。';
+     }
+    },18000);
+   }
+   return;
+  }
+  if(typeof loadSchedule==='function'){
+   try{
+    status && (status.textContent='開催情報の取得を開始します…');
+    if(typeof bootScheduleOnce==='function') bootScheduleOnce(); else loadSchedule();
+   }catch(e){if(status)status.textContent='開催一覧の起動エラー：'+(e&&e.message||String(e));}
+  }else if(status){
+   status.textContent='起動エラー：開催一覧のスクリプトを初期化できませんでした。ページを再読み込みしてください。';
+  }
+ };
+ if(document.readyState==='complete')setTimeout(run,0);
+ else window.addEventListener('load',run,{once:true});
+})();
 </script>
 </body></html>
