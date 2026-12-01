@@ -823,7 +823,7 @@ button{font-weight:700}
  <h1>狙い目レース</h1>
  <p class="muted small">選手個人のコース別決まり手率から、第1条件に一致するレースを全国24場から抽出します。</p>
  <div class="panel">
-  <div class="racecard-heading"><div><h2>候補レース一覧</h2><div class="racecard-meta">1号艇の逃げ率50％以下 ＋ 2〜6号艇の差し・まくり・まくり差し率のいずれか20％以上</div></div><button class="btn secondary" id="refreshTargets">候補を更新</button></div>
+  <div class="racecard-heading"><div><h2>候補レース一覧</h2><div class="racecard-meta">1号艇の逃げ率50％以下 ＋ 2〜6号艇の差率（差し＋まくり差し）・捲率（まくり）のいずれか20％以上</div></div><div class="actions" style="margin:0;gap:7px"><button class="btn secondary" id="sortTargets" type="button">締切が早い順</button><button class="btn secondary" id="refreshTargets">候補を更新</button></div></div>
   <p class="small muted" id="targetsStatus" aria-live="polite">開催情報を読み込んでいます。</p>
   <div id="targetsList"></div>
  </div>
@@ -834,7 +834,7 @@ button{font-weight:700}
   <div class="actions"><button class="btn secondary" id="collectTwoHeadData" type="button">不足レースの展示・回り足データを取得</button></div>
   <div id="twoHeadList"></div>
  </div>
- <div class="notice">率は対象日の前日までの過去6か月間を対象に、選手本人の実際の進入コース別に算出しています。対象日当日の結果は含みません。抽出時は枠なりを前提とし、直前情報の展示進入6艇分が揃い、1〜6コースの有効な組み合わせで枠なり以外と確認できたレースは除外します。展示進入は本番進入と異なる場合があります。展示進入未取得のレースは枠なり未確認として暫定判定します。履歴がない選手・コースは判定対象外です。表示率の横に分子／出走数を表示します。</div>
+ <div class="notice">率は対象日の前日までの過去6か月間を対象に、選手本人の実際の進入コース別に算出しています。対象日当日の結果は含みません。差率は差し＋まくり差し、捲率はまくりとして集計します（ボートレース日和の決まり手検索方式に合わせています）。抽出時は枠なりを前提とし、直前情報の展示進入6艇分が揃い、1〜6コースの有効な組み合わせで枠なり以外と確認できたレースは除外します。展示進入は本番進入と異なる場合があります。展示進入未取得のレースは枠なり未確認として暫定判定します。履歴がない選手・コースは判定対象外です。表示率の横に分子／出走数を表示します。</div>
 </section>
 <section id="prediction" class="hidden">
  <div class="racecard-toolbar"><button class="btn secondary" id="predictionBackToSchedule">← 開催一覧へ戻る</button><span class="muted small">予想システム</span></div>
@@ -1814,6 +1814,7 @@ $('runAnalysisRace').onclick=runAnalysisForSelectedRace;
 $('targetsBack').onclick=()=>showTab('home');
 $('refreshTargets').onclick=renderTargetRaces;
 setInterval(async()=>{if(document.visibilityState==='visible'&&$('homeDate').value===localDate()){await loadOfficialVenueStatus(localDate());renderVenues();}},300000);
+let targetSortDescending=false;
 async function renderTargetRaces(){
  const date=$('homeDate').value||$('predictionDate').value;
  $('targetsDateLabel').textContent=date;
@@ -1889,18 +1890,32 @@ async function renderTargetRaces(){
    if(!x||Number(x.course_starts)<=0){attackHistoryMissing++;continue;}
    attackHistoryAvailable++;
    const starts=Number(x.course_starts);
-   const vals=[['差し',Number(x.sashi_count)],['まくり',Number(x.makuri_count)],['まくり差し',Number(x.makuri_sashi_count)]];
+   // ボートレース日和方式：差率には差し＋まくり差しを合算し、捲率はまくり単独で判定。
+   const vals=[['差率',Number(x.sashi_count||0)+Number(x.makuri_sashi_count||0)],['捲率',Number(x.makuri_count||0)]];
    for(const [method,count] of vals){const rate=starts>0?count/starts*100:NaN;if(Number.isFinite(rate)&&count/starts>=0.2)attacks.push({lane,name:x.racer_name||'選手',method,rate,count,starts});}
   }
   if(attacks.length)rows.push({...item,firstRate,firstCount:firstNige,firstStarts,attacks});else noAttackRate++;
  }
- box.innerHTML=rows.length?rows.map(r=>{
-  const attackText=r.attacks.map(a=>'<li>'+a.lane+'号艇 '+escapeRaceText(a.name)+'：'+a.method+'率 <b>'+a.rate.toFixed(1)+'%</b>（'+a.count+'/'+a.starts+'走）</li>').join('');
-  return '<article class="panel"><div class="racecard-heading"><div><h2>'+r.venue+' '+r.raceNo+'R</h2><div class="racecard-meta">'+(r.race.closed_at?escapeRaceText(r.race.closed_at.slice(11,16)+'締切'):'締切時刻未取得')+'</div></div><span class="tag">2条件一致</span></div><p>1号艇の逃げ率：<b>'+r.firstRate.toFixed(1)+'%</b>（'+r.firstCount+'/'+r.firstStarts+'走）</p><p>攻め手のある選手</p><ul>'+attackText+'</ul><div class="racecard-actions"><button class="btn primary" data-target-predict="'+r.venue+'|'+r.raceNo+'">このレースを予想</button><button class="btn secondary" data-target-card="'+r.venue+'|'+r.raceNo+'">出走表を見る</button></div></article>';
- }).join(''):'<div class="racecard-empty">設定した2条件を両方満たすレースはありません。データ不足のレースは候補に含めていません。</div>';
+ const cutoffMinutes=r=>{const t=String(r.race.closed_at||'').slice(11,16),m=t.match(/^(\\d{1,2}):(\\d{2})$/);return m?Number(m[1])*60+Number(m[2]):9999;};
+ const sortedRows=rows.slice().sort((a,b)=>targetSortDescending?cutoffMinutes(b)-cutoffMinutes(a):cutoffMinutes(a)-cutoffMinutes(b));
+ const venueGroups=[...new Set(sortedRows.map(r=>r.venue))].map(v=>({venue:v,items:sortedRows.filter(r=>r.venue===v)}));
+ box.innerHTML=sortedRows.length?venueGroups.map(group=>{
+  const raceHtml=group.items.map(r=>{
+   const preview=r.race.preview?.racers||{},lanes=[1,...new Set(r.attacks.map(a=>a.lane))];
+   const boatRows=lanes.map(lane=>{
+    const p=r.race.racers?.[String(lane)]||{},reg=p.number??p.registration_number??'—',name=p.name??p.racer_name??'選手情報なし',grade=p.class??p.racer_class??'—',course=preview[String(lane)]?.course_number??'—';
+    const rateText=lane===1?'逃げ率 '+r.firstRate.toFixed(1)+'%（'+r.firstCount+'/'+r.firstStarts+'走）':r.attacks.filter(a=>a.lane===lane).map(a=>a.method+' '+a.rate.toFixed(1)+'%（'+a.count+'/'+a.starts+'走）').join(' ／ ');
+    return '<tr><td style="font-weight:800;text-align:center">'+lane+'</td><td>'+escapeRaceText(reg)+'</td><td style="font-weight:700">'+escapeRaceText(name)+'</td><td>'+escapeRaceText(grade)+'</td><td>'+rateText+'</td><td>'+escapeRaceText(course)+'</td></tr>';
+   }).join('');
+   const closed=r.race.closed_at?escapeRaceText(r.race.closed_at.slice(11,16)):'時刻未取得';
+   return '<div style="background:#fff;border:1px solid #d7e0ec;border-top:0;padding:0 0 10px"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;border-bottom:1px solid #d7e0ec;flex-wrap:wrap"><b style="font-size:16px">'+r.raceNo+'R 締切：'+closed+'</b><div class="racecard-actions"><button class="btn primary" data-target-predict="'+r.venue+'|'+r.raceNo+'">このレースを予想</button><button class="btn secondary" data-target-card="'+r.venue+'|'+r.raceNo+'">出走表 ›</button></div></div><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px;text-align:center"><thead><tr style="background:linear-gradient(#7399bd,#28547e);color:#fff"><th style="padding:8px 5px">艇番</th><th style="padding:8px 5px">登録</th><th style="padding:8px 5px">名称</th><th style="padding:8px 5px">級別</th><th style="padding:8px 5px">決まり手率</th><th style="padding:8px 5px">進入</th></tr></thead><tbody>'+boatRows+'</tbody></table></div></div>';
+  }).join('');
+  return '<section style="margin:12px 0;border:1px solid #cbd8e8;border-radius:4px;overflow:hidden"><div style="background:#2054b5;color:#fff;font-weight:800;font-size:17px;padding:10px 12px">'+escapeRaceText(group.venue)+'</div>'+raceHtml+'</section>';
+ }).join(''):'<div class="racecard-empty">設定した2条件を両方満たすレースはありません。履歴不足のレースは候補に含めず、判定保留として集計しています。</div>';
+ $('sortTargets')?.addEventListener('click',()=>{targetSortDescending=!targetSortDescending;renderTargetRaces();});
  box.querySelectorAll('[data-target-predict]').forEach(b=>b.onclick=()=>{const [v,n]=b.dataset.targetPredict.split('|');$('predictionDate').value=date;$('predictionVenue').value=v;$('predictionRaceNo').value=n;showTab('prediction');});
  box.querySelectorAll('[data-target-card]').forEach(b=>b.onclick=()=>{const [v,n]=b.dataset.targetCard.split('|');homeVenue=v;homeRace=Number(n);renderVenueRaceCards();showTab('racecards');});
- status.textContent='照合完了：出走選手 '+regs.size+'名／取得 '+stats.length+'件／展示進入枠なり '+frameNariConfirmed+'レース／非枠なり除外 '+nonFrameNariExcluded+'レース／展示進入未確認 '+entryUnknown+'レース／1号艇履歴不足 '+unavailable.length+'レース／1号艇逃げ率50％超 '+firstRateOverThreshold+'レース／2〜6号艇コース履歴あり '+attackHistoryAvailable+'艇分・不足 '+attackHistoryMissing+'艇分／攻め手率20％未満 '+noAttackRate+'レース／候補 '+rows.length+'レース';
+ status.textContent='照合完了：出走選手 '+regs.size+'名／取得 '+stats.length+'件／展示進入枠なり '+frameNariConfirmed+'レース／非枠なり除外 '+nonFrameNariExcluded+'レース／展示進入未確認 '+entryUnknown+'レース／1号艇履歴不足 '+unavailable.length+'レース／1号艇逃げ率50％超 '+firstRateOverThreshold+'レース／2〜6号艇コース履歴あり '+attackHistoryAvailable+'艇分・不足 '+attackHistoryMissing+'艇分／攻め手条件未達 '+noAttackRate+'レース／候補 '+rows.length+'レース（差率＝差し＋まくり差し）';
  // 2頭型は既存の抽出ロジックとは独立して判定する。
  const twoHeadRows=[],twoHeadMissing={entry:0,stats:0};
  for(const item of racePool){
