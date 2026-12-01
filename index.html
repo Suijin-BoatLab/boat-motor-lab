@@ -5213,43 +5213,65 @@ async function loadRaceMotors(){
    return '<div class="motor-boat" style="padding:12px 14px"><div class="motor-head" style="margin-bottom:10px"><span class="motor-lane" style="background:'+colors[(c.lane||1)-1]+';'+(c.lane===2?'color:white':'')+'">'+safe(c.lane)+'</span><div style="flex:1"><b>'+safe(c.racer?.name||'選手情報なし')+'</b><div class="home-sub">モーター '+safe(c.motor_number)+'号機</div></div></div><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px"><div style="background:#0c1420;border:1px solid var(--line);border-radius:9px;padding:9px 7px;min-width:0"><div class="small muted" style="color:#cbd5e1">機力推移</div><b style="display:block;color:'+trendColor+';font-size:15px;margin:3px 0">'+safe(trend)+'</b><div class="small muted" style="color:#cbd5e1;font-size:10px;line-height:1.35">'+safe(trendDetail)+'</div><div class="small muted" style="color:#cbd5e1;font-size:9px;line-height:1.35;margin-top:5px">'+safe(runDetail)+'</div></div><div style="background:#0c1420;border:1px solid var(--line);border-radius:9px;padding:9px 7px;min-width:0"><div class="small muted" style="color:#cbd5e1">機力タイプ</div><b style="display:block;color:#f8fafc;font-size:15px;margin:3px 0">'+safe(type)+'</b><div class="small muted" style="font-size:10px;line-height:1.35">'+safe(typeDetail)+'</div></div><div style="background:#0c1420;border:1px solid var(--line);border-radius:9px;padding:9px 7px;min-width:0"><div class="small muted" style="color:#cbd5e1">総合評価点</div><b style="display:block;color:#7da2ff;font-size:22px;margin:1px 0">'+(motorScore===null?'—':motorScore)+'</b><div class="small muted" style="font-size:10px;line-height:1.35">'+(motorScore===null?'展示・直線の比較不足':'100点満点／6艇内比較')+'</div></div></div></div>';
   }).join('');
   const scenarioData=data.attack_scenarios||{},scenarioRows=Array.isArray(scenarioData.scenarios)?scenarioData.scenarios:[],env=data.environment_context||{},envTrend=data.environment_trends||{},envGroups=Array.isArray(envTrend.groups)?envTrend.groups:[];
-  // Hybrid trial v0.1: heuristic evidence scores, not win probabilities or expected returns.
+  // Hybrid trial v0.2: score only observed evidence; missing evidence is never treated as a positive.
   const outsideScenarios=scenarioRows.filter(x=>String(x.id||"").startsWith("outside_attack_"));
-  const aScenarioEvaluations=outsideScenarios.map(x=>{
-   let v=25;
-   if(x.confidence==="参考")v+=10;
-   if(String(x.interaction_assessment||"").includes("通りやすい"))v+=25;
-   else if(String(x.interaction_assessment||"").includes("拮抗"))v+=10;
-   if(x.motor_status==="攻める側が優勢")v+=20;
-   if(String(x.course_fit||"").includes("高め"))v+=10;
-   if(Number(x.wins)>=5)v+=10;else if(Number(x.wins)>=3)v+=5;
-   if(Number(x.faster_blockers)===0)v+=10;
-   if(Number(x.faster_blockers)>0)v-=Math.min(15,Number(x.faster_blockers)*5);
-   return {scenario:x,score:Math.max(0,Math.min(100,v))};
-  }).sort((a,b)=>b.score-a.score);
+  const scoreOutsideScenario=(x)=>{
+   let score=0;const reasons=[];
+   const wins=Number(x.wins)||0;
+   if(wins>=10){score+=25;reasons.push("コース別決まり手10勝以上 +25");}
+   else if(wins>=5){score+=20;reasons.push("コース別決まり手5〜9勝 +20");}
+   else if(wins>=3){score+=12;reasons.push("コース別決まり手3〜4勝 +12");}
+   const fit=String(x.course_fit||"");
+   if(fit.includes("高め")){score+=15;reasons.push("コース適性が高め +15");}
+   else if(fit.includes("同程度")){score+=8;reasons.push("コース適性が同程度 +8");}
+   const start=String(x.start_status||"");
+   if(start==="攻める側がST優勢"){score+=20;reasons.push("1号艇よりST優勢 +20");}
+   else if(start==="ST差は小さい"){score+=8;reasons.push("ST差が小さい +8");}
+   const motor=String(x.motor_status||"");
+   if(motor==="攻める側が優勢"){score+=20;reasons.push("当日機力比較で優勢 +20");}
+   else if(motor==="ほぼ互角"){score+=10;reasons.push("当日機力比較は互角 +10");}
+   const blockers=Number(x.faster_blockers);
+   if(Number.isFinite(blockers)){if(blockers===0){score+=10;reasons.push("間の艇にST先行なし +10");}else if(blockers===1){score+=5;reasons.push("間の艇のST先行1艇 +5");}}
+   const interaction=String(x.interaction_assessment||"");
+   if(interaction.includes("通りやすい")){score+=10;reasons.push("攻めが通りやすい材料 +10");}
+   else if(interaction.includes("拮抗")){score+=5;reasons.push("攻め材料が拮抗 +5");}
+   const complete=wins>=3&&fit!=="データ不足"&&x.start_average!=null&&start!=="比較不可"&&motor!=="比較データ不足"&&motor!=="比較材料不足"&&!interaction.includes("判定材料不足");
+   return {scenario:x,score:Math.min(100,score),complete,reasons};
+  };
+  const aScenarioEvaluations=outsideScenarios.map(scoreOutsideScenario).sort((a,b)=>b.score-a.score);
   const aBestScenario=aScenarioEvaluations[0]??null;
   const aMaterialScore=aBestScenario?.score??0;
   const insideScenario=scenarioRows.find(x=>x.id==="inside_escape");
   const insideComposite=scores.get(1),insideMotor=motorScores.get(1);
-  let bMaterialScore=insideScenario?25:0;
-  if(insideScenario&&String(insideScenario.course_fit||"").includes("高め"))bMaterialScore+=15;
-  else if(insideScenario&&String(insideScenario.course_fit||"").includes("同程度"))bMaterialScore+=8;
-  if(insideScenario&&Number(insideScenario.start_sample_count)>=30)bMaterialScore+=10;
-  if(insideComposite!=null){if(insideComposite>=70)bMaterialScore+=20;else if(insideComposite>=60)bMaterialScore+=15;else if(insideComposite>=50)bMaterialScore+=8;}
-  if(insideMotor!=null&&insideMotor>=60)bMaterialScore+=10;
-  if(!outsideScenarios.some(x=>String(x.interaction_assessment||"").includes("通りやすい")))bMaterialScore+=10;
+  let bMaterialScore=0;const bReasons=[];
+  if(insideScenario){
+   const fit=String(insideScenario.course_fit||"");
+   if(fit.includes("高め")){bMaterialScore+=20;bReasons.push("1コース適性が高め +20");}
+   else if(fit.includes("同程度")){bMaterialScore+=12;bReasons.push("1コース適性が同程度 +12");}
+   const stCount=Number(insideScenario.start_sample_count)||0;
+   if(stCount>=30){bMaterialScore+=15;bReasons.push("STサンプル30件以上 +15");}
+   else if(stCount>=10){bMaterialScore+=10;bReasons.push("STサンプル10〜29件 +10");}
+   else if(stCount>=5){bMaterialScore+=5;bReasons.push("STサンプル5〜9件 +5");}
+   if(insideComposite!=null){if(insideComposite>=70){bMaterialScore+=20;bReasons.push("選手総合評価70点以上 +20");}else if(insideComposite>=60){bMaterialScore+=15;bReasons.push("選手総合評価60点以上 +15");}else if(insideComposite>=50){bMaterialScore+=8;bReasons.push("選手総合評価50点以上 +8");}}
+   if(insideMotor!=null){if(insideMotor>=60){bMaterialScore+=15;bReasons.push("1号艇モーター評価60点以上 +15");}else if(insideMotor>=50){bMaterialScore+=8;bReasons.push("1号艇モーター評価50点以上 +8");}}
+   const pressure=aScenarioEvaluations.filter(x=>x.complete);
+   if(pressure.some(x=>String(x.scenario.interaction_assessment||"").includes("通りやすい"))){bMaterialScore=Math.max(0,bMaterialScore-15);bReasons.push("外艇に攻めが通りやすい材料 −15");}
+   else if(pressure.length&&pressure.every(x=>String(x.scenario.interaction_assessment||"").includes("止められる"))){bMaterialScore+=10;bReasons.push("確認できた外艇の攻めを止める材料 +10");}
+  }
   bMaterialScore=Math.max(0,Math.min(100,bMaterialScore));
-  const aEligible=aMaterialScore>=60,bEligible=bMaterialScore>=60;
-  const priorityType=aEligible&&bEligible?(Math.abs(aMaterialScore-bMaterialScore)<=8?"AB":aMaterialScore>bMaterialScore?"A":"B"):aEligible?"A":bEligible?"B":"SKIP";
+  const aEligible=!!aBestScenario&&aBestScenario.complete&&aMaterialScore>=60;
+  const bEligible=!!insideScenario&&String(insideScenario.course_fit||"")==="コース相性は高め"&&Number(insideScenario.start_sample_count)>=5&&(insideComposite!=null||insideMotor!=null)&&bMaterialScore>=60;
+  const anyEvidence=!!insideScenario||outsideScenarios.length>0;
+  const priorityType=aEligible&&bEligible?(Math.abs(aMaterialScore-bMaterialScore)<=8?"AB":aMaterialScore>bMaterialScore?"A":"B"):aEligible?"A":bEligible?"B":anyEvidence?"HOLD":"SKIP";
   const boatRankings=boats.map(b=>({lane:Number(b.lane),name:b.racer?.name??null,score:scores.get(Number(b.lane))??null,motor_score:motorScores.get(Number(b.lane))??null,motor_trend:b.motor_signal?.trend??"判定保留"})).filter(x=>x.score!==null).sort((a,b)=>b.score-a.score);
-  const hybridTrialPanel='<section class="card" style="margin-top:14px;padding:14px"><h3 style="margin:0 0 8px">A・Bハイブリッド試験判定 v0.1</h3><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px"><div><div class="small muted">A 一撃型・材料点</div><b style="font-size:22px;color:#e05b55">'+aMaterialScore+'</b></div><div><div class="small muted">B 中穴型・材料点</div><b style="font-size:22px;color:#15966b">'+bMaterialScore+'</b></div><div><div class="small muted">優先判定</div><b style="font-size:20px">'+(priorityType==="SKIP"?"見送り":priorityType==="AB"?"A・B両候補":priorityType+"優先")+'</b></div></div><div class="home-sub" style="margin-top:8px">A/Bの60点以上を試験採用ラインとする暫定ルール。材料点は確率・的中率・期待回収率ではありません。買い目や購入を確定する判定ではありません。</div><div id="hybridTrialSaveStatus" class="small muted" style="margin-top:6px">試験記録を保存中…</div>'+(boatRankings.length?'<div class="home-sub"><b>既存総合評価順位：</b>'+boatRankings.map((x,i)=>(i+1)+'位 '+x.lane+'号艇 '+x.score+'点').join(' ／ ')+'</div>':'<div class="home-sub">総合評価の比較データ不足。順位判定は保留。</div>')+'</section>';
+  const hybridTrialPanel='<section class="card" style="margin-top:14px;padding:14px"><h3 style="margin:0 0 8px">A・Bハイブリッド試験判定 v0.2</h3><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px"><div><div class="small muted">A 一撃型・材料点</div><b style="font-size:22px;color:#e05b55">'+aMaterialScore+'</b><div class="small muted">'+(aEligible?'候補採用':'条件未達・保留')+'</div></div><div><div class="small muted">B 中穴型・材料点</div><b style="font-size:22px;color:#15966b">'+bMaterialScore+'</b><div class="small muted">'+(bEligible?'候補採用':'条件未達・保留')+'</div></div><div><div class="small muted">優先判定</div><b style="font-size:20px">'+(priorityType==="SKIP"?"候補データなし":priorityType==="HOLD"?"判定保留":priorityType==="AB"?"A・B両候補":priorityType+"優先")+'</b></div></div><div class="home-sub" style="margin-top:8px"><b>Aの根拠：</b>'+(aBestScenario?aBestScenario.scenario.title+'／'+(aBestScenario.reasons.join('・')||'加点根拠なし'):'該当する攻めシナリオなし')+'</div><div class="home-sub"><b>Bの根拠：</b>'+(bReasons.join('・')||'加点根拠なし')+'</div><div class="home-sub">採用条件：Aは決まり手3勝以上・コース適性・ST・機力比較が揃うこと。Bは1コース適性「高め」・ST5件以上・選手またはモーター評価があること。60点未満または必須材料不足は見送り／保留。A/B各50%は検証用の仮配分で、勝率・期待回収率ではありません。</div><div id="hybridTrialSaveStatus" class="small muted" style="margin-top:6px">試験記録を保存中…</div>'+(boatRankings.length?'<div class="home-sub"><b>既存総合評価順位：</b>'+boatRankings.map((x,i)=>(i+1)+'位 '+x.lane+'号艇 '+x.score+'点').join(' ／ ')+'</div>':'<div class="home-sub">総合評価の比較データ不足。順位判定は保留。</div>')+'</section>'
   if(predictionTrialCapture){
    $('raceMotorCards').insertAdjacentHTML('beforeend',hybridTrialPanel);
    if(!cloudClient||!cloudUser){const saveLabel=$('hybridTrialSaveStatus');if(saveLabel)saveLabel.textContent='クラウド保存なし：3日間の記録にはログインが必要です。';}
   }
   if(predictionTrialCapture&&cloudClient&&cloudUser){
-   const trialPayload={user_id:cloudUser.id,race_date:date,venue_code:code,race_no:homeRace,engine_version:"hybrid_trial_v0.1",priority_type:priorityType,a_material_score:aMaterialScore,b_material_score:bMaterialScore,boat_rankings:boatRankings,scenario_snapshot:{summary:scenarioData.summary??null,scenarios:scenarioRows,selected_a_scenario:aBestScenario?.scenario??null},input_snapshot:{a_candidate_lane:Number(aBestScenario?.scenario?.candidate_lanes?.[0])||null,generated_at:new Date().toISOString(),source:data.source??null,wind_direction:env.wind_direction??null,wind_speed:env.wind_speed??null,wave_height:env.wave_height??null,entry_prediction:env.entry_prediction??null,allocation_baseline:{A:50,B:50},score_note:"材料点であり、勝率・期待値ではない。"},outcome_status:"pending"};
-   const {data:existingTrial,error:existingTrialError}=await cloudClient.from("race_prediction_trials").select("id,created_at,priority_type,a_material_score,b_material_score").eq("user_id",cloudUser.id).eq("race_date",date).eq("venue_code",code).eq("race_no",homeRace).maybeSingle();
+   const trialPayload={user_id:cloudUser.id,race_date:date,venue_code:code,race_no:homeRace,engine_version:"hybrid_trial_v0.2",priority_type:priorityType,a_material_score:aMaterialScore,b_material_score:bMaterialScore,boat_rankings:boatRankings,scenario_snapshot:{summary:scenarioData.summary??null,scenarios:scenarioRows,selected_a_scenario:aBestScenario?.scenario??null,a_evaluations:aScenarioEvaluations.map(x=>({lane:x.scenario.lane??x.scenario.candidate_lanes?.[0]??null,title:x.scenario.title,score:x.score,complete:x.complete,reasons:x.reasons})),b_reasons:bReasons,eligibility:{A:aEligible,B:bEligible,priority:priorityType}},input_snapshot:{a_candidate_lane:Number(aBestScenario?.scenario?.candidate_lanes?.[0])||null,generated_at:new Date().toISOString(),source:data.source??null,wind_direction:env.wind_direction??null,wind_speed:env.wind_speed??null,wave_height:env.wave_height??null,entry_prediction:env.entry_prediction??null,allocation_baseline:{A:50,B:50},score_note:"v0.2の材料点。勝率・期待値ではない。必須材料不足は候補採用しない。"},outcome_status:"pending"};
+   const {data:existingTrial,error:existingTrialError}=await cloudClient.from("race_prediction_trials").select("id,created_at,priority_type,a_material_score,b_material_score,engine_version").eq("user_id",cloudUser.id).eq("race_date",date).eq("venue_code",code).eq("race_no",homeRace).eq("engine_version","hybrid_trial_v0.2").maybeSingle();
    let trialSaveError=existingTrialError||null,trialSaved=false;
    if(!trialSaveError&&!existingTrial){const {error}=await cloudClient.from("race_prediction_trials").insert(trialPayload);trialSaveError=error;trialSaved=!error;}
    const saveLabel=$('hybridTrialSaveStatus');
