@@ -1355,8 +1355,8 @@ button{font-weight:700}
 
 <section id="prediction" class="hidden">
  <div class="racecard-toolbar"><button class="btn secondary" id="targetsBack">← 開催一覧へ戻る</button><span class="muted small" id="targetsDateLabel"></span></div>
- <h1>狙い目レース</h1>
- <p class="muted small">選手個人のコース別決まり手率から、第1条件に一致するレースを全国24場から抽出します。</p>
+ <h1>予想｜全国の狙い目レース</h1>
+ <p class="muted small">全国24場の開催レースを既存の決まり手率・機力条件で照合し、狙い目候補だけを表示します。各レースから専用の予想組み立て画面へ進めます。</p>
  <div class="panel">
   <div class="racecard-heading"><div><h2>候補レース一覧</h2><div class="racecard-meta">1号艇の逃げ率50％以下 ＋ 2〜6号艇の差し・まくり・まくり差し率のいずれか20％以上</div></div><button class="btn secondary" id="refreshTargets">候補を更新</button></div>
   <p class="small muted" id="targetsStatus" aria-live="polite">開催情報を読み込んでいます。</p>
@@ -2425,7 +2425,7 @@ async function runAnalysisForSelectedRace(){
 }
 $('runAnalysisRace').onclick=runAnalysisForSelectedRace;
 $('targetsBack').onclick=()=>showTab('home');
-$('predictionBackToSchedule').onclick=()=>showTab('racecards');
+$('predictionBackToSchedule').onclick=()=>showTab(predictionWorkspaceReturnTab);
 $('refreshTargets').onclick=renderTargetRaces;
 setInterval(async()=>{if(document.visibilityState==='visible'&&$('homeDate').value===localDate()){await loadOfficialVenueStatus(localDate());renderVenues();}},300000);
 async function renderTargetRaces(){
@@ -2512,7 +2512,7 @@ async function renderTargetRaces(){
   const attackText=r.attacks.map(a=>'<li>'+a.lane+'号艇 '+escapeRaceText(a.name)+'：'+a.method+'率 <b>'+a.rate.toFixed(1)+'%</b>（'+a.count+'/'+a.starts+'走）</li>').join('');
   return '<article class="panel"><div class="racecard-heading"><div><h2>'+r.venue+' '+r.raceNo+'R</h2><div class="racecard-meta">'+(r.race.closed_at?escapeRaceText(r.race.closed_at.slice(11,16)+'締切'):'締切時刻未取得')+'</div></div><span class="tag">2条件一致</span></div><p>1号艇の逃げ率：<b>'+r.firstRate.toFixed(1)+'%</b>（'+r.firstCount+'/'+r.firstStarts+'走）</p><p>攻め手のある選手</p><ul>'+attackText+'</ul><div class="racecard-actions"><button class="btn primary" data-target-predict="'+r.venue+'|'+r.raceNo+'">このレースを予想</button><button class="btn secondary" data-target-card="'+r.venue+'|'+r.raceNo+'">出走表を見る</button></div></article>';
  }).join(''):'<div class="racecard-empty">設定した2条件を両方満たすレースはありません。データ不足のレースは候補に含めていません。</div>';
- box.querySelectorAll('[data-target-predict]').forEach(b=>b.onclick=()=>{const [v,n]=b.dataset.targetPredict.split('|');openRacePredictionWorkspace(date,v,n);});
+ box.querySelectorAll('[data-target-predict]').forEach(b=>b.onclick=()=>{const [v,n]=b.dataset.targetPredict.split('|');openRacePredictionWorkspace(date,v,n,'prediction');});
  box.querySelectorAll('[data-target-card]').forEach(b=>b.onclick=()=>{const [v,n]=b.dataset.targetCard.split('|');homeVenue=v;homeRace=Number(n);renderVenueRaceCards();showTab('racecards');});
  status.textContent='照合完了：出走選手 '+regs.size+'名／取得 '+stats.length+'件／展示進入枠なり '+frameNariConfirmed+'レース／非枠なり除外 '+nonFrameNariExcluded+'レース／展示進入未確認 '+entryUnknown+'レース／1号艇履歴不足 '+unavailable.length+'レース／1号艇逃げ率50％超 '+firstRateOverThreshold+'レース／2〜6号艇コース履歴あり '+attackHistoryAvailable+'艇分・不足 '+attackHistoryMissing+'艇分／攻め手率20％未満 '+noAttackRate+'レース／候補 '+rows.length+'レース';
  // 2頭型は既存の抽出ロジックとは独立して判定する。
@@ -2533,7 +2533,7 @@ async function renderTargetRaces(){
  }
  const twoBox=$('twoHeadList'),twoStatus=$('twoHeadStatus');
  twoBox.innerHTML=twoHeadRows.length?twoHeadRows.map(r=>'<article class="panel"><div class="racecard-heading"><div><h3>'+r.venue+' '+r.raceNo+'R</h3><div class="racecard-meta">'+(r.race.closed_at?escapeRaceText(r.race.closed_at.slice(11,16)+'締切'):'締切時刻未取得')+'</div></div><span class="tag">2頭型条件一致</span></div><p>2号艇 展示：'+r.ex2.toFixed(2)+'秒（1号艇 '+r.ex1.toFixed(2)+'秒）／回り足：'+r.turn2.toFixed(2)+'秒（1号艇 '+r.turn1.toFixed(2)+'秒）</p><p>3号艇 3コース攻撃率：<b>'+r.attackRate.toFixed(1)+'%</b>（'+r.attackCount+'/'+r.starts+'走）</p><p>3号艇 展示：'+r.ex3.toFixed(2)+'秒／回り足：'+r.turn3.toFixed(2)+'秒</p><div class="racecard-actions"><button class="btn primary" data-twohead-predict="'+r.venue+'|'+r.raceNo+'">このレースを予想</button><button class="btn secondary" data-twohead-card="'+r.venue+'|'+r.raceNo+'">出走表を見る</button></div></article>').join(''):'<div class="racecard-empty">現在のデータで2頭型の全条件を満たすレースはありません。</div>';
- twoBox.querySelectorAll('[data-twohead-predict]').forEach(b=>b.onclick=()=>{const [v,n]=b.dataset.twoheadPredict.split('|');openRacePredictionWorkspace(date,v,n);});
+ twoBox.querySelectorAll('[data-twohead-predict]').forEach(b=>b.onclick=()=>{const [v,n]=b.dataset.twoheadPredict.split('|');openRacePredictionWorkspace(date,v,n,'prediction');});
  twoBox.querySelectorAll('[data-twohead-card]').forEach(b=>b.onclick=()=>{const [v,n]=b.dataset.twoheadCard.split('|');homeVenue=v;homeRace=Number(n);renderVenueRaceCards();showTab('racecards');});
  twoStatus.textContent='照合完了：候補 '+twoHeadRows.length+'レース／当日保存済み展示データ '+motorExhibitionByRaceLane.size+'艇分を照合／展示・回り足データ不足 '+twoHeadMissing.entry+'レース／3号艇の3コース履歴不足 '+twoHeadMissing.stats+'レース。'+(motorRowsError?' 当日展示データベースの参照エラー：'+motorRowsError.message:'');
  const collectBtn=$('collectTwoHeadData');
@@ -2562,7 +2562,8 @@ async function renderTargetRaces(){
 const USER_PREDICTIONS_KEY='BML_USER_PREDICTIONS_V1',APP_PREDICTIONS_KEY='BML_APP_PREDICTIONS_V1';
 function predictionRaceKey(date,venue,raceNo){return [date,venue,Number(raceNo)].join('|')}
 function readPredictionStore(key){try{const x=JSON.parse(localStorage.getItem(key)||'{}');return x&&typeof x==='object'?x:{}}catch(_){return {}}}
-function openRacePredictionWorkspace(date,venue,raceNo){
+let predictionWorkspaceReturnTab='racecards';
+function openRacePredictionWorkspace(date,venue,raceNo,returnTab='racecards'){predictionWorkspaceReturnTab=returnTab;
  const n=Number(raceNo);if(!date||!venue||!Number.isInteger(n)||n<1||n>12)return;
  $('predictionDate').value=date;$('predictionVenue').value=venue;$('predictionRaceNo').value=String(n);
  $('predictionWindDir').value='';$('predictionWindSpeed').value='';$('predictionWaveHeight').value='';$('predictionEntry').value='';
