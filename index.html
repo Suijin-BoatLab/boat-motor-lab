@@ -678,6 +678,12 @@ button{font-weight:700}
 .today-test-result{margin-top:14px;padding:12px 14px;border-radius:10px;background:#e2e5ea;color:#344054;font-weight:800}
 .today-test-card.is-checked .today-test-result{background:#dfe3e8}
 .today-test-card .tag.is-result{background:#d8dde5;color:#475467}
+
+.today-test-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 8px}
+.today-test-stat{background:#f1f4fa;border:1px solid #d8e0ee;border-radius:13px;padding:14px 12px;min-width:0}
+.today-test-stat span{display:block;color:#667085;font-size:12px;font-weight:800;line-height:1.4}
+.today-test-stat b{display:block;color:#202b3d;font-size:22px;font-weight:900;line-height:1.4;margin-top:5px;overflow-wrap:anywhere}
+@media(min-width:600px){.today-test-summary{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -958,6 +964,8 @@ button{font-weight:700}
  </div>
  <div class="panel">
   <h2>③ 今日の検証一覧・結果照合</h2>
+  <div id="todayTestSummary" class="today-test-summary" aria-live="polite"><div class="today-test-stat"><span>予想レース数</span><b>—</b></div><div class="today-test-stat"><span>的中レース数</span><b>—</b></div><div class="today-test-stat"><span>総購入金額</span><b>—</b></div><div class="today-test-stat"><span>総払戻金額</span><b>—</b></div><div class="today-test-stat"><span>的中率</span><b>—</b></div><div class="today-test-stat"><span>回収率</span><b>—</b></div></div>
+  <p class="small muted" id="todayTestSummaryNote">集計を読み込んでいます…</p>
   <div class="actions"><button class="btn secondary" id="todayTestRefresh">一覧を更新</button><button class="btn primary" id="todayTestCheckResults">結果を照合</button></div>
   <div id="todayTestHistory" class="empty">検証レースはまだありません。</div>
  </div>
@@ -1422,13 +1430,33 @@ function loadTodayTestTab(){
  checkTodayTestResults(true);
 }
 async function loadTodayTestHistory(){
- const box=$('todayTestHistory');if(!box)return;
- if(!cloudClient||!cloudUser){box.innerHTML='<div class="empty">検証履歴の保存・表示にはログインが必要です。</div>';return;}
- box.textContent='検証履歴を読み込んでいます…';
- const {data,error}=await cloudClient.from('race_prediction_trials').select('id,race_date,venue_code,venue_name,race_no,bet_combinations,unit_stake_yen,result_status,actual_order,actual_payout_yen,actual_payout_combination,hit_combinations,investment_yen,returned_yen,created_at').eq('user_id',cloudUser.id).order('race_date',{ascending:false}).order('created_at',{ascending:false}).limit(300);
- if(error){box.textContent='検証履歴を読み込めません：'+error.message;return;}
- const rows=data||[];
- if(!rows.length){box.innerHTML='<div class="empty">保存済みの10点予想はまだありません。予想画面で買い目を保存してください。</div>';return;}
+ const box=$('todayTestHistory'),summary=$('todayTestSummary'),note=$('todayTestSummaryNote');if(!box)return;
+ if(!cloudClient||!cloudUser){box.innerHTML='<div class="empty">検証履歴の保存・表示にはログインが必要です。</div>';if(note)note.textContent='ログイン後に集計できます。';return;}
+ box.textContent='検証履歴を読み込んでいます…';if(note)note.textContent='全保存履歴を集計しています…';
+ let rows=[],offset=0,batch=[];
+ do{
+  const result=await cloudClient.from('race_prediction_trials').select('id,race_date,venue_code,venue_name,race_no,bet_combinations,unit_stake_yen,result_status,actual_order,actual_payout_yen,actual_payout_combination,hit_combinations,investment_yen,returned_yen,created_at').eq('user_id',cloudUser.id).order('race_date',{ascending:false}).order('created_at',{ascending:false}).range(offset,offset+999);
+  if(result.error){box.textContent='検証履歴を読み込めません：'+result.error.message;if(note)note.textContent='集計を取得できませんでした。';return;}
+  batch=result.data||[];rows.push(...batch);offset+=batch.length;
+ }while(batch.length===1000);
+ const valid=rows.filter(x=>x.result_status!=='cancelled');
+ const checked=valid.filter(x=>x.result_status==='checked');
+ const hitRaces=checked.filter(x=>(x.hit_combinations||[]).length>0);
+ const money=x=>Number(x.investment_yen||((x.bet_combinations||[]).length*Number(x.unit_stake_yen||100)))||0;
+ const totalInvestment=valid.reduce((sum,x)=>sum+money(x),0);
+ const totalReturn=checked.reduce((sum,x)=>sum+Number(x.returned_yen||0),0);
+ const hitRate=checked.length?hitRaces.length/checked.length*100:0;
+ const recovery=totalInvestment?totalReturn/totalInvestment*100:0;
+ if(summary)summary.innerHTML=[
+  ['予想レース数',valid.length.toLocaleString()+'レース'],
+  ['的中レース数',hitRaces.length.toLocaleString()+'レース'],
+  ['総購入金額',totalInvestment.toLocaleString()+'円'],
+  ['総払戻金額',totalReturn.toLocaleString()+'円'],
+  ['的中率',checked.length?hitRate.toFixed(1)+'%':'—'],
+  ['回収率',totalInvestment?recovery.toFixed(1)+'%':'—']
+ ].map(x=>'<div class="today-test-stat"><span>'+x[0]+'</span><b>'+x[1]+'</b></div>').join('');
+ if(note)note.textContent='全 '+valid.length+'レースを集計｜結果確定 '+checked.length+'レース（的中率は確定分基準）｜回収率は結果待ちを含む総購入金額に対する払戻額';
+ if(!rows.length){box.innerHTML='<div class="empty">保存済みの10点予想はまだありません。</div>';return;}
  box.innerHTML=rows.map(x=>{
   const checked=x.result_status==='checked',cancelled=x.result_status==='cancelled';
   const status=checked?'結果確定':cancelled?'中止':'結果待ち';
@@ -1438,7 +1466,7 @@ async function loadTodayTestHistory(){
    return '<span class="'+(hit?'today-test-bet-hit':'')+'">'+(i+1)+'. '+escapeHtml(v)+'</span>';
   }).join('　');
   const resultLine=checked?'<div class="today-test-result">結果：3連単 '+escapeHtml(x.actual_payout_combination||x.actual_order||'—')+'　／　配当 '+Number(x.actual_payout_yen||0).toLocaleString()+'円'+(hits.size?'　／　<strong style="color:#d52222">的中 '+hits.size+'点</strong>':'　／　不的中')+'</div>':cancelled?'<div class="today-test-result">レース中止</div>':'';
-  const invest=Number(x.investment_yen||((x.bet_combinations||[]).length*Number(x.unit_stake_yen||100)));
+  const invest=money(x);
   return '<article class="panel today-test-card '+(checked||cancelled?'is-checked':'')+'"><div class="racecard-heading"><b>'+escapeHtml(x.race_date)+' '+escapeHtml(x.venue_name||'')+' '+x.race_no+'R</b><span class="tag '+(checked?'is-result':'')+'">'+status+'</span></div><p class="small today-test-bets">'+bets+'</p><p>投資想定 '+invest.toLocaleString()+'円'+(checked?'／払戻 '+Number(x.returned_yen||0).toLocaleString()+'円':'')+'</p>'+resultLine+'</article>';
  }).join('');
 }
