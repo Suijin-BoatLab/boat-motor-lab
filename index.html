@@ -3165,12 +3165,20 @@ async function renderRaceFrameInfo({race,venue,date,panel}){
  };
  render();
 }
-async function renderRaceScoreRate({venue,date,section,status,panel}){
+async function renderRaceScoreRate({venue,date,race,section,status,panel}){
  const venueNo=venueCodes[venue],stadiumKey=String(venueNo);
  const currentRaces=homePayload?.programs?.stadiums?.[stadiumKey]?.races||{};
  const first=Object.values(currentRaces).find(x=>x&&x.day_number);
  const dayNo=Number(first?.day_number||1);
  status.textContent='今節の過去レース結果を取得しています…';panel.innerHTML='';
+ // 得点率の表示対象は、選択中レースの出走表にいる6選手だけ。
+ const entrants=Object.entries(race?.racers||{}).map(([lane,p])=>({
+  lane:Number(lane),reg:String(p?.number||p?.registration_number||p?.registration||'').replace(/\\D/g,''),
+  name:p?.name||p?.racer_name||'選手名不明'
+ })).filter(x=>Number.isInteger(x.lane)&&x.lane>=1&&x.lane<=6&&/^\\d{4}$/.test(x.reg))
+  .sort((a,b)=>a.lane-b.lane).slice(0,6);
+ if(!entrants.length){status.textContent='このレースの出走選手を確認できません。出走表を再取得してください。';return;}
+ const rows=new Map(entrants.map(x=>[x.reg,{...x,starts:0,points:0}]));
  const files=[{date,races:currentRaces}];
  const base=new Date(date+'T12:00:00');
  for(let back=1;back<dayNo;back++){
@@ -3185,27 +3193,24 @@ async function renderRaceScoreRate({venue,date,section,status,panel}){
    if(races)files.push({date:prevDate,races});
   }catch(e){}
  }
- const pointsByPlace={1:10,2:8,3:6,4:4,5:2,6:1},rows=new Map();
+ const pointsByPlace={1:10,2:8,3:6,4:4,5:2,6:1};
  for(const file of files){
-  for(const race of Object.values(file.races||{})){
-   const resultRacers=race?.result?.racers;
+  for(const resultRace of Object.values(file.races||{})){
+   const resultRacers=resultRace?.result?.racers;
    if(!resultRacers||typeof resultRacers!=='object')continue;
    for(const [lane,rr] of Object.entries(resultRacers)){
-    const reg=String(rr?.number||race?.racers?.[lane]?.number||'').trim();
-    if(!reg)continue;
-    const row=rows.get(reg)||{reg,name:rr?.name||race?.racers?.[lane]?.name||'選手名不明',starts:0,points:0};
-    row.starts++;
+    const reg=String(rr?.number||resultRace?.racers?.[lane]?.number||'').replace(/\\D/g,'');
+    const row=rows.get(reg);if(!row)continue;
     const place=Number(rr?.place_number);
-    if(Number.isInteger(place)&&place>=1&&place<=6)row.points+=pointsByPlace[place];
-    rows.set(reg,row);
+    if(!Number.isInteger(place)||place<1||place>6)continue;
+    row.starts++;row.points+=pointsByPlace[place];
    }
   }
  }
- const sorted=[...rows.values()].map(x=>({...x,rate:x.starts?x.points/x.starts:0})).sort((a,b)=>b.rate-a.rate||b.points-a.points||a.reg.localeCompare(b.reg));
- if(!sorted.length){status.textContent='今節の確定結果はまだ取得できていません。レース終了後に再読み込みしてください。';return;}
+ const sorted=[...rows.values()].sort((a,b)=>a.lane-b.lane);
  const esc=escapeRaceText;
- panel.innerHTML='<div class="tablewrap"><table><thead><tr><th>順位</th><th>選手</th><th>得点</th><th>出走</th><th>得点率</th></tr></thead><tbody>'+sorted.map((x,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(x.name)+'<br><span class="small muted">'+esc(x.reg)+'</span></td><td>'+x.points+'</td><td>'+x.starts+'</td><td><b>'+x.rate.toFixed(2)+'</b></td></tr>').join('')+'</tbody></table></div>';
- status.textContent='取得できた今節結果 '+files.length+'日分を集計。通常配点による暫定値です。';
+ panel.innerHTML='<div class="tablewrap"><table><thead><tr><th>艇番</th><th>選手</th><th>得点</th><th>出走</th><th>得点率</th></tr></thead><tbody>'+sorted.map(x=>'<tr><td><b>'+x.lane+'号艇</b></td><td>'+esc(x.name)+'<br><span class="small muted">'+esc(x.reg)+'</span></td><td>'+x.points+'</td><td>'+x.starts+'</td><td><b>'+(x.starts?(x.points/x.starts).toFixed(2):'—')+'</b></td></tr>').join('')+'</tbody></table></div>';
+ status.textContent='このレースの出走6選手のみ表示。取得できた今節結果 '+files.length+'日分を集計。通常配点による暫定値です。';
  const note=document.createElement('p');note.className='small muted';note.textContent='注意：1着10・2着8・3着6・4着4・5着2・6着1点で算出。ドリーム・特選などの特別配点、事故減点、欠場の扱いは未反映のため、公式得点率とは異なる場合があります。';panel.appendChild(note);
 }
 async function loadRacecardSeriesHistory({date,venue,races,dayNo}){
@@ -3510,7 +3515,7 @@ async function renderVenueRaceCards(){
   if(!opening){b.setAttribute('aria-expanded','false');return;}
   b.setAttribute('aria-expanded','true');
   if(section.dataset.loaded==='true')return;
-  await renderRaceScoreRate({venue:homeVenue,date,section,status,panel});section.dataset.loaded='true';
+  await renderRaceScoreRate({venue:homeVenue,date,race:rs[String(n)]||{},section,status,panel});section.dataset.loaded='true';
  });
  $('racecardList').querySelectorAll('[data-prediction-build-race]').forEach(b=>b.onclick=()=>{
   const n=Number(b.dataset.predictionBuildRace);
