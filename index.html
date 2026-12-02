@@ -4239,7 +4239,8 @@ async function renderVenueRaceCards(){
    },{onConflict:'prediction_trial_id,stage',ignoreDuplicates:true});
    if(error)throw error;
    console.info('10分前買い目を保存',targetVenue,raceNo+'R','残り'+filtered.length+'点','カット'+removed.length+'点');
-  }catch(error){console.warn('10分前買い目の取得・保存に失敗:',targetVenue,raceNo,error);}
+   return true;
+  }catch(error){console.warn('10分前買い目の取得・保存に失敗:',targetVenue,raceNo,error);return false;}
  };
  const pollOpenRaces=()=>{
   const now=Date.now(),stadiums=homePayload?.programs?.stadiums||{};
@@ -4255,10 +4256,10 @@ async function renderVenueRaceCards(){
     if(!Number.isFinite(cutoffAt)||now>=cutoffAt)continue;
     const trialForRace=trackedPredictionRows.get(captureKey),pre10At=cutoffAt-10*60*1000;
     if(trialForRace&&!pre10Captured.has(captureKey)&&now>=pre10At){
-     pre10Captured.add(captureKey);capturePre10Prediction(raceNo,targetVenue,trialForRace);
+     capturePre10Prediction(raceNo,targetVenue,trialForRace).then(ok=>{if(ok)pre10Captured.add(captureKey);});
     }else if(trialForRace&&!pre10Captured.has(captureKey)&&!monitor.pre10Scheduled?.has(captureKey)){
      monitor.pre10Scheduled=monitor.pre10Scheduled||new Set();monitor.pre10Scheduled.add(captureKey);
-     monitor.timeouts.push(setTimeout(()=>{if(!pre10Captured.has(captureKey)){pre10Captured.add(captureKey);capturePre10Prediction(raceNo,targetVenue,trialForRace);}},Math.max(0,pre10At-now)));
+     monitor.timeouts.push(setTimeout(()=>{if(!pre10Captured.has(captureKey))capturePre10Prediction(raceNo,targetVenue,trialForRace).then(ok=>{if(ok)pre10Captured.add(captureKey);});},Math.max(0,pre10At-now)));
     }
     if(!monitor.closingScheduled.has(captureKey)){
      monitor.closingScheduled.add(captureKey);
