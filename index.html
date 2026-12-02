@@ -1292,6 +1292,14 @@ button{font-weight:700}
 <section id="history" class="hidden">
   <h1>記録一覧</h1><div class="muted small">保存したレースデータ。レースを選ぶと内容を入力画面へ読み込めます。</div>
   <div class="panel"><div class="actions"><button class="btn secondary" id="refreshHistory">一覧を更新</button></div><div id="historyList"></div></div>
+  <div class="panel" style="margin-top:16px">
+   <h2>自動予想履歴（クラウド保存）</h2>
+   <p class="small muted">開発用・公開用で共通のSupabaseに保存された自動予想を読み取り表示します。ここでは元データの追加・変更・削除は行いません。</p>
+   <div class="actions"><label>開催日 <input id="autoHistoryDate" type="date"></label><button class="btn primary" id="autoHistoryRefresh" type="button">予想履歴を読み込む</button></div>
+   <p class="small muted" id="autoHistoryStatus" aria-live="polite">日付を選択して履歴を読み込んでください。</p>
+   <div id="autoHistorySummary" class="statgrid"></div>
+   <div class="tablewrap" id="autoHistoryRows"></div>
+  </div>
 </section>
 
 <section id="fHistory" class="hidden">
@@ -1805,7 +1813,46 @@ $('racerMasterSearchBtn')?.addEventListener('click',()=>loadRacerMaster(0));
 $('racerMasterRefresh')?.addEventListener('click',()=>{$('racerMasterSearch').value='';$('racerMasterReg').value='';$('racerMasterGrade').value='';$('racerMasterBranch').value='';$('racerMasterList').innerHTML='';$('racerMasterDetail').classList.add('hidden');$('racerMasterStatus').textContent='選手名または登録番号を入力して検索してください。';});
 $('racerMasterSearch')?.addEventListener('keydown',e=>{if(e.key==='Enter')loadRacerMaster(0);});
 $('racerMasterReg')?.addEventListener('keydown',e=>{if(e.key==='Enter')loadRacerMaster(0);});
-function showTab(tab){if(tab==='targets')tab='prediction';document.querySelectorAll('main section').forEach(s=>s.classList.toggle('hidden',s.id!==tab));const navTab=(tab==='racecards'?'home':tab==='racePredictionWorkspace'?'prediction':tab);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===navTab));const nav=document.querySelector('header nav'),activeNav=nav?.querySelector('button[data-tab="'+navTab+'"]');if(nav&&activeNav){const targetLeft=Math.max(0,activeNav.offsetLeft-(nav.clientWidth-activeNav.offsetWidth)/2);nav.scrollTo({left:targetLeft,behavior:'smooth'});}if(tab==='history')renderHistory();if(tab==='fHistory')renderFHistory();if(tab==='shobugake')renderShobugake();if(tab==='backtest')loadBacktestRuns();if(tab==='backup')loadRacerMaster();if(tab==='prediction')renderTargetRaces();if(tab==='analysis'){renderAnalysis();loadHistoricalMotorHistory();}if(tab==='backup'){$('backupCount').textContent=races.length+'レース';updateBackupStatus();const notice=$('storageRecoveryNotice');if(notice)notice.classList.toggle('hidden',!startupStorageIssue);}saveAppViewState({tab,venue:homeVenue,race:homeRace,date:$('homeDate')?.value||localDate()});window.scrollTo(0,0)}
+async function loadAutoPredictionHistory(){
+ const dateInput=$('autoHistoryDate'),status=$('autoHistoryStatus'),summary=$('autoHistorySummary'),box=$('autoHistoryRows'),btn=$('autoHistoryRefresh');
+ if(!dateInput||!status||!summary||!box)return;
+ if(!dateInput.value){const d=new Date();d.setDate(d.getDate()-1);dateInput.value=d.toLocaleDateString('sv-SE');}
+ if(!cloudClient||!cloudUser){status.textContent='自動予想履歴を見るにはログインしてください。';summary.innerHTML='';box.innerHTML='';return;}
+ const date=dateInput.value;if(!date){status.textContent='開催日を選択してください。';return;}
+ if(btn)btn.disabled=true;status.textContent=date+' の自動予想履歴を読み込んでいます…';summary.innerHTML='';box.innerHTML='';
+ try{
+  const [jobsResult,trialsResult]=await Promise.all([
+   cloudClient.from('auto_prediction_jobs').select('race_date,venue_code,venue_name,race_no,status,forecast_snapshot,bet_combinations,unit_stake_yen,generated_at,completed_at,last_error').eq('user_id',cloudUser.id).eq('race_date',date).order('venue_code').order('race_no').limit(1000),
+   cloudClient.from('race_prediction_trials').select('race_date,venue_code,venue_name,race_no,bet_combinations,unit_stake_yen,result_status,actual_order,actual_payout_yen,actual_payout_combination,hit_combinations,investment_yen,returned_yen,forecast_snapshot,created_at').eq('user_id',cloudUser.id).eq('race_date',date).order('venue_code').order('race_no').limit(1000)
+  ]);
+  if(jobsResult.error)throw jobsResult.error;if(trialsResult.error)throw trialsResult.error;
+  const jobs=jobsResult.data||[],trials=trialsResult.data||[];
+  const key=x=>String(x.race_date)+'|'+Number(x.venue_code)+'|'+Number(x.race_no);
+  const trialMap=new Map(trials.map(x=>[key(x),x]));
+  const rows=jobs.map(job=>({job,trial:trialMap.get(key(job))||null}));
+  const withBets=rows.filter(x=>(x.trial?.bet_combinations||x.job.bet_combinations||[]).length>0).length;
+  const checked=rows.filter(x=>['checked','fetched','matched','partial'].includes(String(x.trial?.result_status||x.trial?.outcome_status||''))).length;
+  const pending=rows.length-checked;
+  const esc=escapeHtml;
+  summary.innerHTML=[['対象レース',rows.length+'R'],['買い目保存あり',withBets+'R'],['結果確認済み',checked+'R'],['結果確認待ち',pending+'R']].map(x=>'<div class="panel"><b>'+x[0]+'</b><h2>'+x[1]+'</h2></div>').join('');
+  if(!rows.length){status.textContent=date+' の自動予想履歴はありません。';box.innerHTML='';return;}
+  const comboText=x=>Array.isArray(x)&&x.length?x.join(' ／ '):'—';
+  box.innerHTML='<table><thead><tr><th>場・R</th><th>処理</th><th>3連単買い目</th><th>投資</th><th>結果</th><th>払戻</th></tr></thead><tbody>'+rows.map(({job,trial})=>{
+   const venue=job.venue_name||venues[Number(job.venue_code)-1]||String(job.venue_code);
+   const bets=trial?.bet_combinations?.length?trial.bet_combinations:(job.bet_combinations||[]);
+   const stake=Number(trial?.investment_yen??(bets.length*Number(trial?.unit_stake_yen??job.unit_stake_yen??100)))||0;
+   const result=trial?.actual_order||trial?.actual_payout_combination||'—';
+   const payout=Number(trial?.actual_payout_yen??trial?.returned_yen??0);
+   const resultStatus=trial?.result_status==='checked'||trial?.outcome_status==='matched'?'確認済み':trial?.result_status==='cancelled'?'中止':trial?'確認待ち':'記録なし';
+   const jobStatus=job.status==='completed'?'完了':job.status==='failed'?'エラー':job.status==='skipped'?'対象外':job.status==='running'?'処理中':'待機';
+   return '<tr><td><b>'+esc(venue)+'</b><br>'+Number(job.race_no)+'R</td><td>'+jobStatus+'<br><span class="small muted">'+resultStatus+'</span></td><td style="min-width:190px;white-space:normal">'+esc(comboText(bets))+'</td><td>'+stake.toLocaleString('ja-JP')+'円</td><td>'+esc(result)+'</td><td>'+payout.toLocaleString('ja-JP')+'円</td></tr>';
+  }).join('')+'</tbody></table>';
+  status.textContent=date+'｜自動予想 '+rows.length+'レースを表示中。予想データは共通クラウドから読み取っています。';
+ }catch(e){status.textContent='自動予想履歴を読み込めません：'+(e?.message||String(e));summary.innerHTML='';box.innerHTML='';}
+ finally{if(btn)btn.disabled=false;}
+}
+$('autoHistoryRefresh')?.addEventListener('click',loadAutoPredictionHistory);
+function showTab(tab){if(tab==='targets')tab='prediction';document.querySelectorAll('main section').forEach(s=>s.classList.toggle('hidden',s.id!==tab));const navTab=(tab==='racecards'?'home':tab==='racePredictionWorkspace'?'prediction':tab);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===navTab));const nav=document.querySelector('header nav'),activeNav=nav?.querySelector('button[data-tab="'+navTab+'"]');if(nav&&activeNav){const targetLeft=Math.max(0,activeNav.offsetLeft-(nav.clientWidth-activeNav.offsetWidth)/2);nav.scrollTo({left:targetLeft,behavior:'smooth'});}if(tab==='history'){renderHistory();loadAutoPredictionHistory();}if(tab==='fHistory')renderFHistory();if(tab==='shobugake')renderShobugake();if(tab==='backtest')loadBacktestRuns();if(tab==='backup')loadRacerMaster();if(tab==='prediction')renderTargetRaces();if(tab==='analysis'){renderAnalysis();loadHistoricalMotorHistory();}if(tab==='backup'){$('backupCount').textContent=races.length+'レース';updateBackupStatus();const notice=$('storageRecoveryNotice');if(notice)notice.classList.toggle('hidden',!startupStorageIssue);}saveAppViewState({tab,venue:homeVenue,race:homeRace,date:$('homeDate')?.value||localDate()});window.scrollTo(0,0)}
 function setHybridTrialReviewDates(){
  const from=$('trialReviewFrom'),to=$('trialReviewTo');if(!from||!to||from.value||to.value)return;
  const start=new Date(localDate()+'T00:00:00');const end=new Date(start);end.setDate(end.getDate()+2);
