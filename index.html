@@ -1471,6 +1471,12 @@ button{font-weight:700}
   <div class="venue-grid" id="todayTestSummary"></div>
  </div>
  <div class="panel">
+  <h2>検証① オッズ10倍以下を買わない場合</h2>
+   <p class="small muted">締切5秒前に自動保存した3連単オッズを使い、10.0倍以下の買い目を除外して再計算します。締切オッズが保存されていないレースは集計対象外です。</p>
+   <div class="venue-grid" id="todayTestOddsSummary"></div>
+   <p class="small muted" id="todayTestOddsStatus">締切時オッズの保存状況を確認します。</p>
+  </div>
+  <div class="panel">
   <h2>予想一覧・結果照合</h2>
   <p class="small muted" id="todayTestSummaryNote">保存済みの予想を表示します。</p>
   <div class="tablewrap" id="todayTestHistory"></div>
@@ -1832,7 +1838,14 @@ async function loadTodayTestHistory(){
    .select('race_date,venue_code,venue_name,race_no,bet_combinations,unit_stake_yen,result_status,actual_order,actual_payout_yen,actual_payout_combination,hit_combinations,investment_yen,returned_yen,created_at')
    .eq('user_id',cloudUser.id).eq('race_date',date).order('venue_code').order('race_no').limit(500);
   if(error)throw error;
-  const list=rows||[],valid=list.filter(x=>x.result_status!=='cancelled'),checked=valid.filter(x=>x.result_status==='checked'),hits=checked.filter(x=>(x.hit_combinations||[]).length>0);
+  const list=rows||[];
+  const {data:closingRows,error:closingError}=await cloudClient.from('race_odds_snapshots').select('venue_code,race_no,payload,captured_at').eq('user_id',cloudUser.id).eq('race_date',date).eq('odds_type','3t').eq('is_closing_snapshot',true).order('captured_at',{ascending:false}).limit(500);
+  if(closingError)throw closingError;
+  const closingMap=new Map();(closingRows||[]).forEach(s=>{const key=String(s.venue_code)+'-'+String(s.race_no);if(!closingMap.has(key))closingMap.set(key,s);});
+  const valid=list.filter(x=>x.result_status!=='cancelled'),checked=valid.filter(x=>x.result_status==='checked'),hits=checked.filter(x=>(x.hit_combinations||[]).length>0);
+  const os={available:0,missing:0,eligible:0,checked:0,hits:0,bets:0,investment:0,returned:0,excluded:0};
+  valid.forEach(x=>{const snap=closingMap.get(String(x.venue_code)+'-'+String(x.race_no));const map=snap?.payload?.odds?.trifecta||snap?.payload?.trifecta;if(!map){os.missing++;return;}const bets=Array.isArray(x.bet_combinations)?x.bet_combinations:[];const selected=bets.filter(combo=>{const [a,b,c]=String(combo).replace(/[^1-6]/g,'').split('');const raw=map?.[a]?.[b]?.[c];const value=Number(String(raw??'').replace(/[^0-9.]/g,''));return Number.isFinite(value)&&value>10;});os.available++;os.bets+=selected.length;os.excluded+=bets.length-selected.length;os.investment+=selected.length*Number(x.unit_stake_yen||100);if(selected.length)os.eligible++;if(x.result_status==='checked'){os.checked++;const win=String(x.actual_payout_combination||x.actual_order||'').replace(/[^1-6]/g,'');if(win.length===3&&selected.some(b=>String(b).replace(/[^1-6]/g,'')===win)){os.hits++;os.returned+=Number(x.actual_payout_yen||x.returned_yen||0);}}});
+  const osBox=$('todayTestOddsSummary'),osStatus=$('todayTestOddsStatus');if(osBox){const items=[['締切オッズ取得',os.available+'レース'],['未取得',os.missing+'レース'],['購入対象',os.eligible+'レース'],['購入点数',os.bets+'点'],['除外点数',os.excluded+'点'],['購入金額',os.investment.toLocaleString('ja-JP')+'円'],['払戻金額',os.returned.toLocaleString('ja-JP')+'円'],['的中率',os.checked?(os.hits/os.checked*100).toFixed(1)+'%':'—'],['回収率',os.investment?(os.returned/os.investment*100).toFixed(1)+'%':'—']];osBox.innerHTML=items.map(x=>'<div class="panel"><b>'+x[0]+'</b><h3>'+x[1]+'</h3></div>').join('');}if(osStatus)osStatus.textContent=os.available+'レース分の締切オッズを取得済み。未取得レースは集計対象外です。';
   const money=x=>Number(x.investment_yen||((x.bet_combinations||[]).length*Number(x.unit_stake_yen||100)))||0;
   const investment=valid.reduce((s,x)=>s+money(x),0),returned=checked.reduce((s,x)=>s+Number(x.returned_yen||0),0);
   const stats=[['予想レース数',valid.length+'レース'],['的中レース数',hits.length+'レース'],['結果確定',checked.length+'レース'],['結果待ち',(valid.length-checked.length)+'レース'],['総購入金額',investment.toLocaleString('ja-JP')+'円'],['総払戻金額',returned.toLocaleString('ja-JP')+'円'],['的中率',checked.length?(hits.length/checked.length*100).toFixed(1)+'%':'—'],['回収率',investment?(returned/investment*100).toFixed(1)+'%':'—']];
@@ -4360,11 +4373,10 @@ async function renderVenueRaceCards(){
     }catch(_){}
     return null;
    };
-   const saveOddsSnapshot=payload=>{
-    if(!cloudClient||!cloudUser||!payload?.success)return;
-    // 通常更新履歴として保存。締切時オッズと確認できないデータを締切スナップショット扱いしない。
-    cloudClient.from('race_odds_snapshots').insert({user_id:cloudUser.id,race_date:date,venue_code:Number(venueCode),race_no:Number(n),odds_type:payload.type||'3t',official_updated_at:payload.officialUpdatedAt||null,source:payload.source||'BOAT RACE公式',payload,is_closing_snapshot:false})
-     .then(({error})=>{if(error)console.warn('オッズ履歴の保存に失敗:',error);});
+   const saveOddsSnapshot=(payload,isClosing=false)=>{
+    if(!cloudClient||!cloudUser||!payload?.success)return Promise.resolve(false);
+    return cloudClient.from('race_odds_snapshots').insert({user_id:cloudUser.id,race_date:date,venue_code:Number(venueCode),race_no:Number(n),odds_type:payload.type||'3t',official_updated_at:payload.officialUpdatedAt||null,source:payload.source||'BOAT RACE公式',payload,is_closing_snapshot:!!isClosing})
+     .then(({error})=>{if(error){console.warn('オッズ履歴の保存に失敗:',error);return false;}return true;});
    };
    const saveOddsCache=(odds)=>{
     const entry={savedAt:Date.now(),odds};
@@ -4374,7 +4386,7 @@ async function renderVenueRaceCards(){
      localStorage.setItem(oddsCacheKey,JSON.stringify(entry));
     }catch(_){}
    };
-   const loadOfficialOdds=async(force=false)=>{
+   const loadOfficialOdds=async(force=false,isClosingCapture=false)=>{
     const oddsViewRequestSeq=oddsTypeRequestSeq;
     if(!oddsRefresh||(cutoffReached&&oddsLoaded))return;
     if(!force&&oddsPrefetchPromises[oddsCacheKey]){
@@ -4401,7 +4413,7 @@ async function renderVenueRaceCards(){
       const oddsMap=payload.odds?.trifecta||{};
       // 画面を離れた後に届いた応答もキャッシュには保存する。DOM反映だけを最新選択に限定する。
       saveOddsCache(oddsMap);
-      saveOddsSnapshot(payload);
+      await saveOddsSnapshot(payload,isClosingCapture);
       if(oddsViewRequestSeq===oddsTypeRequestSeq&&activeOddsType==='3t')applyOfficialOdds(oddsMap);
       if(oddsViewRequestSeq===oddsTypeRequestSeq&&activeOddsType==='3t'&&activeOddsView!=='normal'){
        const host=box.querySelector('.race-odds-scroll');
@@ -4744,19 +4756,22 @@ async function renderVenueRaceCards(){
    // Returning to the same race within 20 seconds uses the local cache immediately.
    if(box._oddsAutoRefreshTimer){clearInterval(box._oddsAutoRefreshTimer);box._oddsAutoRefreshTimer=null;}
    if(Number.isFinite(cutoffAt)&&!cutoffReached){
+    let closingCaptureStarted=false;
+    const captureClosingOdds=()=>{
+     if(closingCaptureStarted||!box.isConnected)return;
+     closingCaptureStarted=true;cutoffReached=true;
+     if(cutoffBadge)cutoffBadge.classList.add('is-visible');
+     if(box._oddsAutoRefreshTimer){clearInterval(box._oddsAutoRefreshTimer);box._oddsAutoRefreshTimer=null;}
+     if(box._oddsClosingCaptureTimer){clearTimeout(box._oddsClosingCaptureTimer);box._oddsClosingCaptureTimer=null;}
+     if(oddsRefresh){oddsLoaded=false;oddsRefresh.disabled=false;loadOfficialOdds(true,true).finally(()=>{oddsRefresh.disabled=true;});}
+    };
+    const captureAt=cutoffAt-5000;
+    box._oddsClosingCaptureTimer=setTimeout(captureClosingOdds,Math.max(0,captureAt-Date.now()));
     box._oddsAutoRefreshTimer=setInterval(()=>{
-     if(!box.isConnected){clearInterval(box._oddsAutoRefreshTimer);box._oddsAutoRefreshTimer=null;return;}
-     if(Date.now()>=cutoffAt){
-      cutoffReached=true;
-      if(cutoffBadge)cutoffBadge.classList.add('is-visible');
-      clearInterval(box._oddsAutoRefreshTimer);box._oddsAutoRefreshTimer=null;
-      // 締切直後にもう一度公式値を確認して履歴保存する。ただし公式の締切時表示と
-      // 確認できないため、DB上の is_closing_snapshot は false のままにする。
-      if(oddsRefresh){oddsLoaded=false;oddsRefresh.disabled=false;loadOfficialOdds(true).finally(()=>{oddsRefresh.disabled=true;});}
-      return;
-     }
+     if(!box.isConnected){clearInterval(box._oddsAutoRefreshTimer);box._oddsAutoRefreshTimer=null;if(box._oddsClosingCaptureTimer){clearTimeout(box._oddsClosingCaptureTimer);box._oddsClosingCaptureTimer=null;}return;}
+     if(Date.now()>=captureAt){captureClosingOdds();return;}
      if(!box.classList.contains('hidden')&&!document.hidden&&oddsRefresh&&!oddsRefresh.disabled)loadOfficialOdds();
-    },60000);
+    },15000);
    }
    if(!box.dataset.oddsInitialized){box.dataset.oddsInitialized='true';}
   }else if(kind==='series'){
