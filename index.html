@@ -4132,28 +4132,50 @@ async function renderVenueRaceCards(){
  renderRaceCards();
  // 画面内に入ったレースのオッズを先回り取得し、オッズボタンを押す前にキャッシュを温める。
  const oddsPrefetchPromises=window.__BML_ODDS_PREFETCH_PROMISES__||(window.__BML_ODDS_PREFETCH_PROMISES__={});
- const prefetchRaceOdds=(raceNo)=>{
+ const prefetchRaceOdds=(raceNo,isClosingCapture=false)=>{
   const dateKey=String(date||'').replace(/-/g,''),venueCode=String(venueCodes[venue]||'').padStart(2,'0');
   const cacheKey='bml-odds-3t-'+dateKey+'-'+venueCode+'-'+String(raceNo);
-  try{
-   const cached=window.__BML_ODDS_CACHE__?.[cacheKey]||JSON.parse(localStorage.getItem(cacheKey)||'null');
-   if(cached?.odds&&Date.now()-Number(cached.savedAt||0)<20000)return Promise.resolve(cached);
-  }catch(_){}
+  if(!isClosingCapture){try{const cached=window.__BML_ODDS_CACHE__?.[cacheKey]||JSON.parse(localStorage.getItem(cacheKey)||'null');if(cached?.odds&&Date.now()-Number(cached.savedAt||0)<25000)return Promise.resolve(cached);}catch(_){}}
   if(oddsPrefetchPromises[cacheKey])return oddsPrefetchPromises[cacheKey];
   const endpoint=SUPABASE_URL+'/functions/v1/get-race-odds?date='+encodeURIComponent(dateKey)+'&venue='+encodeURIComponent(venueCode)+'&race='+encodeURIComponent(String(raceNo))+'&type=3t';
-  oddsPrefetchPromises[cacheKey]=fetch(endpoint,{method:'GET',cache:'default',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Accept:'application/json'}})
+  oddsPrefetchPromises[cacheKey]=fetch(endpoint,{method:'GET',cache:'no-store',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Accept:'application/json'}})
    .then(response=>response.json().then(payload=>({response,payload})))
-   .then(({response,payload})=>{
+   .then(async({response,payload})=>{
     if(!response.ok||!payload?.success||!payload?.odds?.trifecta)return null;
     const entry={savedAt:Date.now(),odds:payload.odds.trifecta};
-    window.__BML_ODDS_CACHE__=window.__BML_ODDS_CACHE__||{};
-    window.__BML_ODDS_CACHE__[cacheKey]=entry;
+    window.__BML_ODDS_CACHE__=window.__BML_ODDS_CACHE__||{};window.__BML_ODDS_CACHE__[cacheKey]=entry;
     try{localStorage.setItem(cacheKey,JSON.stringify(entry));}catch(_){}
+    if(isClosingCapture&&cloudClient&&cloudUser){
+     const {error}=await cloudClient.from('race_odds_snapshots').insert({user_id:cloudUser.id,race_date:date,venue_code:Number(venueCode),race_no:Number(raceNo),odds_type:'3t',official_updated_at:payload.officialUpdatedAt||null,source:payload.source||'BOAT RACE公式',payload,is_closing_snapshot:true});
+     if(error)console.warn('締切直前オッズの保存に失敗:',error);
+    }
     return entry;
-   }).catch(error=>{console.warn('事前オッズ取得に失敗しました:',error);return null;})
+   }).catch(error=>{console.warn('自動オッズ取得に失敗:',error);return null;})
    .finally(()=>{delete oddsPrefetchPromises[cacheKey];});
   return oddsPrefetchPromises[cacheKey];
  };
+ // 開催場の全レースをバックグラウンドで定期取得。画面上でオッズを開く必要はない。
+ const oddsMonitorKey='bml-odds-monitor-'+date+'-'+venueCode;
+ const previousMonitor=window.__BML_ODDS_MONITORS__?.[oddsMonitorKey];
+ if(previousMonitor){clearInterval(previousMonitor.interval);(previousMonitor.timeouts||[]).forEach(clearTimeout);}
+ window.__BML_ODDS_MONITORS__=window.__BML_ODDS_MONITORS__||{};
+ const monitor={interval:null,timeouts:[],closingScheduled:new Set()};window.__BML_ODDS_MONITORS__[oddsMonitorKey]=monitor;
+ const closingCaptured=new Set();
+ const pollOpenRaces=()=>{
+  const now=Date.now();
+  for(let raceNo=1;raceNo<=12;raceNo++){
+   const race=rs[String(raceNo)];if(!race)continue;
+   const cutoff=raceCutoffDate(race,date),cutoffAt=cutoff?cutoff.getTime():NaN;
+   if(!Number.isFinite(cutoffAt)||now>=cutoffAt)continue;
+   if(!monitor.closingScheduled.has(raceNo)){
+    monitor.closingScheduled.add(raceNo);
+    monitor.timeouts.push(setTimeout(()=>{if(!closingCaptured.has(raceNo)){closingCaptured.add(raceNo);prefetchRaceOdds(raceNo,true);}},Math.max(0,cutoffAt-5000-now)));
+   }
+   prefetchRaceOdds(raceNo);
+  }
+ };
+ pollOpenRaces();
+ monitor.interval=setInterval(pollOpenRaces,30000);
  if('IntersectionObserver' in window){
   const oddsPrefetchObserver=new IntersectionObserver(entries=>{
    entries.forEach(entry=>{
@@ -4756,22 +4778,10 @@ async function renderVenueRaceCards(){
    // Returning to the same race within 20 seconds uses the local cache immediately.
    if(box._oddsAutoRefreshTimer){clearInterval(box._oddsAutoRefreshTimer);box._oddsAutoRefreshTimer=null;}
    if(Number.isFinite(cutoffAt)&&!cutoffReached){
-    let closingCaptureStarted=false;
-    const captureClosingOdds=()=>{
-     if(closingCaptureStarted||!box.isConnected)return;
-     closingCaptureStarted=true;cutoffReached=true;
-     if(cutoffBadge)cutoffBadge.classList.add('is-visible');
-     if(box._oddsAutoRefreshTimer){clearInterval(box._oddsAutoRefreshTimer);box._oddsAutoRefreshTimer=null;}
-     if(box._oddsClosingCaptureTimer){clearTimeout(box._oddsClosingCaptureTimer);box._oddsClosingCaptureTimer=null;}
-     if(oddsRefresh){oddsLoaded=false;oddsRefresh.disabled=false;loadOfficialOdds(true,true).finally(()=>{oddsRefresh.disabled=true;});}
-    };
-    const captureAt=cutoffAt-5000;
-    box._oddsClosingCaptureTimer=setTimeout(captureClosingOdds,Math.max(0,captureAt-Date.now()));
     box._oddsAutoRefreshTimer=setInterval(()=>{
-     if(!box.isConnected){clearInterval(box._oddsAutoRefreshTimer);box._oddsAutoRefreshTimer=null;if(box._oddsClosingCaptureTimer){clearTimeout(box._oddsClosingCaptureTimer);box._oddsClosingCaptureTimer=null;}return;}
-     if(Date.now()>=captureAt){captureClosingOdds();return;}
+     if(!box.isConnected){clearInterval(box._oddsAutoRefreshTimer);box._oddsAutoRefreshTimer=null;return;}
      if(!box.classList.contains('hidden')&&!document.hidden&&oddsRefresh&&!oddsRefresh.disabled)loadOfficialOdds();
-    },15000);
+    },30000);
    }
    if(!box.dataset.oddsInitialized){box.dataset.oddsInitialized='true';}
   }else if(kind==='series'){
