@@ -1840,7 +1840,7 @@ async function runAutoPredictionQueue(){
  if(autoPredictionRunning)return;
  if(!cloudClient||!cloudUser){if(status)status.textContent='自動予想にはログインが必要です。';return;}
  autoPredictionRunning=true;if(btn)btn.disabled=true;
- const date=$('homeDate')?.value||localDate();
+ const date=$('todayTestDateFilter')?.value||$('homeDate')?.value||localDate();
  let done=0,failed=0,skipped=0,payload=null;
  try{
   const compact=date.replaceAll('-',''),year=date.slice(0,4);
@@ -2013,7 +2013,7 @@ setInterval(()=>{
  todayTestAutoRefreshBusy=true;
  loadTodayTestHistory().finally(()=>{todayTestAutoRefreshBusy=false;});
 },60000);
-function showTab(tab){if(tab==='targets')tab='prediction';document.querySelectorAll('main section').forEach(s=>s.classList.toggle('hidden',s.id!==tab));const navTab=(tab==='racecards'?'home':tab==='racePredictionWorkspace'?'prediction':tab);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===navTab));const nav=document.querySelector('header nav'),activeNav=nav?.querySelector('button[data-tab="'+navTab+'"]');if(nav&&activeNav){const targetLeft=Math.max(0,activeNav.offsetLeft-(nav.clientWidth-activeNav.offsetWidth)/2);nav.scrollTo({left:targetLeft,behavior:'smooth'});}if(tab==='history'){renderHistory();loadAutoPredictionHistory();}if(tab==='fHistory')renderFHistory();if(tab==='shobugake')renderShobugake();if(tab==='backtest')loadBacktestRuns();if(tab==='todayTest')loadTodayTestHistory();if(tab==='backup')loadRacerMaster();if(tab==='prediction')renderTargetRaces();if(tab==='analysis'){renderAnalysis();loadHistoricalMotorHistory();}if(tab==='backup'){$('backupCount').textContent=races.length+'レース';updateBackupStatus();const notice=$('storageRecoveryNotice');if(notice)notice.classList.toggle('hidden',!startupStorageIssue);}saveAppViewState({tab,venue:homeVenue,race:homeRace,date:$('homeDate')?.value||localDate()});window.scrollTo(0,0)}
+function showTab(tab){if(tab==='targets')tab='prediction';document.querySelectorAll('main section').forEach(s=>s.classList.toggle('hidden',s.id!==tab));const navTab=(tab==='racecards'?'home':tab==='racePredictionWorkspace'?'prediction':tab);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===navTab));const nav=document.querySelector('header nav'),activeNav=nav?.querySelector('button[data-tab="'+navTab+'"]');if(nav&&activeNav){const targetLeft=Math.max(0,activeNav.offsetLeft-(nav.clientWidth-activeNav.offsetWidth)/2);nav.scrollTo({left:targetLeft,behavior:'smooth'});}if(tab==='history'){renderHistory();loadAutoPredictionHistory();}if(tab==='fHistory')renderFHistory();if(tab==='shobugake')renderShobugake();if(tab==='backtest')loadBacktestRuns();if(tab==='todayTest'){loadTodayTestHistory();loadAutoPredictionQueue();}if(tab==='backup')loadRacerMaster();if(tab==='prediction')renderTargetRaces();if(tab==='analysis'){renderAnalysis();loadHistoricalMotorHistory();}if(tab==='backup'){$('backupCount').textContent=races.length+'レース';updateBackupStatus();const notice=$('storageRecoveryNotice');if(notice)notice.classList.toggle('hidden',!startupStorageIssue);}saveAppViewState({tab,venue:homeVenue,race:homeRace,date:$('homeDate')?.value||localDate()});window.scrollTo(0,0)}
 function setHybridTrialReviewDates(){
  const from=$('trialReviewFrom'),to=$('trialReviewTo');if(!from||!to||from.value||to.value)return;
  const start=new Date(localDate()+'T00:00:00');const end=new Date(start);end.setDate(end.getDate()+2);
