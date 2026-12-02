@@ -929,8 +929,8 @@ button{font-weight:700}
  <p class="muted small">選手のコース別攻め方傾向・平均ST・オリジナル展示タイムを使い、レース前の予想を固定して結果と照合します。</p>
  <div class="panel" id="autoPredictionPanel">
   <h2>⚙ 全レース自動予想</h2>
-  <p class="small muted">選択日の全国開催を確認し、全レースを自動予想キューへ登録します。登録後はサーバー処理で順次予想・保存する仕組みです。</p>
-  <div class="actions"><button class="btn primary" id="autoPredictionEnqueue">今日の全レースを自動予想に登録</button><button class="btn secondary" id="autoPredictionRefresh">状況を更新</button></div>
+  <p class="small muted">選択日の全国開催を確認し、全レースを自動予想キューへ登録して進捗を管理します。予想を実行するサーバーワーカーは次工程で接続します。</p>
+  <div class="actions"><button class="btn primary" id="autoPredictionEnqueue">全レースを自動予想キューに登録</button><button class="btn secondary" id="autoPredictionRefresh">状況を更新</button></div>
   <p class="small muted" id="autoPredictionStatus" aria-live="polite">ログイン後に利用できます。</p>
   <div id="autoPredictionProgress" class="empty">自動予想キューはまだありません。</div>
  </div>
