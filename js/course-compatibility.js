@@ -17,13 +17,18 @@
     return !Number.isNaN(d.getTime()) && d.toISOString().slice(0,10) === s ? s : null;
   }
 
+  function normalizeFinish(value) {
+    const finish = String(value || "").trim().toUpperCase();
+    return /^0[1-6]$/.test(finish) ? finish.slice(1) : finish;
+  }
+
   function validRow(row) {
     if (!row || typeof row !== "object") return false;
     const date = normalizeDate(row.date);
     const stadiumCode = String(row.stadiumCode || "").padStart(2, "0");
     const racerId = String(row.racerId || "").trim();
     const course = Number(row.course);
-    const finish = String(row.finish || "").trim().toUpperCase();
+    const finish = normalizeFinish(row.finish);
     return !!date &&
       /^\d{2}$/.test(stadiumCode) && Number(stadiumCode) >= 1 && Number(stadiumCode) <= 24 &&
       /^\d{4}$/.test(racerId) && Number.isInteger(course) && course >= 1 && course <= 6 &&
@@ -54,7 +59,7 @@
       if (!validRow(raw)) { rejected++; continue; }
       const date = normalizeDate(raw.date);
       if (date < from || date > asOf) { outsidePeriod++; continue; }
-      const finish = String(raw.finish).trim().toUpperCase();
+      const finish = normalizeFinish(raw.finish);
       if (EXCLUDED_FINISHES.has(finish)) { excluded++; continue; }
       const stadiumCode = String(raw.stadiumCode).padStart(2, "0");
       const racerId = String(raw.racerId).trim();
@@ -96,7 +101,7 @@
   function comparePeriods(rows, asOf) {
     return { months12:aggregate(rows,{asOf,months:12}), months36:aggregate(rows,{asOf,months:36}) };
   }
-  const api = { aggregate, comparePeriods, validRow, normalizeDate, periodStart };
+  const api = { aggregate, comparePeriods, validRow, normalizeDate, normalizeFinish, periodStart };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.BoatCourseCompatibility = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
