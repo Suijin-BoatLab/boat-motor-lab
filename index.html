@@ -929,8 +929,8 @@ button{font-weight:700}
  <p class="muted small">選手のコース別攻め方傾向・平均ST・オリジナル展示タイムを使い、レース前の予想を固定して結果と照合します。</p>
  <div class="panel" id="autoPredictionPanel">
   <h2>⚙ 全レース自動予想</h2>
-  <p class="small muted">選択日の全国開催を確認し、全レースを自動予想キューへ登録して進捗を管理します。予想を実行するサーバーワーカーは次工程で接続します。</p>
-  <div class="actions"><button class="btn primary" id="autoPredictionEnqueue">全レースを自動予想キューに登録</button><button class="btn primary" id="autoPredictionRun">予想作成を開始・再開</button><button class="btn secondary" id="autoPredictionRefresh">状況を更新</button></div>
+  <p class="small muted">選択日の全国開催を確認し、全レースの予想を順番に作成・保存します。アプリを開いている間に自動処理し、途中で閉じても再度開けば続きから再開できます。</p>
+  <div class="actions"><button class="btn primary" id="autoPredictionEnqueue">全レースを自動予想キューに登録</button><button class="btn primary" id="autoPredictionRun">予想作成を手動開始・再開</button><button class="btn secondary" id="autoPredictionRefresh">状況を更新</button></div>
   <p class="small muted" id="autoPredictionStatus" aria-live="polite">ログイン後に利用できます。</p>
   <div id="autoPredictionProgress" class="empty">自動予想キューはまだありません。</div>
  </div>
@@ -1313,12 +1313,12 @@ async function runAutoPredictionQueue(){
  let done=0,failed=0,skipped=0;
  try{
   while(true){
-   const {data:jobs,error}=await cloudClient.from('auto_prediction_jobs').select('id,race_date,venue_code,venue_name,race_no,status').eq('user_id',cloudUser.id).eq('race_date',date).in('status',['queued','failed']).order('venue_code').order('race_no').limit(1);
+   const {data:jobs,error}=await cloudClient.from('auto_prediction_jobs').select('id,race_date,venue_code,venue_name,race_no,status,attempts,available_at').eq('user_id',cloudUser.id).eq('race_date',date).in('status',['queued','failed']).lte('available_at',new Date().toISOString()).lt('attempts',3).order('venue_code').order('race_no').limit(1);
    if(error)throw error;
    const job=jobs?.[0];if(!job)break;
    const venue=venues[Number(job.venue_code)-1];
    if(!venue){await cloudClient.from('auto_prediction_jobs').update({status:'skipped',last_error:'競艇場コード不明',updated_at:new Date().toISOString()}).eq('id',job.id);skipped++;continue;}
-   await cloudClient.from('auto_prediction_jobs').update({status:'running',attempts:1,last_error:null,locked_at:new Date().toISOString(),locked_by:'browser-session',updated_at:new Date().toISOString()}).eq('id',job.id);
+   await cloudClient.from('auto_prediction_jobs').update({status:'running',attempts:Number(job.attempts||0)+1,last_error:null,locked_at:new Date().toISOString(),locked_by:'browser-session',updated_at:new Date().toISOString()}).eq('id',job.id);
    status.textContent='自動予想中：'+job.venue_name+' '+job.race_no+'R｜完了 '+done+'／エラー '+failed;
    try{
     const {data:existing,error:existingError}=await cloudClient.from('race_prediction_trials').select('id').eq('user_id',cloudUser.id).eq('race_date',job.race_date).eq('venue_code',job.venue_code).eq('race_no',job.race_no).limit(1);
@@ -1382,6 +1382,7 @@ async function enqueueAutoPredictions(){
   if(!data?.success)throw new Error(data?.error||'キュー登録に失敗しました');
   status.textContent=date+'｜開催情報 '+Number(data.discovered||0)+'レース／新規登録 '+Number(data.inserted||0)+'レース';
   await loadAutoPredictionQueue();
+  runAutoPredictionQueue();
  }catch(e){status.textContent='自動予想の登録に失敗しました：'+(e?.message||String(e));}
  finally{btn.disabled=false;}
 }
