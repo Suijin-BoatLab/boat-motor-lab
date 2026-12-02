@@ -1386,7 +1386,17 @@ async function enqueueAutoPredictions(){
   status.textContent=date+'｜開催情報 '+Number(data.discovered||0)+'レース／新規登録 '+Number(data.inserted||0)+'レース';
   await loadAutoPredictionQueue();
   runAutoPredictionQueue();
- }catch(e){status.textContent='自動予想の登録に失敗しました：'+(e?.message||String(e));}
+ }catch(e){
+  let detail=e?.message||String(e);
+  try{
+   const response=e?.context;
+   if(response&&typeof response.clone==='function'){
+    const body=await response.clone().json();
+    detail=[body?.error,body?.detail,body?.code].filter(Boolean).join(' / ')||detail;
+   }
+  }catch(_){}
+  status.textContent='自動予想の登録に失敗しました：'+detail;
+ }
  finally{btn.disabled=false;}
 }
 $('autoPredictionEnqueue')?.addEventListener('click',enqueueAutoPredictions);
