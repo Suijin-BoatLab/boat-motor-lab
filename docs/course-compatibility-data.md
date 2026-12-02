@@ -40,10 +40,10 @@ The isolated module at `js/course-compatibility.js` aggregates three views:
 - venue × actual course
 - racer × actual course (nationwide)
 - racer × venue × actual course (local venue)
-- 12-month and 36-month windows
+- 12-month window for the first release; 36-month analysis is deferred
 - starts, wins, and win rate
 
-The date window is calendar-month based and clamps to the last valid day of the target month. Invalid calendar dates are rejected.
+The first release uses the provider's verified 12-month window for stadium JSON and a matching rolling 12-month window for racer CSV calculations. The date window is calendar-month based and clamps to the last valid day of the target month. Invalid calendar dates are rejected. 36-month analysis is deferred until there is a demonstrated need.
 
 Denominator follows the provider's published definition: include finishes 1-6, S1, S2, F, L1, K1; exclude S0, L0, K0.
 
@@ -141,7 +141,7 @@ A separate adapter at `js/course-compatibility-stadium-json.js` now validates an
 
 ## Current status
 - Aggregation module committed separately at `js/course-compatibility.js`.
-- Aggregation supports venue/course, racer/nationwide-course, and racer/venue/course views for 12 and 36 months.
+- Aggregation supports venue/course, racer/nationwide-course, and racer/venue/course views. The initial app integration will use 12 months only; 36-month reporting is deferred.
 - The actual racer CSV header and data fields have been inspected from an uploaded sample.
 - A separate adapter at `js/course-compatibility-csv.js` now parses the verified CSV format, applies the official 24-venue code map, injects the racer ID supplied by the caller, uses the actual `コース` field, normalizes zero-padded finish codes through the aggregation module, and skips pending/missing-course rows. It is still isolated from the app and prediction scoring.
 - A local Node.js parsing check against the uploaded sample produced 3,129 parsed rows: 3,088 accepted, 37 pending rows skipped, 4 rows with result codes but missing course skipped, 0 invalid rows; all 24 venues were recognized.
