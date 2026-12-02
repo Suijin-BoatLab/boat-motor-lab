@@ -9,8 +9,10 @@ Provider: 艇愛ボートレースDB (https://boatrace-db.jp/)
 Documented endpoints:
 - `/api/meta/`: coverage and update metadata
 - `/api/stadium/NN/course/`: stadium course statistics (NN = 01-24)
-- `/api/racer/NNNN/`: racer information
-- `/api/racer/NNNN/results/`: racer results CSV
+- `/api/racer/NNNN/`: racer information and career statistics
+- `/api/racer/NNNN/results/`: all racer results as CSV
+
+Provider documentation states that its database is built from official BOAT RACE downloadable race-result, program, and racer-term files. The racer results CSV is the documented route for per-racer race history. The published page describes the venue course endpoint but does not clearly specify its aggregation window; do not assume it is a 12- or 36-month result.
 
 Provider instructions:
 - Fetch only a few times per day; persist the response and display the stored copy.
@@ -19,8 +21,9 @@ Provider instructions:
 - Check figures against official race announcements.
 - Data may change and is not guaranteed error-free.
 
-Reference: https://boatrace-db.jp/about/data/
-Terms: https://boatrace-db.jp/about/rules/
+References:
+- Data/API specification: https://boatrace-db.jp/about/data/
+- Terms: https://boatrace-db.jp/about/rules/
 
 ## Required normalized row contract
 Before aggregation, the source adapter must map each CSV row to:
@@ -33,23 +36,29 @@ Before aggregation, the source adapter must map each CSV row to:
 Do not guess CSV header names or infer actual entry course from boat number. Inspect a real response and confirm the mapping first.
 
 ## Aggregation rules
-The isolated module at `js/course-compatibility.js` aggregates:
+The isolated module at `js/course-compatibility.js` aggregates three views:
 - venue × actual course
-- racer × venue × actual course
+- racer × actual course (nationwide)
+- racer × venue × actual course (local venue)
 - 12-month and 36-month windows
 - starts, wins, and win rate
+
+The date window is calendar-month based and clamps to the last valid day of the target month. Invalid calendar dates are rejected.
 
 Denominator follows the provider's published definition: include finishes 1-6, S1, S2, F, L1, K1; exclude S0, L0, K0.
 
 ## Validation gates before app integration
 1. Fetch and inspect one real stadium JSON response and one real racer CSV response.
-2. Confirm response schema, encoding, date format, finish codes, stadium code and actual-entry-course field.
-3. Verify sample aggregation manually against provider pages / official race results.
-4. Measure row counts, duplicate rows, missing fields and date coverage.
-5. Only then write a source adapter and a persisted cache.
-6. Keep the module isolated until validation passes; do not change prediction scoring yet.
+2. Confirm response schema, CSV header/encoding, date format, finish codes, stadium code and actual-entry-course field.
+3. Confirm the racer CSV covers enough history to calculate both requested periods; inspect whether all 24 venues can be derived from it.
+4. Verify sample aggregation manually against provider pages / official race results.
+5. Measure row counts, duplicate rows, missing fields and date coverage.
+6. Only then write a source adapter and a persisted cache.
+7. Keep the module isolated until validation passes; do not change prediction scoring yet.
 
 ## Current status
 - Aggregation module committed separately at `js/course-compatibility.js`.
-- Source adapter and live API ingestion are NOT implemented yet because the raw API payload/CSV schema has not yet been inspected.
-- No existing prediction or result data was modified.
+- Aggregation supports venue/course, racer/nationwide-course, and racer/venue/course views for 12 and 36 months.
+- Source adapter and live API ingestion are NOT implemented yet. The raw API payload and CSV header have not been inspected; the API JSON/CSV URLs are documented but could not be read through the current web retrieval channel.
+- The module has been reviewed and updated, but runtime tests have NOT yet been run because the working environment could not retrieve the GitHub raw file for execution.
+- No existing prediction, ticket, or result data was modified.
