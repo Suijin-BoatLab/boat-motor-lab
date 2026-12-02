@@ -57,6 +57,25 @@ The provider describes API use as free for personal/research purposes and separa
 - Preserve source attribution and provenance in internal metadata.
 - Do not publish the provider's raw response or reproduce its tables.
 
+## Verified sample: racer 4787 CSV (uploaded 2026-12-02)
+
+The first actual racer-results CSV has now been inspected. Observed schema (UTF-8 with BOM, comma-separated, CRLF):
+`日付, 場, R, レース, 開催, グレード(推定), 艇番, コース, ST, ST記号, 着, 結果記号, 決まり手, 展示, モーター, ボート, タイム`.
+
+Confirmed mappings:
+- `日付` -> date
+- `場` -> venue name (all 24 standard venue names were present)
+- `コース` -> actual entry course (1-6); distinct from `艇番`
+- `結果記号` -> result code; observed `01`-`06`, `S1`, `S2`, `F`, `S0`, `L0`
+- `着` -> numeric placing when available; not populated for all non-finish outcomes
+- Racer ID is supplied by the racer-specific endpoint / requested file context, not a CSV column.
+
+Sample file contained 3,129 rows from 2013-11-09 through 2026-12-02, all 24 venues, and no exact duplicate rows. There were 94 rows without a placing and 41 rows without an entry course; all rows with a populated result code had a course. The final 2026-12-02 row had no result yet and must not be counted. Use `結果記号`, not `着`, as the denominator/result classification field.
+
+Important adapter correction: provider finish codes for numeric placings are zero-padded (`01`-`06`), so the aggregation module now normalizes these to `1`-`6` before applying the denominator and win rules.
+
+Limit: this one-racer CSV can validate nationwide course stats and this racer's venue/course stats only. It cannot produce overall venue/course rates across all racers. Those require a complete race-level dataset or the provider's venue endpoint after its payload and time window are verified.
+
 ## Validation gates before app integration
 1. Fetch and inspect one real stadium JSON response and one real racer CSV response.
 2. Confirm response schema, CSV header/encoding, date format, finish codes, stadium code and actual-entry-course field.
