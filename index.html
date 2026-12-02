@@ -694,6 +694,16 @@ main{width:100%;min-width:0}
 .racecard-season-panel{width:100%;min-width:0;overflow:hidden}
 .racecard-season-scroll{display:block;width:100%;max-width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
 @media(max-width:600px){main{padding-left:10px;padding-right:10px}}
+
+/* Official-style score table supporting sections */
+.racecard-season-extra{margin-top:20px;min-width:0}
+.racecard-season-extra h3{font-size:17px;margin:0 0 8px;color:#202b3b}
+.racecard-season-extra>p{font-size:12px;color:#68758a;line-height:1.6;margin:0 0 10px}
+.racecard-season-scenario td{height:58px}
+.racecard-season-scenario td b{display:block;font-size:12px;white-space:nowrap}
+.racecard-season-scenario td small{display:block;font-size:12px;margin-top:5px}
+.racecard-season-points th,.racecard-season-points td{font-size:11px;padding:7px 4px;white-space:normal;overflow-wrap:anywhere}
+.racecard-season-points .racecard-season-metric{width:100px!important;min-width:100px!important}
 </style>
 </head>
 <body>
@@ -3364,7 +3374,12 @@ async function renderRaceScoreRate({date,venue,races,dayNo,raceNo,panel,status})
  metricRow('節間成績','places',(v)=>Array.isArray(v)&&v.length?v.join(' '):'—')+
  '</tbody></table></div>';
  const rankStatus=officialScoreMeta?'公式順位照合：'+(officialScoreMeta.matched||0)+'／'+rows.length+'艇（取得 '+(officialScoreMeta.count||0)+'件）':(cloudClient?'公式順位データ：'+escapeRaceText(officialScoreError||'取得結果0件')+'｜条件 '+escapeRaceText(JSON.stringify(officialQueryInfo||{})):'クラウド接続準備中のため公式順位は未取得です。');
- panel.innerHTML='<div class="racecard-season-scroll-hint">公式表と同じ配置：6艇を横方向、成績項目を縦方向に表示</div>'+matrix+'<p class="small muted">節間成績は取得できた着順を開催日順に表示しています。減点情報は取得元に項目がないため「—」です。</p><p class="small muted">'+rankStatus+'</p><p class="small muted">データ取得タイミングにより公式と多少異なることがあります。</p>';
+ const generalPoints={1:10,2:8,3:6,4:4,5:2,6:1},selectionPoints={1:11,2:9,3:7,4:5,5:4,6:3},dreamPoints={1:12,2:10,3:9,4:7,5:6,6:5};
+ const scenarioHeader=rows.map(x=>'<th class="racecard-season-lane l'+x.lane+'"><span>'+x.lane+'号艇</span><b>'+escapeRaceText(x.name)+'</b></th>').join('');
+ const scenarioRows=placeLabels.map((label,i)=>'<tr><th class="racecard-season-metric">'+label+'</th>'+rows.map(x=>{const pts=generalPoints[i+1],rate=x.starts?(x.scorePoints+pts)/(x.starts+1):null;return '<td><b>+'+pts+'点</b><small>'+fmt(rate,2)+'</small></td>';}).join('')+'</tr>').join('');
+ const scenarioTable='<section class="racecard-season-extra"><h3>着順別の獲得点・想定得点率</h3><p>各選手がこのレースで各着順になった場合の獲得点と、次走に反映した想定得点率です。</p><div class="racecard-season-scroll"><table class="racecard-season-table racecard-season-transposed racecard-season-scenario"><thead><tr><th class="racecard-season-metric">着順</th>'+scenarioHeader+'</tr></thead><tbody>'+scenarioRows+'</tbody></table></div><p class="small muted">上段：獲得点／下段：想定得点率</p></section>';
+ const pointsTable='<section class="racecard-season-extra"><h3>得点表</h3><div class="racecard-season-scroll"><table class="racecard-season-table racecard-season-transposed racecard-season-points"><thead><tr><th class="racecard-season-metric">種別</th>'+placeLabels.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody><tr><th class="racecard-season-metric">一般</th>'+Object.values(generalPoints).map(x=>'<td>'+x+'</td>').join('')+'</tr><tr><th class="racecard-season-metric">特選・選抜</th>'+Object.values(selectionPoints).map(x=>'<td>'+x+'</td>').join('')+'</tr><tr><th class="racecard-season-metric">ドリーム・ファン選抜</th>'+Object.values(dreamPoints).map(x=>'<td>'+x+'</td>').join('')+'</tr></tbody></table></div></section>';
+ panel.innerHTML='<div class="racecard-season-scroll-hint">公式表と同じ配置：6艇を横方向、成績項目を縦方向に表示</div>'+matrix+scenarioTable+pointsTable+'<p class="small muted">節間成績は取得できた着順を開催日順に表示しています。減点情報は取得元に項目がないため「—」です。</p><p class="small muted">'+rankStatus+'</p><p class="small muted">データ取得タイミングにより公式と多少異なることがあります。</p>';
 }
 async function loadRacecardSeriesHistory({date,venue,races,dayNo}){
  const statusEls=document.querySelectorAll('[id^="racecardSeriesStatus-"]');
