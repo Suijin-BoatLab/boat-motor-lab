@@ -930,7 +930,7 @@ button{font-weight:700}
  <div class="panel" id="autoPredictionPanel">
   <h2>⚙ 全レース自動予想</h2>
   <p class="small muted">選択日の全国開催を確認し、全レースを自動予想キューへ登録して進捗を管理します。予想を実行するサーバーワーカーは次工程で接続します。</p>
-  <div class="actions"><button class="btn primary" id="autoPredictionEnqueue">全レースを自動予想キューに登録</button><button class="btn secondary" id="autoPredictionRefresh">状況を更新</button></div>
+  <div class="actions"><button class="btn primary" id="autoPredictionEnqueue">全レースを自動予想キューに登録</button><button class="btn primary" id="autoPredictionRun">予想作成を開始・再開</button><button class="btn secondary" id="autoPredictionRefresh">状況を更新</button></div>
   <p class="small muted" id="autoPredictionStatus" aria-live="polite">ログイン後に利用できます。</p>
   <div id="autoPredictionProgress" class="empty">自動予想キューはまだありません。</div>
  </div>
@@ -1302,6 +1302,62 @@ $('racerMasterSearchBtn')?.addEventListener('click',()=>loadRacerMaster(0));
 $('racerMasterRefresh')?.addEventListener('click',()=>{$('racerMasterSearch').value='';$('racerMasterReg').value='';$('racerMasterGrade').value='';$('racerMasterBranch').value='';$('racerMasterList').innerHTML='';$('racerMasterDetail').classList.add('hidden');$('racerMasterStatus').textContent='選手名または登録番号を入力して検索してください。';});
 $('racerMasterSearch')?.addEventListener('keydown',e=>{if(e.key==='Enter')loadRacerMaster(0);});
 $('racerMasterReg')?.addEventListener('keydown',e=>{if(e.key==='Enter')loadRacerMaster(0);});
+let autoPredictionRunning=false;
+const autoPredictionSleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function runAutoPredictionQueue(){
+ const btn=$('autoPredictionRun'),status=$('autoPredictionStatus');
+ if(autoPredictionRunning)return;
+ if(!cloudClient||!cloudUser){status.textContent='自動予想にはログインが必要です。';return;}
+ autoPredictionRunning=true;if(btn)btn.disabled=true;
+ const date=$('homeDate')?.value||localDate();
+ let done=0,failed=0,skipped=0;
+ try{
+  while(true){
+   const {data:jobs,error}=await cloudClient.from('auto_prediction_jobs').select('id,race_date,venue_code,venue_name,race_no,status').eq('user_id',cloudUser.id).eq('race_date',date).in('status',['queued','failed']).order('venue_code').order('race_no').limit(1);
+   if(error)throw error;
+   const job=jobs?.[0];if(!job)break;
+   const venue=venues[Number(job.venue_code)-1];
+   if(!venue){await cloudClient.from('auto_prediction_jobs').update({status:'skipped',last_error:'競艇場コード不明',updated_at:new Date().toISOString()}).eq('id',job.id);skipped++;continue;}
+   await cloudClient.from('auto_prediction_jobs').update({status:'running',attempts:1,last_error:null,locked_at:new Date().toISOString(),locked_by:'browser-session',updated_at:new Date().toISOString()}).eq('id',job.id);
+   status.textContent='自動予想中：'+job.venue_name+' '+job.race_no+'R｜完了 '+done+'／エラー '+failed;
+   try{
+    const {data:existing,error:existingError}=await cloudClient.from('race_prediction_trials').select('id').eq('user_id',cloudUser.id).eq('race_date',job.race_date).eq('venue_code',job.venue_code).eq('race_no',job.race_no).limit(1);
+    if(existingError)throw existingError;
+    if(existing?.length){
+     await cloudClient.from('auto_prediction_jobs').update({status:'completed',completed_at:new Date().toISOString(),last_error:'既存の検証予想あり・重複保存を回避',updated_at:new Date().toISOString()}).eq('id',job.id);
+     skipped++;continue;
+    }
+    latestPredictionBuild=null;
+    $('analysisRaceDate').value=job.race_date;$('analysisRaceVenue').value=venue;$('analysisRaceNo').value=String(job.race_no);
+    $('analysisWindDir').value='';$('analysisWindSpeed').value='';$('analysisWaveHeight').value='';$('analysisEntry').value='';
+    await runAnalysisForSelectedRace();
+    if(!latestPredictionBuild||latestPredictionBuild.date!==job.race_date||latestPredictionBuild.venueCode!==Number(job.venue_code)||latestPredictionBuild.raceNo!==Number(job.race_no))throw new Error($('analysisRaceStatus').textContent||'分析結果が生成されませんでした');
+    const picks=buildTrifectaRecommendations(latestPredictionBuild);
+    const bets=picks.map(x=>normalizeTrifectaCombo(x.combo)).filter(Boolean);
+    if(bets.length!==10||new Set(bets).size!==10)throw new Error('有効な3連単10点を生成できませんでした');
+    const p=latestPredictionBuild,now=new Date().toISOString();
+    const {error:saveError}=await cloudClient.from('race_prediction_trials').insert({
+     user_id:cloudUser.id,race_date:p.date,venue_code:p.venueCode,venue_name:p.venue,race_no:p.raceNo,
+     forecast_snapshot:{version:'auto_trifecta_10_v1',generated_at:now,source:'analyze-race-motors',boats:p.boats,scenarios:p.scenarios},
+     bet_combinations:bets,unit_stake_yen:100,investment_yen:1000,result_status:'pending'
+    });
+    if(saveError)throw saveError;
+    await cloudClient.from('auto_prediction_jobs').update({status:'completed',forecast_snapshot:{version:'auto_trifecta_10_v1',generated_at:now,boat_count:p.boats.length,scenario_count:p.scenarios.length},bet_combinations:bets,generated_at:now,completed_at:now,last_error:null,updated_at:now}).eq('id',job.id);
+    done++;
+   }catch(e){
+    const msg=String(e?.message||e).slice(0,900);
+    await cloudClient.from('auto_prediction_jobs').update({status:'failed',last_error:msg,available_at:new Date(Date.now()+5*60*1000).toISOString(),updated_at:new Date().toISOString()}).eq('id',job.id);
+    failed++;
+   }
+   await loadAutoPredictionQueue();
+   await autoPredictionSleep(350);
+  }
+  status.textContent='自動予想処理終了｜新規保存 '+done+'レース／エラー '+failed+'レース／重複等 '+skipped+'レース';
+  await loadTodayTestHistory();
+ }catch(e){status.textContent='自動予想処理を中断しました：'+(e?.message||String(e));}
+ finally{autoPredictionRunning=false;if(btn)btn.disabled=false;await loadAutoPredictionQueue();}
+}
+$('autoPredictionRun')?.addEventListener('click',runAutoPredictionQueue);
 async function loadAutoPredictionQueue(){
  const status=$('autoPredictionStatus'),box=$('autoPredictionProgress');
  if(!status||!box)return;
