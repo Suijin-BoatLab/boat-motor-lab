@@ -3675,6 +3675,35 @@ async function renderVenueRaceCards(){
   const card=$('racecard-'+n);if(!card)return;
   let box=card.querySelector('.race-menu-notice');
   if(!box){box=document.createElement('div');box.className='race-menu-notice';card.appendChild(box);}
+  if(kind==='odds'){
+   const opening=box.classList.contains('hidden')||box.dataset.kind!=='odds';
+   box.classList.remove('hidden');box.dataset.kind='odds';
+   if(!opening){box.classList.add('hidden');return;}
+   box.innerHTML='<div class="panel" style="margin:10px 0;padding:12px"><b>'+escapeRaceText(homeVenue)+' '+n+'R｜3連単オッズ</b><p class="small muted">BOAT RACE公式から取得しています…</p></div>';
+   try{
+    if(!cloudClient)throw new Error('クラウド接続がありません。通信状態を確認してください。');
+    const code=venueCodes[homeVenue];if(!code)throw new Error('競走場コードを確認できません。');
+    const compactDate=date.replaceAll('-','');
+    const oddsUrl=SUPABASE_URL+'/functions/v1/get-race-odds?date='+encodeURIComponent(compactDate)+'&venue='+String(code).padStart(2,'0')+'&race='+n+'&type=3t';
+    const response=await fetch(oddsUrl,{method:'GET',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Accept:'application/json'},cache:'no-store'});
+    const data=await response.json();
+    if(!response.ok||!data.success)throw new Error(data.error||'公式オッズの取得に失敗しました。');
+    const trifecta=data.odds?.trifecta||{},items=[];
+    Object.entries(trifecta).forEach(([a,seconds])=>Object.entries(seconds||{}).forEach(([b,thirds])=>Object.entries(thirds||{}).forEach(([c,value])=>items.push({combo:a+'-'+b+'-'+c,odds:value}))));
+    if(items.length!==120)throw new Error('3連単120通りの取得を確認できませんでした（'+items.length+'通り）。誤表示防止のため表示を停止しました。');
+    const cells=items.map(x=>'<tr><td>'+escapeRaceText(x.combo)+'</td><td style="text-align:right;font-variant-numeric:tabular-nums">'+(x.odds==null?'—':escapeRaceText(String(x.odds)))+'</td></tr>').join('');
+    box.innerHTML='<div class="panel" style="margin:10px 0;padding:12px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>'+escapeRaceText(homeVenue)+' '+n+'R｜3連単オッズ</b><span class="small muted">公式更新 '+escapeRaceText(data.officialUpdatedAt||'不明')+'</span></div><p class="small muted">取得 '+escapeRaceText(new Date(data.fetchedAt||Date.now()).toLocaleTimeString('ja-JP'))+'｜全120通り｜'+(data.cacheHit?'保存キャッシュ':'公式ページから取得')+'</p><div style="max-height:420px;overflow:auto"><table class="data-table" style="width:100%"><thead><tr><th>組番</th><th style="text-align:right">オッズ</th></tr></thead><tbody>'+cells+'</tbody></table></div></div>';
+    if(cloudUser){
+     const {error:saveError}=await cloudClient.from('race_odds_snapshots').insert({user_id:cloudUser.id,race_date:date,venue_code:code,race_no:n,odds_type:'3t',official_updated_at:data.officialUpdatedAt||null,source:data.source||'BOAT RACE公式',payload:data,is_closing_snapshot:false});
+     if(saveError)console.warn('オッズ取得履歴の保存に失敗:',saveError);
+    }
+   }catch(error){
+    box.innerHTML='<div class="panel" style="margin:10px 0;padding:12px"><b>'+escapeRaceText(homeVenue)+' '+n+'R｜オッズ取得エラー</b><p class="small" style="color:#b45309">'+escapeRaceText(error?.message||String(error))+'</p><button type="button" class="secondary" data-retry-odds="'+n+'">再取得</button></div>';
+    box.querySelector('[data-retry-odds]')?.addEventListener('click',()=>{box.classList.add('hidden');card.querySelector('[data-race-menu="odds"]')?.click();},{once:true});
+   }
+   return;
+  }
+  box.classList.remove('hidden');box.dataset.kind=kind;
   box.textContent=labels[kind]+'は、次の段階でデータ接続するよ。';
  });
  $('racecardList').querySelectorAll('[data-score-rate-race]').forEach(b=>b.onclick=async()=>{
