@@ -1346,7 +1346,7 @@ async function runAutoPredictionQueue(){
     done++;
    }catch(e){
     const msg=String(e?.message||e).slice(0,900);
-    await cloudClient.from('auto_prediction_jobs').update({status:'failed',last_error:msg,available_at:new Date(Date.now()+5*60*1000).toISOString(),updated_at:new Date().toISOString()}).eq('id',job.id);
+    await cloudClient.from('auto_prediction_jobs').update({status:'failed',last_error:msg,available_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',job.id);
     failed++;
    }
    await loadAutoPredictionQueue();
@@ -1363,12 +1363,15 @@ async function loadAutoPredictionQueue(){
  if(!status||!box)return;
  if(!cloudClient||!cloudUser){status.textContent='自動予想を利用するにはログインしてください。';return;}
  const date=$('homeDate')?.value||localDate();
- const {data,error}=await cloudClient.from('auto_prediction_jobs').select('status').eq('user_id',cloudUser.id).eq('race_date',date);
+ const {data,error}=await cloudClient.from('auto_prediction_jobs').select('id,status,locked_at,attempts,available_at').eq('user_id',cloudUser.id).eq('race_date',date);
  if(error){status.textContent='自動予想状況を取得できません：'+error.message;return;}
- const rows=data||[],counts={queued:0,running:0,completed:0,failed:0,skipped:0};
+ const rows=data||[],stale=rows.filter(x=>x.status==='running'&&x.locked_at&&Date.now()-new Date(x.locked_at).getTime()>10*60*1000);
+ for(const x of stale)await cloudClient.from('auto_prediction_jobs').update({status:'queued',available_at:new Date().toISOString(),last_error:'前回の実行が中断されたため再開',updated_at:new Date().toISOString()}).eq('id',x.id);
+ const counts={queued:0,running:0,completed:0,failed:0,skipped:0};
  rows.forEach(x=>{if(counts[x.status]!==undefined)counts[x.status]++;});
  status.textContent=date+'｜対象 '+rows.length+'レース';
  box.innerHTML=rows.length?'<div class="grid">'+[['登録待ち',counts.queued],['処理中',counts.running],['予想保存済み',counts.completed],['エラー',counts.failed],['対象外',counts.skipped]].map(x=>'<div class="panel"><b>'+x[0]+'</b><h2>'+x[1]+'R</h2></div>').join('')+'</div>':'この日の自動予想キューはまだありません。';
+ if(!autoPredictionRunning&&rows.some(x=>x.status==='queued'||(x.status==='failed'&&Number(x.attempts||0)<3&&new Date(x.available_at)<=new Date())))setTimeout(()=>runAutoPredictionQueue(),250);
 }
 async function enqueueAutoPredictions(){
  const btn=$('autoPredictionEnqueue'),status=$('autoPredictionStatus');
