@@ -4202,6 +4202,15 @@ async function renderVenueRaceCards(){
  window.__BML_ODDS_MONITORS__=window.__BML_ODDS_MONITORS__||{};
  const monitor={interval:null,timeouts:[],closingScheduled:new Set()};window.__BML_ODDS_MONITORS__[oddsMonitorKey]=monitor;
  const closingCaptured=new Set();
+ let trackedRaceKeys=null;
+ const loadTrackedRaceKeys=async()=>{
+  if(!cloudClient||!cloudUser){trackedRaceKeys=new Set();return;}
+  try{
+   const {data,error}=await cloudClient.from('race_prediction_trials').select('venue_code,race_no').eq('user_id',cloudUser.id).eq('race_date',date);
+   if(error)throw error;
+   trackedRaceKeys=new Set((data||[]).map(x=>String(x.venue_code)+'-'+Number(x.race_no)));
+  }catch(error){console.warn('予想レース一覧の取得に失敗。開催中レースの監視を継続します:',error);trackedRaceKeys=null;}
+ };
  const pollOpenRaces=()=>{
   const now=Date.now(),stadiums=homePayload?.programs?.stadiums||{};
   for(const [code,stadium] of Object.entries(stadiums)){
@@ -4210,9 +4219,10 @@ async function renderVenueRaceCards(){
    const venueRaces=stadium?.races||{};
    for(let raceNo=1;raceNo<=12;raceNo++){
     const race=venueRaces[String(raceNo)];if(!race)continue;
+    const captureKey=String(code)+'-'+raceNo;
+    if(trackedRaceKeys instanceof Set&&!trackedRaceKeys.has(captureKey))continue;
     const cutoff=raceCutoffDate(race,date),cutoffAt=cutoff?cutoff.getTime():NaN;
     if(!Number.isFinite(cutoffAt)||now>=cutoffAt)continue;
-    const captureKey=String(code)+'-'+raceNo;
     if(!monitor.closingScheduled.has(captureKey)){
      monitor.closingScheduled.add(captureKey);
      monitor.timeouts.push(setTimeout(()=>{if(!closingCaptured.has(captureKey)){closingCaptured.add(captureKey);prefetchRaceOdds(raceNo,true,targetVenue);}},Math.max(0,cutoffAt-5000-now)));
@@ -4221,7 +4231,7 @@ async function renderVenueRaceCards(){
    }
   }
  };
- pollOpenRaces();
+ loadTrackedRaceKeys().then(()=>{if(window.__BML_ODDS_MONITORS__?.[oddsMonitorKey]===monitor)pollOpenRaces();});
  monitor.interval=setInterval(pollOpenRaces,30000);
  if('IntersectionObserver' in window){
   const oddsPrefetchObserver=new IntersectionObserver(entries=>{
