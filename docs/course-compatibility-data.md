@@ -120,6 +120,9 @@ These are one racer's observations only; local samples are small and must not be
 ## Current status
 - Aggregation module committed separately at `js/course-compatibility.js`.
 - Aggregation supports venue/course, racer/nationwide-course, and racer/venue/course views for 12 and 36 months.
-- Source adapter and live API ingestion are NOT implemented yet. The raw API payload and CSV header have not been inspected; the API JSON/CSV URLs are documented but could not be read through the current web retrieval channel.
-- Runtime tests passed in a local Node.js harness for invalid calendar dates, month-end clamping, denominator exclusions, date-window boundaries, all three aggregation views, and both 12/36-month periods. These are synthetic unit tests, not a validation against provider data.
+- The actual racer CSV header and data fields have been inspected from an uploaded sample.
+- A separate adapter at `js/course-compatibility-csv.js` now parses the verified CSV format, applies the official 24-venue code map, injects the racer ID supplied by the caller, uses the actual `コース` field, normalizes zero-padded finish codes through the aggregation module, and skips pending/missing-course rows. It is still isolated from the app and prediction scoring.
+- A local Node.js parsing check against the uploaded sample produced 3,129 parsed rows: 3,088 accepted, 37 pending rows skipped, 4 rows with result codes but missing course skipped, 0 invalid rows; all 24 venues were recognized.
+- The stadium JSON endpoint payload has NOT yet been inspected, and its aggregation window is not specified in the provider documentation. Overall venue × course rates and all-racer local statistics therefore remain unverified.
+- Synthetic aggregation unit tests and an actual-sample CSV parsing check have passed. No live API fetch has been completed from this environment.
 - No existing prediction, ticket, or result data was modified.
