@@ -4312,6 +4312,12 @@ async function renderVenueRaceCards(){
     }catch(_){}
     return null;
    };
+   const saveOddsSnapshot=payload=>{
+    if(!cloudClient||!cloudUser||!payload?.success)return;
+    // 通常更新履歴として保存。締切時オッズと確認できないデータを締切スナップショット扱いしない。
+    cloudClient.from('race_odds_snapshots').insert({user_id:cloudUser.id,race_date:date,venue_code:Number(venueCode),race_no:Number(n),odds_type:payload.type||'3t',official_updated_at:payload.officialUpdatedAt||null,source:payload.source||'BOAT RACE公式',payload,is_closing_snapshot:false})
+     .then(({error})=>{if(error)console.warn('オッズ履歴の保存に失敗:',error);});
+   };
    const saveOddsCache=(odds)=>{
     const entry={savedAt:Date.now(),odds};
     try{
@@ -4347,6 +4353,7 @@ async function renderVenueRaceCards(){
       const oddsMap=payload.odds?.trifecta||{};
       // 画面を離れた後に届いた応答もキャッシュには保存する。DOM反映だけを最新選択に限定する。
       saveOddsCache(oddsMap);
+      saveOddsSnapshot(payload);
       if(oddsViewRequestSeq===oddsTypeRequestSeq&&activeOddsType==='3t')applyOfficialOdds(oddsMap);
       if(oddsViewRequestSeq===oddsTypeRequestSeq&&activeOddsType==='3t'&&activeOddsView!=='normal'){
        const host=box.querySelector('.race-odds-scroll');
@@ -4655,6 +4662,7 @@ async function renderVenueRaceCards(){
      const payload=await response.json().catch(()=>({}));
      if(!response.ok||!payload.success)throw new Error(payload.error||('取得エラー '+response.status));
      typePayloads[type]=payload;saveTypedCache(payload);
+     saveOddsSnapshot(payload);
      if(requestSeq===oddsTypeRequestSeq&&activeOddsType===type)renderOtherOdds(type,payload);
     }catch(error){
      if(requestSeq===oddsTypeRequestSeq&&activeOddsType===type&&host&&!cached?.payload)host.innerHTML='<p class="home-sub">オッズを取得できませんでした。時間をおいて再度お試しください。</p>';
@@ -4694,7 +4702,9 @@ async function renderVenueRaceCards(){
       cutoffReached=true;
       if(cutoffBadge)cutoffBadge.classList.add('is-visible');
       clearInterval(box._oddsAutoRefreshTimer);box._oddsAutoRefreshTimer=null;
-      if(oddsRefresh)oddsRefresh.disabled=true;
+      // 締切直後にもう一度公式値を確認して履歴保存する。ただし公式の締切時表示と
+      // 確認できないため、DB上の is_closing_snapshot は false のままにする。
+      if(oddsRefresh){oddsLoaded=false;oddsRefresh.disabled=false;loadOfficialOdds(true).finally(()=>{oddsRefresh.disabled=true;});}
       return;
      }
      if(!box.classList.contains('hidden')&&!document.hidden&&oddsRefresh&&!oddsRefresh.disabled)loadOfficialOdds();
