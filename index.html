@@ -669,6 +669,15 @@ body{font-weight:600}
 body :where(p,span,div,label,a,li,td,th,small,summary,dt,dd,legend){font-weight:600}
 body :where(h1,h2,h3,h4,strong,b,th){font-weight:800}
 button{font-weight:700}
+
+/* Today's prediction result cards */
+.today-test-card{background:#fff;transition:background .2s,border-color .2s}
+.today-test-card.is-checked{background:#eef0f3;border-color:#cbd1da;color:#667085}
+.today-test-card.is-checked .today-test-bets{color:#667085}
+.today-test-bet-hit{color:#d52222!important;font-weight:900!important}
+.today-test-result{margin-top:14px;padding:12px 14px;border-radius:10px;background:#e2e5ea;color:#344054;font-weight:800}
+.today-test-card.is-checked .today-test-result{background:#dfe3e8}
+.today-test-card .tag.is-result{background:#d8dde5;color:#475467}
 </style>
 </head>
 <body>
@@ -1414,46 +1423,61 @@ async function loadTodayTestHistory(){
  const box=$('todayTestHistory');if(!box)return;
  if(!cloudClient||!cloudUser){box.innerHTML='<div class="empty">検証履歴の保存・表示にはログインが必要です。</div>';return;}
  box.textContent='検証履歴を読み込んでいます…';
- const {data,error}=await cloudClient.from('race_prediction_trials').select('id,race_date,venue_code,venue_name,race_no,bet_combinations,unit_stake_yen,result_status,actual_order,hit_combinations,investment_yen,returned_yen,created_at').eq('user_id',cloudUser.id).order('race_date',{ascending:false}).order('created_at',{ascending:false}).limit(100);
+ const {data,error}=await cloudClient.from('race_prediction_trials').select('id,race_date,venue_code,venue_name,race_no,bet_combinations,unit_stake_yen,result_status,actual_order,actual_payout_yen,actual_payout_combination,hit_combinations,investment_yen,returned_yen,created_at').eq('user_id',cloudUser.id).order('race_date',{ascending:false}).order('created_at',{ascending:false}).limit(300);
  if(error){box.textContent='検証履歴を読み込めません：'+error.message;return;}
  const rows=data||[];
  if(!rows.length){box.innerHTML='<div class="empty">保存済みの10点予想はまだありません。予想画面で買い目を保存してください。</div>';return;}
  box.innerHTML=rows.map(x=>{
-  const status=x.result_status==='checked'?'照合済み':x.result_status==='cancelled'?'中止':'結果待ち';
-  const bets=(x.bet_combinations||[]).map((v,i)=>(i+1)+'. '+escapeHtml(v)).join('　');
-  return '<article class="panel"><div class="racecard-heading"><b>'+escapeHtml(x.race_date)+' '+escapeHtml(x.venue_name)+' '+x.race_no+'R</b><span class="tag">'+status+'</span></div><p class="small">'+bets+'</p><p>投資想定 '+Number(x.investment_yen||((x.bet_combinations||[]).length*Number(x.unit_stake_yen||100))).toLocaleString()+'円'+(x.result_status==='checked'?'／実際 '+escapeHtml(x.actual_order||'—')+'／的中 '+(x.hit_combinations||[]).length+'点／払戻 '+Number(x.returned_yen||0).toLocaleString()+'円':'')+'</p></article>';
+  const checked=x.result_status==='checked',cancelled=x.result_status==='cancelled';
+  const status=checked?'結果確定':cancelled?'中止':'結果待ち';
+  const hits=new Set((x.hit_combinations||[]).map(normalizeTrifectaCombo));
+  const bets=(x.bet_combinations||[]).map((v,i)=>{
+   const combo=normalizeTrifectaCombo(v),hit=checked&&hits.has(combo);
+   return '<span class="'+(hit?'today-test-bet-hit':'')+'">'+(i+1)+'. '+escapeHtml(v)+'</span>';
+  }).join('　');
+  const resultLine=checked?'<div class="today-test-result">結果：3連単 '+escapeHtml(x.actual_payout_combination||x.actual_order||'—')+'　／　配当 '+Number(x.actual_payout_yen||0).toLocaleString()+'円'+(hits.size?'　／　<strong style="color:#d52222">的中 '+hits.size+'点</strong>':'　／　不的中')+'</div>':cancelled?'<div class="today-test-result">レース中止</div>':'';
+  const invest=Number(x.investment_yen||((x.bet_combinations||[]).length*Number(x.unit_stake_yen||100)));
+  return '<article class="panel today-test-card '+(checked||cancelled?'is-checked':'')+'"><div class="racecard-heading"><b>'+escapeHtml(x.race_date)+' '+escapeHtml(x.venue_name||'')+' '+x.race_no+'R</b><span class="tag '+(checked?'is-result':'')+'">'+status+'</span></div><p class="small today-test-bets">'+bets+'</p><p>投資想定 '+invest.toLocaleString()+'円'+(checked?'／払戻 '+Number(x.returned_yen||0).toLocaleString()+'円':'')+'</p>'+resultLine+'</article>';
  }).join('');
 }
-async function checkTodayTestResults(){
+let todayResultCheckRunning=false;
+async function checkTodayTestResults(silent=false){
  const btn=$('todayTestCheckResults'),status=$('todayTestLoadStatus');
- if(!cloudClient||!cloudUser){status.textContent='結果照合にはログインが必要です。';return;}
- btn.disabled=true;status.textContent='保存済み予想の結果を照合しています…';
+ if(!cloudClient||!cloudUser)return;
+ if(todayResultCheckRunning)return;
+ todayResultCheckRunning=true;if(btn)btn.disabled=true;
+ if(!silent&&status)status.textContent='保存済み予想の結果を自動取得・照合しています…';
  try{
-  const {data:pending,error}=await cloudClient.from('race_prediction_trials').select('id,race_date,venue_code,race_no,bet_combinations,unit_stake_yen').eq('user_id',cloudUser.id).eq('result_status','pending').order('race_date').limit(100);
-  if(error)throw error;let checked=0,waiting=0;
+  const date=$('homeDate')?.value||localDate();
+  const {data:pending,error}=await cloudClient.from('race_prediction_trials').select('id,race_date,venue_code,race_no,bet_combinations,unit_stake_yen').eq('user_id',cloudUser.id).eq('race_date',date).eq('result_status','pending').order('venue_code').order('race_no').limit(300);
+  if(error)throw error;
+  let checked=0,waiting=0;
   for(const t of pending||[]){
    try{
-    const {data:sync,error:syncError}=await cloudClient.functions.invoke('sync-race-results',{body:{date:t.race_date,venue_code:Number(t.venue_code),race_no:Number(t.race_no)}});
-    if(syncError||sync?.error){waiting++;continue;}
-    const {data:res,error:readError}=await cloudClient.from('race_payout_results').select('source_data').eq('user_id',cloudUser.id).eq('race_date',t.race_date).eq('venue_code',t.venue_code).eq('race_no',t.race_no).maybeSingle();
-    if(readError||!res?.source_data){waiting++;continue;}
-    const entries=Array.isArray(res.source_data.entries)?res.source_data.entries:[];
-    const ordered=entries.filter(e=>Number(e.rank)>=1&&Number(e.rank)<=6).sort((a,b)=>Number(a.rank)-Number(b.rank));
-    if(ordered.length<3){waiting++;continue;}
-    const actual=ordered.slice(0,3).map(e=>Number(e.boat)).join('-');
-    const payouts=Array.isArray(res.source_data.payouts)?res.source_data.payouts:[];
-    const payout=payouts.find(p=>(String(p.bet_type||'').toLowerCase()==='trifecta'||String(p.bet_label||'').includes('3連単'))&&normalizeTrifectaCombo(p.combo??p.combination)===actual);
+    // First read the result table; only invoke sync when the result has not arrived yet.
+    let {data:res,error:readError}=await cloudClient.from('race_payout_results').select('result_combination,payout_yen,source_data').eq('user_id',cloudUser.id).eq('race_date',t.race_date).eq('venue_code',t.venue_code).eq('race_no',t.race_no).maybeSingle();
+    if(readError)throw readError;
+    if(!res?.result_combination){
+     const {data:sync,error:syncError}=await cloudClient.functions.invoke('sync-race-results',{body:{date:t.race_date,venue_code:Number(t.venue_code),race_no:Number(t.race_no)}});
+     if(syncError||sync?.error){waiting++;continue;}
+     const reread=await cloudClient.from('race_payout_results').select('result_combination,payout_yen,source_data').eq('user_id',cloudUser.id).eq('race_date',t.race_date).eq('venue_code',t.venue_code).eq('race_no',t.race_no).maybeSingle();
+     if(reread.error)throw reread.error;res=reread.data;
+    }
+    if(!res?.result_combination){waiting++;continue;}
+    const actual=normalizeTrifectaCombo(res.result_combination);
+    if(!actual){waiting++;continue;}
     const hits=(t.bet_combinations||[]).filter(c=>normalizeTrifectaCombo(c)===actual);
-    const returned=hits.length?Math.round(Number(String(payout?.amount??0).replace(/[^0-9]/g,''))*Number(t.unit_stake_yen||100)/100):0;
+    const payout=Math.max(0,Number(res.payout_yen||0));
     const investment=(t.bet_combinations||[]).length*Number(t.unit_stake_yen||100);
-    const {error:updateError}=await cloudClient.from('race_prediction_trials').update({result_status:'checked',actual_order:actual,hit_combinations:hits,investment_yen:investment,returned_yen:returned,checked_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',t.id).eq('user_id',cloudUser.id);
+    const returned=hits.length?Math.round(payout*Number(t.unit_stake_yen||100)/100):0;
+    const {error:updateError}=await cloudClient.from('race_prediction_trials').update({result_status:'checked',actual_order:actual,actual_payout_combination:actual,actual_payout_yen:payout,hit_combinations:hits,investment_yen:investment,returned_yen:returned,checked_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',t.id).eq('user_id',cloudUser.id);
     if(updateError)throw updateError;checked++;
-   }catch(e){waiting++;}
+   }catch(e){console.warn('today result check failed',t.race_date,t.venue_code,t.race_no,e);waiting++;}
   }
-  status.textContent='照合完了：新規 '+checked+'レース／結果待ち '+waiting+'レース。';
+  if(!silent&&status)status.textContent='結果照合完了：新規 '+checked+'レース／結果待ち '+waiting+'レース。';
   await loadTodayTestHistory();
- }catch(e){status.textContent='結果照合に失敗しました：'+(e?.message||String(e));}
- finally{btn.disabled=false;}
+ }catch(e){if(!silent&&status)status.textContent='結果照合に失敗しました：'+(e?.message||String(e));}
+ finally{todayResultCheckRunning=false;if(btn)btn.disabled=false;}
 }
 $('todayTestChooseRace')?.addEventListener('click',()=>showTab('home'));
 $('todayTestLoadEntry')?.addEventListener('click',()=>{
