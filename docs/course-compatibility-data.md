@@ -108,6 +108,28 @@ Reference date 2026-12-01. Windows: 2025-12-01 to 2026-12-01 and 2023-12-01 to 2
 
 These are one racer's observations only; local samples are small and must not be treated as stable ability estimates. The adapter uses the actual `コース` column, not `艇番`. The 24-name-to-code map uses the standard BOAT RACE venue-code order.
 
+## Verified stadium JSON sample from Safari screenshot (venue code 01)
+
+A Safari screenshot of `/api/stadium/01/course/` exposed the JSON structure directly (Safari displayed raw JSON, not an error). The visible payload showed:
+- `period.from = 2025-12-01`, `period.to = 2026-11-30`
+- `courses[]` entries with `course`, `starts`, `win_rate`, `place2_rate`, `place3_rate`
+- `kimarite[]` entries with `kimarite`, `wins`, `share`
+- `pid`, `venue`, `url`, and `credit` metadata.
+
+The visible six course rows were:
+| Course | Starts | Win % | Place 2 % | Place 3 % |
+|---|---:|---:|---:|---:|
+| 1 | 2,394 | 50.6 | 68.9 | 81.8 |
+| 2 | 2,387 | 12.7 | 36.5 | 55.3 |
+| 3 | 2,379 | 13.2 | 36.3 | 54.9 |
+| 4 | 2,383 | 12.5 | 27.1 | 47.3 |
+| 5 | 2,383 | 8.8 | 23.1 | 42.5 |
+| 6 | 2,363 | 2.5 | 9.0 | 22.8 |
+
+The screenshot's venue name text was mojibake and is not treated as authoritative. The URL path uses venue code 01; venue mapping is maintained separately. The screenshot proves the endpoint returns a period-labelled one-year aggregate for this sample, but does not prove that the same endpoint supports arbitrary 36-month periods.
+
+A separate adapter at `js/course-compatibility-stadium-json.js` now validates and normalizes this JSON shape while preserving the exact provider period. It does not convert this pre-aggregated dataset into raw rows or mix it into racer-level statistics.
+
 ## Validation gates before app integration
 1. Fetch and inspect one real stadium JSON response and one real racer CSV response.
 2. Confirm response schema, CSV header/encoding, date format, finish codes, stadium code and actual-entry-course field.
