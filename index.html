@@ -1351,9 +1351,9 @@ async function checkTodayTestResults(){
 $('todayTestChooseRace')?.addEventListener('click',()=>showTab('home'));
 $('todayTestLoadEntry')?.addEventListener('click',()=>{
  if(!homeVenue||!homeRace){$('todayTestLoadStatus').textContent='先に開催一覧で競艇場とレースを選択してください。';return;}
- $('venue').value=homeVenue;$('raceDate').value=$('homeDate').value||localDate();$('raceNo').value=String(homeRace)+'R';
- $('todayTestLoadStatus').textContent='データ入力タブに移動しました。「選択レースのデータを取得」から出走表を読み込んでください。';
- showTab('entry');
+ $('predictionDate').value=$('homeDate').value||localDate();$('predictionVenue').value=homeVenue;$('predictionRaceNo').value=String(homeRace);
+ $('predictionWindDir').value='';$('predictionWindSpeed').value='';$('predictionWaveHeight').value='';$('predictionEntry').value='';
+ showTab('prediction');$('runPrediction').click();
 });
 $('todayTestRefresh')?.addEventListener('click',loadTodayTestTab);
 $('todayTestCheckResults')?.addEventListener('click',checkTodayTestResults);
@@ -1434,7 +1434,7 @@ async function savePredictionBetTrial(){
  try{
   const p=latestPredictionBuild;
   const payload={user_id:cloudUser.id,race_date:p.date,venue_code:p.venueCode,venue_name:p.venue,race_no:p.raceNo,forecast_snapshot:{version:'trifecta_10_v1',generated_at:new Date().toISOString(),boats:p.boats,scenarios:p.scenarios},bet_combinations:bets,unit_stake_yen:unit};
-  const {data,error}=await cloudClient.from('race_prediction_trials').upsert(payload,{onConflict:'user_id,race_date,venue_code,race_no'}).select('id').single();
+  const {data,error}=await cloudClient.from('race_prediction_trials').insert(payload).select('id').single();
   if(error)throw error;
   status.textContent='保存しました。買い目10点／投資想定 '+(unit*10).toLocaleString()+'円。検証タブに登録されています。';
   if(typeof loadTodayTestHistory==='function')await loadTodayTestHistory();
