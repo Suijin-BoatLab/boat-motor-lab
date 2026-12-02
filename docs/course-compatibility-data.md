@@ -47,6 +47,16 @@ The date window is calendar-month based and clamps to the last valid day of the 
 
 Denominator follows the provider's published definition: include finishes 1-6, S1, S2, F, L1, K1; exclude S0, L0, K0.
 
+## Internal-use policy for BOAT MOTOR LAB
+
+Intended use is internal analysis to improve race-selection and prediction logic. The raw API JSON/CSV and provider tables are not to be exposed or redistributed to app users. Only independently calculated prediction features or internal scores should flow into the prediction engine.
+
+The provider describes API use as free for personal/research purposes and separately gives conditions for displaying data on a website or app. It does not clearly state whether a commercial prediction service may use API-derived internal features without displaying the source data. Therefore:
+- Keep the integration disabled for any paid/commercial offering until the provider's permission is confirmed.
+- Do not assume that hiding the raw data automatically makes commercial use permitted.
+- Preserve source attribution and provenance in internal metadata.
+- Do not publish the provider's raw response or reproduce its tables.
+
 ## Validation gates before app integration
 1. Fetch and inspect one real stadium JSON response and one real racer CSV response.
 2. Confirm response schema, CSV header/encoding, date format, finish codes, stadium code and actual-entry-course field.
