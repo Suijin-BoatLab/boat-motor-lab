@@ -60,5 +60,5 @@ Denominator follows the provider's published definition: include finishes 1-6, S
 - Aggregation module committed separately at `js/course-compatibility.js`.
 - Aggregation supports venue/course, racer/nationwide-course, and racer/venue/course views for 12 and 36 months.
 - Source adapter and live API ingestion are NOT implemented yet. The raw API payload and CSV header have not been inspected; the API JSON/CSV URLs are documented but could not be read through the current web retrieval channel.
-- The module has been reviewed and updated, but runtime tests have NOT yet been run because the working environment could not retrieve the GitHub raw file for execution.
+- Runtime tests passed in a local Node.js harness for invalid calendar dates, month-end clamping, denominator exclusions, date-window boundaries, all three aggregation views, and both 12/36-month periods. These are synthetic unit tests, not a validation against provider data.
 - No existing prediction, ticket, or result data was modified.
