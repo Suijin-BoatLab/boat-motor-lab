@@ -1057,10 +1057,11 @@ $('backToVenues').onclick=()=>showTab('home');
 $('openSelectedRaceEntry').onclick=()=>{const date=$('homeDate').value,venue=homeVenue,race=homeRace;if(!date||!venue||!race){$('raceAnalysisStatus').textContent='先に開催日・競艇場・レース番号を選択してください。';return;}showTab('entry');$('venue').value=venue;$('raceDate').value=date;$('raceNo').value=String(race);$('fetchMsg').textContent='開催一覧で選択したレースです。「選択レースのデータを取得」から出走表を読み込めます。';};
 let racerMasterPage=0,racerMasterLastCount=0;
 function racerMasterEsc(v){return String(v??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function racerMasterGradeLabel(v){const m={'1':'A1','2':'A2','3':'B1','4':'B2'};const x=String(v??'').trim();return m[x]||x||'—';}
 function racerMasterQuery(){
  const name=$('racerMasterSearch').value.trim(),reg=$('racerMasterReg').value.trim(),grade=$('racerMasterGrade').value,branch=$('racerMasterBranch').value;
  let q=cloudClient.from('racer_master').select('racer_registration_no,racer_name,racer_class,branch,registration_term,hometown,birth_date,gender,height_cm,weight_kg,blood_type,profile_source,profile_checked_at,first_seen_date,last_seen_date,profile_data',{count:'exact'}).eq('user_id',cloudUser.id).order('racer_registration_no');
- if(name)q=q.ilike('racer_name','%'+name+'%');if(reg)q=q.eq('racer_registration_no',reg);if(grade)q=q.eq('racer_class',grade);if(branch)q=q.eq('branch',branch);
+ if(name)q=q.ilike('racer_name','%'+name+'%');if(reg)q=q.eq('racer_registration_no',reg);if(grade){const numeric={'A1':'1','A2':'2','B1':'3','B2':'4'}[grade];q=q.in('racer_class',[grade,numeric].filter(Boolean));}if(branch)q=q.eq('branch',branch);
  return q;
 }
 async function loadRacerMaster(page=0){
@@ -1074,7 +1075,7 @@ async function loadRacerMaster(page=0){
  racerMasterLastCount=Number(count??0);$('racerMasterCount')&&($('racerMasterCount').textContent=racerMasterLastCount.toLocaleString('ja-JP')+'名');
  if(!data?.length){status.textContent='該当する選手が見つかりません。';list.innerHTML='';return;}
  status.textContent='検索結果 '+racerMasterLastCount+'名中 '+(page*100+1)+'〜'+(page*100+data.length)+'名。選手名を押すと個別情報を表示します。';
- list.innerHTML='<div class="tablewrap"><table><thead><tr><th>登録番号</th><th>選手名</th><th>級別</th><th>支部</th></tr></thead><tbody>'+data.map((x,i)=>'<tr><td>'+racerMasterEsc(x.racer_registration_no)+'</td><td><button class="btn secondary" data-racer-index="'+i+'">'+racerMasterEsc(x.racer_name)+'</button></td><td>'+racerMasterEsc(x.racer_class)+'</td><td>'+racerMasterEsc(x.branch)+'</td></tr>').join('')+'</tbody></table></div><div class="actions" style="justify-content:space-between;margin-top:12px"><button class="btn secondary" id="racerMasterPrev" '+(page===0?'disabled':'')+'>前の100名</button><span class="small muted">'+(page+1)+' / '+Math.max(1,Math.ceil(racerMasterLastCount/100))+'ページ</span><button class="btn secondary" id="racerMasterNext" '+((page+1)*100>=racerMasterLastCount?'disabled':'')+'>次の100名</button></div>';
+ list.innerHTML='<div class="tablewrap"><table><thead><tr><th>登録番号</th><th>選手名</th><th>級別</th><th>支部</th></tr></thead><tbody>'+data.map((x,i)=>'<tr><td>'+racerMasterEsc(x.racer_registration_no)+'</td><td><button class="btn secondary" data-racer-index="'+i+'">'+racerMasterEsc(x.racer_name)+'</button></td><td>'+racerMasterEsc(racerMasterGradeLabel(x.racer_class))+'</td><td>'+racerMasterEsc(x.branch)+'</td></tr>').join('')+'</tbody></table></div><div class="actions" style="justify-content:space-between;margin-top:12px"><button class="btn secondary" id="racerMasterPrev" '+(page===0?'disabled':'')+'>前の100名</button><span class="small muted">'+(page+1)+' / '+Math.max(1,Math.ceil(racerMasterLastCount/100))+'ページ</span><button class="btn secondary" id="racerMasterNext" '+((page+1)*100>=racerMasterLastCount?'disabled':'')+'>次の100名</button></div>';
  list.querySelectorAll('[data-racer-index]').forEach(btn=>btn.addEventListener('click',()=>showRacerMasterDetail(data[Number(btn.dataset.racerIndex)])));
  $('racerMasterPrev')?.addEventListener('click',()=>loadRacerMaster(Math.max(0,racerMasterPage-1)));
  $('racerMasterNext')?.addEventListener('click',()=>loadRacerMaster(racerMasterPage+1));
