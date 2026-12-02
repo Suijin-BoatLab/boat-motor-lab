@@ -1129,7 +1129,7 @@ async function loadRacerMaster(page=0){
  $('racerMasterNext')?.addEventListener('click',()=>loadRacerMaster(racerMasterPage+1));
 }
 async function showRacerRaceCourseDetail(r,lane,course,venue){
- const reg=String(r.racer_registration_no||'').replace(/\\D/g,'');
+ const reg=String(r.racer_registration_no||'').replace(/\D/g,'');
  const modal=$('racerCourseModal')||document.createElement('div');
  modal.id='racerCourseModal';modal.className='is-open';
  if(!modal.isConnected)document.body.appendChild(modal);
@@ -3173,8 +3173,8 @@ async function renderRaceScoreRate({venue,date,entrants,section,status,panel}){
  status.textContent='今節の過去レース結果を取得しています…';panel.innerHTML='';
  // 表示中の出走表DOMから6選手を取得。集計対象と画面表示を一致させる。
  const selectedEntrants=(Array.isArray(entrants)?entrants:[])
-  .map(x=>({lane:Number(x.lane),reg:String(x.reg||'').replace(/\\D/g,''),name:x.name||'選手名不明'}))
-  .filter(x=>Number.isInteger(x.lane)&&x.lane>=1&&x.lane<=6&&/^\\d{4}$/.test(x.reg))
+  .map(x=>({lane:Number(x.lane),reg:String(x.reg||'').replace(/\D/g,''),name:x.name||'選手名不明'}))
+  .filter(x=>Number.isInteger(x.lane)&&x.lane>=1&&x.lane<=6&&/^\d{4}$/.test(x.reg))
   .sort((a,b)=>a.lane-b.lane).slice(0,6);
  if(selectedEntrants.length!==6){status.textContent='出走表から6選手の登録番号を取得できません（取得 '+selectedEntrants.length+'名）。出走表を再読み込みしてください。';return;}
  const rows=new Map(selectedEntrants.map(x=>[x.reg,{...x,starts:0,points:0}]));
@@ -3198,7 +3198,7 @@ async function renderRaceScoreRate({venue,date,entrants,section,status,panel}){
    const resultRacers=resultRace?.result?.racers;
    if(!resultRacers||typeof resultRacers!=='object')continue;
    for(const [lane,rr] of Object.entries(resultRacers)){
-    const reg=String(rr?.number||resultRace?.racers?.[lane]?.number||'').replace(/\\D/g,'');
+    const reg=String(rr?.number||resultRace?.racers?.[lane]?.number||'').replace(/\D/g,'');
     const row=rows.get(reg);if(!row)continue;
     const place=Number(rr?.place_number);
     if(!Number.isInteger(place)||place<1||place>6)continue;
