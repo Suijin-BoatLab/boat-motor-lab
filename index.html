@@ -1872,6 +1872,9 @@ async function loadTodayTestHistory(){
    }else if(response.status===404){resultSyncMessage='／公式結果データは未公開';}
    else{resultSyncMessage='／公式結果取得 HTTP '+response.status;}
   }catch(syncError){console.warn('予想一覧の自動結果照合に失敗:',syncError);resultSyncMessage='／結果照合エラー：'+(syncError?.message||String(syncError));}
+  const {data:variantRows,error:variantError}=await cloudClient.from('race_prediction_variants').select('prediction_trial_id,captured_at,filtered_bets,removed_bets,odds_payload').eq('user_id',cloudUser.id).eq('race_date',date).eq('stage','pre10').limit(500);
+  if(variantError)throw variantError;
+  const variantMap=new Map((variantRows||[]).map(v=>[v.prediction_trial_id,v]));
   const {data:closingRows,error:closingError}=await cloudClient.from('race_odds_snapshots').select('venue_code,race_no,payload,captured_at').eq('user_id',cloudUser.id).eq('race_date',date).eq('odds_type','3t').eq('is_closing_snapshot',true).order('captured_at',{ascending:false}).limit(500);
   if(closingError)throw closingError;
   const closingMap=new Map();(closingRows||[]).forEach(s=>{const key=String(s.venue_code)+'-'+String(s.race_no);if(!closingMap.has(key))closingMap.set(key,s);});
@@ -1888,12 +1891,14 @@ async function loadTodayTestHistory(){
   const esc=v=>escapeHtml(String(v??''));
   const norm=v=>{const z=String(v??'').replace(/[^1-6]/g,'');return z.length===3?z.split('').join('-'):'';};
   box.innerHTML=list.map(x=>{
-   const bets=x.bet_combinations||[],hitSet=new Set((x.hit_combinations||[]).map(norm)),checked=x.result_status==='checked',cancelled=x.result_status==='cancelled';
+   const bets=x.bet_combinations||[],hitSet=new Set((x.hit_combinations||[]).map(norm)),checked=x.result_status==='checked',cancelled=x.result_status==='cancelled',variant=variantMap.get(x.id);
    const betHtml=bets.map((b,i)=>'<span style="display:inline-block;margin:3px 7px 3px 0;padding:4px 7px;border-radius:6px;background:'+(checked&&hitSet.has(norm(b))?'#fde2e0':'#eef2f7')+';color:'+(checked&&hitSet.has(norm(b))?'#c52222':'#243044')+';font-weight:850">'+(i+1)+'. '+esc(b)+'</span>').join('');
+   const variantBets=variant?.filtered_bets||[],variantHits=checked?variantBets.filter(b=>norm(b)===norm(x.actual_payout_combination||x.actual_order)):[],variantHtml=variantBets.map((b,i)=>'<span style="display:inline-block;margin:3px 7px 3px 0;padding:4px 7px;border-radius:6px;background:'+(checked&&variantHits.some(h=>norm(h)===norm(b))?'#fde2e0':'#e4f4ec')+';color:'+(checked&&variantHits.some(h=>norm(h)===norm(b))?'#c52222':'#24543a')+';font-weight:850">'+(i+1)+'. '+esc(b)+'</span>').join('');
+   const variantHtmlBlock=variant?'<div style="margin-top:10px;padding:10px;border-radius:9px;background:#f1f7f4;color:#203c30"><b>締切10分前の買い目（残り'+variantBets.length+'点／カット'+(variant.removed_bets||[]).length+'点）</b><div style="line-height:1.9;margin-top:5px">'+(variantHtml||'購入対象なし')+'</div><small>取得 '+esc(new Date(variant.captured_at).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'}))+'／結果 '+(checked?(variantHits.length?'的中':'不的中'):'照合待ち')+'</small></div>':'<div style="margin-top:8px;color:#718096;font-size:12px">締切10分前の買い目：取得待ち</div>';
    const actual=x.actual_payout_combination||x.actual_order||'結果待ち',payout=Number(x.returned_yen||0);
    const state=checked?'結果確定':cancelled?'中止':'結果待ち';
    const bg=checked?'#eceff2':cancelled?'#f5f0f0':'#fff',border=checked?'#cbd2da':'#dce3ec';
-   return '<article style="padding:13px;margin:0 0 10px;border:1px solid '+border+';border-radius:12px;background:'+bg+';color:#202b3b;'+(checked?'opacity:.88;':'')+'"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:16px">'+esc(x.venue_name||('場コード '+x.venue_code))+' '+Number(x.race_no)+'R</b><span style="font-size:12px;font-weight:850;color:'+(checked?'#596575':cancelled?'#9a6262':'#3267c8')+'">'+state+'</span></div><div style="margin:9px 0;line-height:1.9">'+(betHtml||'買い目記録なし')+'</div><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;font-size:12px"><div><span style="color:#718096">投資</span><br><b>'+money(x).toLocaleString('ja-JP')+'円</b></div><div><span style="color:#718096">確定結果</span><br><b>'+esc(actual)+'</b></div><div><span style="color:#718096">払戻</span><br><b>'+payout.toLocaleString('ja-JP')+'円</b></div></div></article>';
+   return '<article style="padding:13px;margin:0 0 10px;border:1px solid '+border+';border-radius:12px;background:'+bg+';color:#202b3b;'+(checked?'opacity:.88;':'')+'"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:16px">'+esc(x.venue_name||('場コード '+x.venue_code))+' '+Number(x.race_no)+'R</b><span style="font-size:12px;font-weight:850;color:'+(checked?'#596575':cancelled?'#9a6262':'#3267c8')+'">'+state+'</span></div><div style="margin:9px 0;line-height:1.9">'+(betHtml||'買い目記録なし')+'</div>'+variantHtmlBlock+'<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;font-size:12px"><div><span style="color:#718096">投資</span><br><b>'+money(x).toLocaleString('ja-JP')+'円</b></div><div><span style="color:#718096">確定結果</span><br><b>'+esc(actual)+'</b></div><div><span style="color:#718096">払戻</span><br><b>'+payout.toLocaleString('ja-JP')+'円</b></div></div></article>';
   }).join('');
   status.textContent=date+'｜保存済み '+list.length+'レース／買い目 '+list.reduce((s,x)=>s+(x.bet_combinations||[]).length,0)+'点を表示中'+resultSyncMessage+'（初回予想は変更しません）';
  }catch(e){status.textContent='検証データを読み込めません：'+(e?.message||String(e));box.innerHTML='';summary.innerHTML='';}
@@ -4202,14 +4207,39 @@ async function renderVenueRaceCards(){
  window.__BML_ODDS_MONITORS__=window.__BML_ODDS_MONITORS__||{};
  const monitor={interval:null,timeouts:[],closingScheduled:new Set()};window.__BML_ODDS_MONITORS__[oddsMonitorKey]=monitor;
  const closingCaptured=new Set();
- let trackedRaceKeys=null;
+ let trackedRaceKeys=null,trackedPredictionRows=new Map();
  const loadTrackedRaceKeys=async()=>{
-  if(!cloudClient||!cloudUser){trackedRaceKeys=new Set();return;}
+  if(!cloudClient||!cloudUser){trackedRaceKeys=new Set();trackedPredictionRows=new Map();return;}
   try{
-   const {data,error}=await cloudClient.from('race_prediction_trials').select('venue_code,race_no').eq('user_id',cloudUser.id).eq('race_date',date);
+   const {data,error}=await cloudClient.from('race_prediction_trials').select('id,venue_code,race_no,bet_combinations').eq('user_id',cloudUser.id).eq('race_date',date);
    if(error)throw error;
-   trackedRaceKeys=new Set((data||[]).map(x=>String(x.venue_code)+'-'+Number(x.race_no)));
-  }catch(error){console.warn('予想レース一覧の取得に失敗。開催中レースの監視を継続します:',error);trackedRaceKeys=null;}
+   trackedPredictionRows=new Map((data||[]).map(x=>[String(x.venue_code)+'-'+Number(x.race_no),x]));
+   trackedRaceKeys=new Set(trackedPredictionRows.keys());
+  }catch(error){console.warn('予想レース一覧の取得に失敗。開催中レースの監視を継続します:',error);trackedRaceKeys=null;trackedPredictionRows=new Map();}
+ };
+ const pre10Captured=new Set();
+ const capturePre10Prediction=async(raceNo,targetVenue,trial)=>{
+  if(!trial||!Array.isArray(trial.bet_combinations)||!trial.bet_combinations.length||!cloudClient||!cloudUser)return;
+  const targetDate=date,dateKey=String(targetDate||'').replace(/-/g,''),venueCode=String(venueCodes[targetVenue]||'').padStart(2,'0');
+  try{
+   const endpoint=SUPABASE_URL+'/functions/v1/get-race-odds?date='+encodeURIComponent(dateKey)+'&venue='+encodeURIComponent(venueCode)+'&race='+encodeURIComponent(String(raceNo))+'&type=3t&refresh=1&refresh_nonce='+Date.now();
+   const response=await fetch(endpoint,{method:'GET',cache:'no-store',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Accept:'application/json'}});
+   const payload=await response.json().catch(()=>({}));
+   if(!response.ok||!payload?.success||!payload?.odds?.trifecta)throw new Error(payload?.error||('オッズ取得 HTTP '+response.status));
+   const oddsMap=payload.odds.trifecta,original=[...trial.bet_combinations],removed=[],filtered=[];
+   original.forEach(combo=>{
+    const [a,b,c]=String(combo).replace(/[^1-6]/g,'').split('');
+    const raw=oddsMap?.[a]?.[b]?.[c],value=Number(String(raw??'').replace(/[^0-9.]/g,''));
+    if(Number.isFinite(value)&&value<10)removed.push(combo);else filtered.push(combo);
+   });
+   const {error}=await cloudClient.from('race_prediction_variants').upsert({
+    user_id:cloudUser.id,prediction_trial_id:trial.id,race_date:targetDate,venue_code:Number(venueCode),race_no:Number(raceNo),
+    stage:'pre10',captured_at:new Date().toISOString(),odds_threshold:10,original_bets:original,filtered_bets:filtered,removed_bets:removed,
+    odds_payload:{type:'3t',source:payload.source||'BOAT RACE公式',officialUpdatedAt:payload.officialUpdatedAt||null,odds:oddsMap}
+   },{onConflict:'prediction_trial_id,stage',ignoreDuplicates:true});
+   if(error)throw error;
+   console.info('10分前買い目を保存',targetVenue,raceNo+'R','残り'+filtered.length+'点','カット'+removed.length+'点');
+  }catch(error){console.warn('10分前買い目の取得・保存に失敗:',targetVenue,raceNo,error);}
  };
  const pollOpenRaces=()=>{
   const now=Date.now(),stadiums=homePayload?.programs?.stadiums||{};
@@ -4223,6 +4253,13 @@ async function renderVenueRaceCards(){
     if(trackedRaceKeys instanceof Set&&!trackedRaceKeys.has(captureKey))continue;
     const cutoff=raceCutoffDate(race,date),cutoffAt=cutoff?cutoff.getTime():NaN;
     if(!Number.isFinite(cutoffAt)||now>=cutoffAt)continue;
+    const trialForRace=trackedPredictionRows.get(captureKey),pre10At=cutoffAt-10*60*1000;
+    if(trialForRace&&!pre10Captured.has(captureKey)&&now>=pre10At){
+     pre10Captured.add(captureKey);capturePre10Prediction(raceNo,targetVenue,trialForRace);
+    }else if(trialForRace&&!pre10Captured.has(captureKey)&&!monitor.pre10Scheduled?.has(captureKey)){
+     monitor.pre10Scheduled=monitor.pre10Scheduled||new Set();monitor.pre10Scheduled.add(captureKey);
+     monitor.timeouts.push(setTimeout(()=>{if(!pre10Captured.has(captureKey)){pre10Captured.add(captureKey);capturePre10Prediction(raceNo,targetVenue,trialForRace);}},Math.max(0,pre10At-now)));
+    }
     if(!monitor.closingScheduled.has(captureKey)){
      monitor.closingScheduled.add(captureKey);
      monitor.timeouts.push(setTimeout(()=>{if(!closingCaptured.has(captureKey)){closingCaptured.add(captureKey);prefetchRaceOdds(raceNo,true,targetVenue);}},Math.max(0,cutoffAt-5000-now)));
