@@ -4155,7 +4155,7 @@ async function renderVenueRaceCards(){
   return oddsPrefetchPromises[cacheKey];
  };
  // 開催場の全レースをバックグラウンドで定期取得。画面上でオッズを開く必要はない。
- const oddsMonitorKey='bml-odds-monitor-'+date+'-'+venueCode;
+ const oddsMonitorKey='bml-odds-monitor-'+date+'-'+String(venueCodes[venue]||'').padStart(2,'0');
  const previousMonitor=window.__BML_ODDS_MONITORS__?.[oddsMonitorKey];
  if(previousMonitor){clearInterval(previousMonitor.interval);(previousMonitor.timeouts||[]).forEach(clearTimeout);}
  window.__BML_ODDS_MONITORS__=window.__BML_ODDS_MONITORS__||{};
