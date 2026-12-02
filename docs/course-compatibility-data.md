@@ -76,6 +76,38 @@ Important adapter correction: provider finish codes for numeric placings are zer
 
 Limit: this one-racer CSV can validate nationwide course stats and this racer's venue/course stats only. It cannot produce overall venue/course rates across all racers. Those require a complete race-level dataset or the provider's venue endpoint after its payload and time window are verified.
 
+## Actual CSV verification results (racer 4787)
+
+The uploaded sample was reopened and parsed directly from the conversation attachment.
+- 3,129 data rows; UTF-8 with BOM; 17 columns.
+- 24 venue names; dates 2013-11-09 through 2026-12-02.
+- 94 rows have blank `着`; 37 have blank `結果記号`; 41 have blank `コース`. Of rows with a nonblank result code, 4 lack a course. The final 2026-12-02 row is unfinished and excluded.
+- No exact duplicate rows were found.
+- `結果記号` is used for denominator and win classification. Numeric codes are zero-padded `01`-`06`; observed other codes include `S1`, `S2`, `F`, `S0`, `L0`, and `K0`.
+
+### Recalculated nationwide course results for racer 4787
+Reference date 2026-12-01. Windows: 2025-12-01 to 2026-12-01 and 2023-12-01 to 2026-12-01, inclusive.
+| Course | 12 months wins/starts | 36 months wins/starts |
+|---|---:|---:|
+| 1 | 45/55 = 81.8% | 118/153 = 77.1% |
+| 2 | 14/43 = 32.6% | 34/118 = 28.8% |
+| 3 | 15/45 = 33.3% | 38/118 = 32.2% |
+| 4 | 8/40 = 20.0% | 22/115 = 19.1% |
+| 5 | 6/47 = 12.8% | 16/120 = 13.3% |
+| 6 | 2/31 = 6.5% | 3/116 = 2.6% |
+
+### Racer 4787 at Kiryu (sample only)
+| Course | 12 months wins/starts | 36 months wins/starts |
+|---|---:|---:|
+| 1 | 11/12 = 91.7% | 33/37 = 89.2% |
+| 2 | 1/10 = 10.0% | 10/33 = 30.3% |
+| 3 | 3/11 = 27.3% | 10/24 = 41.7% |
+| 4 | 5/9 = 55.6% | 8/21 = 38.1% |
+| 5 | 1/6 = 16.7% | 6/18 = 33.3% |
+| 6 | 0/6 = 0.0% | 0/19 = 0.0% |
+
+These are one racer's observations only; local samples are small and must not be treated as stable ability estimates. The adapter uses the actual `コース` column, not `艇番`. The 24-name-to-code map uses the standard BOAT RACE venue-code order.
+
 ## Validation gates before app integration
 1. Fetch and inspect one real stadium JSON response and one real racer CSV response.
 2. Confirm response schema, CSV header/encoding, date format, finish codes, stadium code and actual-entry-course field.
