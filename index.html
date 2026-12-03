@@ -2160,7 +2160,7 @@ async function extractRacePatternTrials(){
  if(btn)btn.disabled=true;
  if(status)status.textContent=date+' の保存済み初回スコアから候補を抽出しています…';
  try{
-  const {data:source,error}=await cloudClient.from('race_prediction_trials').select('race_date,venue_code,venue_name,race_no,boat_rankings,result_status').eq('user_id',cloudUser.id).eq('race_date',date).neq('result_status','cancelled').limit(500);
+  const {data:source,error}=await cloudClient.from('race_prediction_trials').select('race_date,venue_code,venue_name,race_no,boat_rankings,result_status').eq('user_id',cloudUser.id).eq('race_date',date).limit(500);
   if(error)throw error;
   const makeBets=(firstPair,thirdLane)=>{
    const out=[];
