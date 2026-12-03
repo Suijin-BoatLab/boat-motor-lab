@@ -1983,8 +1983,8 @@ async function runAutoPredictionQueue(){
     if(existingError)throw existingError;
     if(existing?.length){
      const trial=existing[0],oldBets=Array.isArray(trial.bet_combinations)?trial.bet_combinations:[];
-     if(oldBets.length||trial.outcome_status==='matched'){
-      await cloudClient.from('auto_prediction_jobs').update({status:'completed',completed_at:new Date().toISOString(),last_error:oldBets.length?'買い目保存済み・重複生成を回避':'結果確定済み・初回記録を保持',updated_at:new Date().toISOString()}).eq('id',job.id);
+     if(oldBets.length||trial.outcome_status==='matched'||['HOLD','SKIP'].includes(trial.priority_type)){
+      await cloudClient.from('auto_prediction_jobs').update({status:'completed',completed_at:new Date().toISOString(),last_error:oldBets.length?'買い目保存済み・重複生成を回避':trial.outcome_status==='matched'?'結果確定済み・初回記録を保持':'材料不足・買い目見送り',updated_at:new Date().toISOString()}).eq('id',job.id);
       skipped++;continue;
      }
      const bets=buildStoredHybridBets(trial);
@@ -2001,7 +2001,7 @@ async function runAutoPredictionQueue(){
     $('analysisWindDir').value='';$('analysisWindSpeed').value='';$('analysisWaveHeight').value='';$('analysisEntry').value='';
     predictionTrialCapture=true;
     try{await loadRaceMotors();}finally{predictionTrialCapture=false;}
-    const {data:saved,error:savedError}=await cloudClient.from('race_prediction_trials').select('id,priority_type,a_material_score,b_material_score').eq('user_id',cloudUser.id).eq('race_date',date).eq('venue_code',job.venue_code).eq('race_no',job.race_no).eq('engine_version','hybrid_trial_v0.2').limit(1);
+    const {data:saved,error:savedError}=await cloudClient.from('race_prediction_trials').select('id,priority_type,a_material_score,b_material_score').eq('user_id',cloudUser.id).eq('race_date',date).eq('venue_code',job.venue_code).eq('race_no',job.race_no).eq('engine_version','hybrid_trial_v0.3').limit(1);
     if(savedError)throw savedError;
     if(!saved?.length)throw new Error($('raceAnalysisStatus')?.textContent||'初回予想の保存を確認できませんでした');
     const savedAt=new Date().toISOString();
