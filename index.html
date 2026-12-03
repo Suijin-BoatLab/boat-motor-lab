@@ -1204,6 +1204,25 @@ button{font-weight:700}
 .race-odds-reference .race-odds-scroll.is-popular{display:block!important;flex:none!important;width:100%!important;min-width:0!important;max-width:100%!important;overflow-x:hidden!important;overflow-y:visible!important;padding:0!important;box-sizing:border-box!important}
 .race-odds-reference .race-odds-scroll.is-popular>.race-odds-popular-list{display:block!important;position:static!important;float:none!important;width:100%!important;min-width:0!important;max-width:100%!important;margin:0!important;box-sizing:border-box!important}
 .race-odds-reference .race-odds-scroll.is-popular .race-odds-popular-head,.race-odds-reference .race-odds-scroll.is-popular .race-odds-popular-row{width:100%!important;min-width:0!important;box-sizing:border-box!important}
+
+/* 独立検証カード：今日の検証の結果カードと同じフル幅構成 */
+#racePatternSummary{display:flex;flex-direction:column;gap:10px}
+#racePatternSummary .pattern-summary-card{width:100%;margin:0}
+.pattern-summary-card h3{margin:0 0 12px;font-size:18px}
+.pattern-summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pattern-summary-grid>div{padding:10px;border-radius:9px;background:#f1f4f9;min-width:0}
+.pattern-summary-grid span{display:block;color:#68758a;font-size:12px;font-weight:700}
+.pattern-summary-grid b{display:block;margin-top:4px;font-size:17px;overflow-wrap:anywhere}
+.pattern-race-card{width:100%;margin:10px 0;padding:15px}
+.pattern-race-card h3{margin:0 0 12px;font-size:18px}
+.pattern-boat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0}
+.pattern-boat{display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;padding:9px 10px;border-radius:9px;background:#f1f4f9;min-width:0}
+.pattern-boat b{font-size:14px}.pattern-boat strong{font-size:16px}.pattern-boat span{width:100%;font-size:12px;color:#68758a;overflow-wrap:anywhere}
+.pattern-bets{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin:12px 0}
+.pattern-bets span{display:block!important;text-align:center;margin:0!important;padding:8px 3px!important;font-size:14px;white-space:nowrap}
+.pattern-result{margin:12px 0 0;font-weight:800}
+@media(max-width:600px){.pattern-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pattern-boat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pattern-bets{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}.pattern-bets span{font-size:12px;padding:7px 1px!important}}
+
 </style>
 </head>
 <body>
@@ -2100,7 +2119,7 @@ async function loadRacePatternTrials(){
    const a=list.filter(x=>x.pattern_type===type),checked=a.filter(x=>x.result_status==='checked'),hits=checked.filter(x=>(x.hit_combinations||[]).length);
    const investment=a.reduce((n,x)=>n+Number(x.investment_yen||((x.test_bets||[]).length*Number(x.unit_stake_yen||100))),0);
    const returned=a.reduce((n,x)=>n+Number(x.returned_yen||0),0);
-   cards.push('<div class="panel"><b>'+label(type)+'</b><h3>抽出 '+a.length+'レース</h3><p class="small muted">結果確定 '+checked.length+'／的中 '+hits.length+'／的中率 '+(checked.length?(hits.length/checked.length*100).toFixed(1)+'%':'—')+'<br>検証投資 '+investment.toLocaleString('ja-JP')+'円／払戻 '+returned.toLocaleString('ja-JP')+'円<br>回収率 '+(investment?(returned/investment*100).toFixed(1)+'%':'—')+'</p></div>');
+   cards.push('<article class="panel pattern-summary-card"><h3>'+label(type)+'</h3><div class="pattern-summary-grid"><div><span>抽出レース</span><b>'+a.length+'レース</b></div><div><span>結果確定</span><b>'+checked.length+'レース</b></div><div><span>的中</span><b>'+hits.length+'レース</b></div><div><span>的中率</span><b>'+(checked.length?(hits.length/checked.length*100).toFixed(1)+'%':'—')+'</b></div><div><span>検証投資</span><b>'+investment.toLocaleString('ja-JP')+'円</b></div><div><span>払戻</span><b>'+returned.toLocaleString('ja-JP')+'円</b></div><div><span>回収率</span><b>'+(investment?(returned/investment*100).toFixed(1)+'%':'—')+'</b></div></div></article>');
   }
   summary.innerHTML=cards.join('');
   const esc=v=>escapeHtml(String(v??''));
@@ -2108,8 +2127,8 @@ async function loadRacePatternTrials(){
    const snap=x.pattern_snapshot||{},ranking=Array.isArray(snap.boat_rankings)?snap.boat_rankings:[];
    const hit=new Set(x.hit_combinations||[]);
    const bets=(x.test_bets||[]).map((b,i)=>'<span style="display:inline-block;margin:3px;padding:4px 7px;border-radius:6px;background:'+(hit.has(b)?'#fde2e0':'#eef2f7')+';font-weight:800">'+(i+1)+'. '+esc(b)+'</span>').join('');
-   const scoreLine=ranking.map(b=>b.lane+'号艇 '+b.score+'点（機力 '+(b.motor_score??'—')+'／'+esc(b.motor_trend||'傾向未記録')+'）').join('　');
-   return '<article class="panel" style="margin-top:10px"><b>'+esc(x.venue_name||('場コード '+x.venue_code))+' '+x.race_no+'R｜'+label(x.pattern_type)+'</b><p class="small muted">抽出 '+esc(x.extracted_at)+'／状態 '+esc(x.result_status)+'／スコア差 '+esc(snap.score_gap??'—')+'点</p><p class="small">'+scoreLine+'</p><div>'+bets+'</div><p class="small muted">結果 '+esc(x.actual_order||'未確定')+'／払戻 '+Number(x.returned_yen||0).toLocaleString('ja-JP')+'円</p></article>';
+   const scoreLine=ranking.map(b=>'<div class="pattern-boat"><b>'+b.lane+'号艇</b><strong>'+b.score+'点</strong><span>機力 '+(b.motor_score??'—')+'／'+esc(b.motor_trend||'傾向未記録')+'</span></div>').join('');
+   return '<article class="panel pattern-race-card"><h3>'+esc(x.venue_name||('場コード '+x.venue_code))+' '+x.race_no+'R｜'+label(x.pattern_type)+'</h3><p class="small muted">抽出 '+esc(x.extracted_at)+'／状態 '+esc(x.result_status)+'／スコア差 '+esc(snap.score_gap??'—')+'点</p><div class="pattern-boat-grid">'+scoreLine+'</div><div class="pattern-bets">'+bets+'</div><p class="small muted pattern-result">結果 '+esc(x.actual_order||'未確定')+'／払戻 '+Number(x.returned_yen||0).toLocaleString('ja-JP')+'円</p></article>';
   }).join(''):'<div class="empty">この日の候補はまだありません。「選択日の型を抽出・保存」を押してください。</div>';
   status.textContent=date+'｜45攻撃型 '+list.filter(x=>x.pattern_type==='45_attack').length+'レース／1号艇・4号艇僅差型 '+list.filter(x=>x.pattern_type==='1_4_close').length+'レース。結果更新 '+resultUpdates+'件。通常予想とは別集計です。';
  }catch(e){status.textContent='独立検証の読み込みに失敗：'+(e?.message||String(e));}
