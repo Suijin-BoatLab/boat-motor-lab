@@ -2532,6 +2532,7 @@ function methodTrialMatch(def,boats){
  const score=b=>Number(b?.overallScore??b?.score);
  const fit=b=>Number(b?.courseFit);
  const st=b=>Number(b?.averageSt);
+ const hasNum=v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v));
  const method=(b,course)=>String(b?.attackProfile?.course?.[String(course)]?.dominant_method||b?.attackProfile?.course?.[course]?.dominant_method||b?.attackProfile?.dominant_method||'');
  const valid=n=>by.has(n);
  if(def.key==='logic_3_top'){
@@ -2545,7 +2546,7 @@ function methodTrialMatch(def,boats){
  if(def.key==='pattern_4_start_5_follow'){
   const b4=by.get(4),b5=by.get(5);if(!b4||!b5||!Number.isFinite(st(b4)))return false;
   const sts=boats.map(st).filter(Number.isFinite);
-  return sts.length>=4&&st(b4)===Math.min(...sts)&&['まくり','まくり差し'].includes(method(b4))&&Number.isFinite(Number(b5.motorScore));
+  return sts.length>=4&&st(b4)===Math.min(...sts)&&['まくり','まくり差し'].includes(method(b4,4))&&Number.isFinite(Number(b5.motorScore));
  }
  if(def.key==='pattern_4_start_fast_motor1'){
   const b4=by.get(4),b1=by.get(1);if(!b4||!b1)return false;
@@ -2577,8 +2578,8 @@ function methodTrialMatch(def,boats){
    {key:'exhibitionTime',value:b3.exhibitionTime,lower:true}
   ];
   const standout=metrics.some(m=>{
-   const v=Number(m.value);if(!Number.isFinite(v))return false;
-   const values=boats.map(x=>Number(x[m.key])).filter(Number.isFinite);
+   const v=Number(m.value);if(!hasNum(m.value))return false;
+   const values=boats.map(x=>x[m.key]).filter(hasNum).map(Number);
    if(values.length<4)return false;
    const best=m.lower?Math.min(...values):Math.max(...values);
    return v===best;
@@ -2632,6 +2633,28 @@ async function extractPredictionMethodTrials(){
     }
    }catch(e){historyError=e?.message||String(e);}
   }
+
+  // 公式出走JSONから通常の展示タイムを全場分取得（BOATCAST非対応場も含む）。
+  const previewByRace=new Map();let previewRaceCount=0,previewLaneCount=0,previewError='';
+  try{
+   const compact=date.replaceAll('-','');
+   const response=await fetch('https://boatraceopenapi.github.io/api/v1/'+date.slice(0,4)+'/'+compact+'.json',{cache:'no-store'});
+   if(!response.ok)throw new Error('公式出走データ HTTP '+response.status);
+   const official=await response.json(),stadiums=official?.programs?.stadiums||{};
+   for(const [venueCode,stadium] of Object.entries(stadiums)){
+    for(const [raceNo,race] of Object.entries(stadium?.races||{})){
+     const racers=race?.preview?.racers||{},laneMap=new Map();
+     for(let lane=1;lane<=6;lane++){
+      const p=racers[String(lane)]||{};
+      if(p.exhibition_time!==null&&p.exhibition_time!==undefined&&p.exhibition_time!==''){
+       laneMap.set(lane,{exhibition_time:p.exhibition_time,start_timing:p.start_timing??null});
+       previewLaneCount++;
+      }
+     }
+     if(laneMap.size){previewByRace.set(Number(venueCode)+'|'+Number(raceNo),laneMap);previewRaceCount++;}
+    }
+   }
+  }catch(e){previewError=e?.message||String(e);}
 
   // BOATCASTのオリジナル展示を未取得レースだけ収集。Edge Functionは既存の非NULL値を保持して補完する。
   let exhibitionRows=[],exhibitionError='',collectorSaved=0,collectorNotPublished=0,collectorNoData=0,collectorUnsupported=0,collectorErrors=0,collectorChecked=0;
@@ -2702,7 +2725,7 @@ async function extractPredictionMethodTrials(){
    const boats=rawBoats.map(b=>{
     const raw=b.raw_inputs||{},breakdown=Array.isArray(b.score_breakdown)?b.score_breakdown:[];
     const courseComponent=breakdown.find(x=>String(x.component||'').includes('コース適性'));
-    const ex=exMap.get(Number(b.lane));
+    const ex=exMap.get(Number(b.lane)),preview=previewByRace.get(Number(race.venue_code)+'|'+Number(race.race_no))?.get(Number(b.lane));
     const name=String(b.name||b.racer_name||'').trim(),hist=historyByName.get(name)||{};
     const courseStats={};
     for(let course=1;course<=6;course++){
@@ -2717,7 +2740,7 @@ async function extractPredictionMethodTrials(){
      averageSt:Number(b.averageSt??b.average_st??raw.start_st),
      courseFit:Number(b.courseFit??raw.course_fit_delta??courseComponent?.score),
      attackProfile:{...(b.attackProfile||{}),course:courseStats},
-     exhibitionTime:ex?.exhibition_time??b.exhibitionTime,
+     exhibitionTime:ex?.exhibition_time??preview?.exhibition_time??b.exhibitionTime,
      straightTime:ex?.straight_time??b.straightTime,
      turnTime:ex?.turn_time??b.turnTime,
      lapTime:ex?.lap_time??b.lapTime,
@@ -2728,7 +2751,7 @@ async function extractPredictionMethodTrials(){
    counts.usable++;
    const hasEarly=boats.every(b=>isNum(b.overallScore)&&isNum(b.averageSt));
    if(hasEarly)counts.earlyReady++;
-   const hasExhibition=boats.every(b=>isNum(b.exhibitionTime));
+   const hasExhibition=boats.every(b=>isNum(b.exhibitionTime)&&Number(b.exhibitionTime)>0);
    if(hasExhibition)counts.exhibitionReady++;else counts.exhibitionMissing++;
    if(boats.some(b=>!historyByName.has(b.name)))counts.historyMissing++;
 
@@ -2737,7 +2760,7 @@ async function extractPredictionMethodTrials(){
     if(!hasEarly)continue;
     // Pattern ⑥ can be evaluated from early metrics when they already identify a standout;
     // otherwise defer its decision until exhibition/straight/turn measurements arrive.
-    if(def.key==='pattern_35_branch'&&!boats.some(b=>isNum(b.exhibitionTime)||isNum(b.straightTime)||isNum(b.turnTime))){
+    if(def.key==='pattern_35_branch'&&!boats.some(b=>(isNum(b.exhibitionTime)&&Number(b.exhibitionTime)>0)||isNum(b.straightTime)||isNum(b.turnTime))){
      const b3=boats.find(b=>b.lane===3);
      const earlyStandout=['averageSt','courseFit'].some(key=>{
       const v=Number(b3?.[key]),values=boats.map(x=>Number(x[key])).filter(isNum);
@@ -2769,7 +2792,7 @@ async function extractPredictionMethodTrials(){
   }
   const notReady=Math.max(0,races.length-counts.usable),sampleOnlyDefinitions=methodTrialDefinitions.filter(d=>d.sampleOnly).length;
   const matchedText=Object.entries(matchedByDefinition).map(([key,n])=>{const def=methodTrialDefinitions.find(x=>x.key===key);return (def?.name||key)+' '+n+'R';}).join('／')||'新規該当なし';
-  if(diag)diag.textContent='データ状況｜初回予想 '+races.length+'R／6艇評価データ '+counts.usable+'R／平均ST・評価データ '+counts.earlyReady+'R／過去決まり手履歴 '+historyRows+'件'+(historyError?'（履歴取得エラー：'+historyError+'）':'')+'／展示収集 '+uniqueTargets.length+'R確認・保存 '+collectorSaved+'R・未掲載 '+collectorNotPublished+'R・データなし '+collectorNoData+'R・非対応 '+collectorUnsupported+'R・エラー '+collectorErrors+'R／当日展示 '+exhibitionRows.length+'艇分・展示タイム6艇完備 '+counts.exhibitionReady+'R'+(exhibitionError?'（展示取得エラー：'+exhibitionError+'）':'')+'。6艇評価データ不足 '+notReady+'R、選手履歴不足 '+counts.historyMissing+'R、展示待ち判定 '+counts.exhibitionWait+'件、条件不一致 '+counts.conditionMiss+'件。新規条件一致：'+matchedText+'。参考登録のみ '+sampleOnlyDefinitions+'定義（買い目未設定・自動抽出対象外）。';
+  if(diag)diag.textContent='データ状況｜初回予想 '+races.length+'R／6艇評価データ '+counts.usable+'R／平均ST・評価データ '+counts.earlyReady+'R／過去決まり手履歴 '+historyRows+'件'+(historyError?'（履歴取得エラー：'+historyError+'）':'')+'／展示収集 '+uniqueTargets.length+'R確認・保存 '+collectorSaved+'R・未掲載 '+collectorNotPublished+'R・データなし '+collectorNoData+'R・非対応 '+collectorUnsupported+'R・エラー '+collectorErrors+'R／公式展示タイム '+previewLaneCount+'艇分・6艇確認 '+previewRaceCount+'R'+(previewError?'（公式展示取得エラー：'+previewError+'）':'')+'／BOATCAST展示 '+exhibitionRows.length+'艇分・保存 '+collectorSaved+'R・未掲載 '+collectorNotPublished+'R・非対応 '+collectorUnsupported+'R'+(exhibitionError?'（取得エラー：'+exhibitionError+'）':'')+'。展示タイム6艇完備 '+counts.exhibitionReady+'R。6艇評価データ不足 '+notReady+'R、選手履歴不足 '+counts.historyMissing+'R、展示待ち判定 '+counts.exhibitionWait+'件、条件不一致 '+counts.conditionMiss+'件。新規条件一致：'+matchedText+'。参考登録のみ '+sampleOnlyDefinitions+'定義（買い目未設定・自動抽出対象外）。';
   status.textContent=date+'｜新規候補 '+rows.length+'件を抽出・保存しました。既存候補は保持しています。';
   await loadPredictionMethodTrials();
  }catch(e){
