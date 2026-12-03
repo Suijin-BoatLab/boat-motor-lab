@@ -2246,7 +2246,7 @@ async function loadMainPredictionCumulative(){
   status.textContent='2026/12/02以降｜全レース初回予想 '+values.races+'件を集計。独立パターン・ロジック検証の成績は含みません。';
 
   if(dailyBox&&dailyStatus){
-   const dates=[...new Set(active.map(x=>String(x.race_date||'')).filter(x=>/^\\d{4}-\\d{2}-\\d{2}$/.test(x)))].sort().reverse();
+   const dates=[...new Set(active.map(x=>String(x.race_date||'')).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x)))].sort().reverse();
    if(!dates.length){
     dailyBox.innerHTML='<div class="empty">日別成績はまだありません。</div>';
     dailyStatus.textContent='集計対象の初回予想データがありません。';
