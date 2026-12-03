@@ -5948,7 +5948,7 @@ async function loadRaceMotors(){
   const outsideScenarios=scenarioRows.filter(x=>String(x.id||"").startsWith("outside_attack_"));
   const boatRankings=boats.map(b=>({lane:Number(b.lane),name:b.racer?.name??null,score:scores.get(Number(b.lane))??null,motor_score:motorScores.get(Number(b.lane))??null,motor_trend:b.motor_signal?.trend??"判定保留"})).filter(x=>x.score!==null).sort((a,b)=>b.score-a.score);
   // A/B候補のみ、保存済みの選手評価・展開候補から検証用3連単10点を組み立てる。
-  const buildHybridTrialBets=(priority,rankings,scenarios,selectedA)=>{
+  const buildHybridTrialBets=(rankings,scenarios)=>{
    if(!Array.isArray(rankings)||rankings.length<3)return [];
    const score=new Map(rankings.map(x=>[Number(x.lane),Number(x.score)||0]));
    const lanes=[...score.keys()].filter(x=>Number.isInteger(x)&&x>=1&&x<=6),combos=[];
@@ -5965,7 +5965,7 @@ async function loadRaceMotors(){
    combos.sort((a,b)=>b.score-a.score||a.combo.localeCompare(b.combo));
    return combos.slice(0,10).map(x=>x.combo);
   };
-  const hybridTrialBets=buildHybridTrialBets(priorityType,boatRankings,scenarioRows,aBestScenario);
+  const hybridTrialBets=buildHybridTrialBets(boatRankings,scenarioRows);
    if(predictionTrialCapture){const appStore=readPredictionStore(APP_PREDICTIONS_KEY),appVenue=homeVenue,appRaceNo=Number(homeRace),appKey=predictionRaceKey(date,appVenue,appRaceNo);appStore[appKey]={date,venue:appVenue,raceNo:appRaceNo,rankings:boatRankings.map(x=>({lane:x.lane,score:x.score})),generatedAt:new Date().toISOString()};try{localStorage.setItem(APP_PREDICTIONS_KEY,JSON.stringify(appStore));}catch(e){console.warn('App prediction snapshot save failed',e);}if(typeof renderUserPredictionComparison==='function')renderUserPredictionComparison();}
   const hybridTrialPanel='<section class="card" style="margin-top:14px;padding:14px"><h3 style="margin:0 0 8px">通常予想｜全艇総合評価</h3><div class="home-sub">6艇の総合評価・選手傾向・モーター評価をもとに、通常の買い目候補を生成します。</div>'+(boatRankings.length?'<div class="home-sub"><b>総合評価順位：</b>'+boatRankings.map((x,i)=>(i+1)+'位 '+x.lane+'号艇 '+x.score+'点').join(' ／ ')+'</div>':'<div class="home-sub">総合評価の比較データ不足。買い目生成を保留します。</div>')+'<div class="home-sub">通常予想買い目：'+hybridTrialBets.length+'点（各100円換算）。オッズによる自動除外は行いません。</div><div id="hybridTrialSaveStatus" class="small muted" style="margin-top:6px">初回予想を保存中…</div></section>'
   if(predictionTrialCapture){
