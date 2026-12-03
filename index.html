@@ -2489,8 +2489,8 @@ async function loadVenueBiasAnalysis(){
  const today=localDate();
  let from='';
  if(period.value==='recent90'){const d=new Date(today+'T00:00:00');d.setDate(d.getDate()-89);from=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);}
- else if(period.value==='first_half) from=today.slice(0,4)+'-05-01';
- else if(period.value==='second_half) from=today.slice(0,4)+'-11-01';
+ else if(period.value==='first_half') from=today.slice(0,4)+'-05-01';
+ else if(period.value==='second_half') from=today.slice(0,4)+'-11-01';
  else from=today.slice(0,4)+'-01-01';
  let to=today;
  if(period.value==='first_half')to=today.slice(0,4)+'-10-31';
