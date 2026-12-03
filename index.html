@@ -1553,6 +1553,18 @@ button{font-weight:700}
  </div>
  <div class="panel" id="racePatternTrialPanel">
   <h2>独立検証｜狙い目パターン</h2>
+
+  <div class="hole-cumulative-panel" id="racePatternCumulativePanel">
+   <h3>狙い目パターン｜通算成績</h3>
+   <p class="small muted">2026/12/03以降に独立保存した狙い目パターンの累計。日付を切り替えても通算値は変わりません。</p>
+   <div id="racePatternCumulative" class="hole-cumulative-grid">
+    <div class="hole-cumulative-card"><span>総購入数</span><b>読み込み中</b><small>検証買い目数</small></div>
+    <div class="hole-cumulative-card"><span>総的中金額</span><b>—</b><small>累計払戻額</small></div>
+    <div class="hole-cumulative-card"><span>的中率</span><b>—</b><small>結果確定レース中</small></div>
+    <div class="hole-cumulative-card"><span>回収率</span><b>—</b><small>払戻額 ÷ 検証投資額</small></div>
+   </div>
+   <p class="small muted" id="racePatternCumulativeStatus" aria-live="polite">今日からの累計を読み込んでいます。</p>
+  </div>
   <p class="small muted">通常予想とは別枠で、保存済み初回スコアから候補を抽出します。抽出時点の6艇評価・モーター評価・傾向を固定保存し、後から通常予想や購入金額には加算しません。</p>
   <div class="actions"><button class="btn primary" id="racePatternExtract" type="button">選択日の型を抽出・保存</button><button class="btn secondary" id="racePatternReload" type="button">検証結果を更新</button></div>
   <p class="small muted" id="racePatternStatus" aria-live="polite">ログイン後に抽出できます。</p>
@@ -2176,8 +2188,42 @@ async function loadHoleValidationCumulative(){
  }catch(e){status.textContent='累計成績の読み込みに失敗：'+(e?.message||String(e));}
 }
 
+
+async function loadRacePatternCumulative(){
+ const box=$('racePatternCumulative'),status=$('racePatternCumulativeStatus');
+ if(!box||!status)return;
+ if(!cloudClient||!cloudUser){status.textContent='累計成績を見るにはログインしてください。';return;}
+ try{
+  const all=[];let offset=0,batchSize=1000;
+  while(true){
+   const {data,error}=await cloudClient.from('race_pattern_trials')
+    .select('race_date,test_bets,result_status,hit_combinations,investment_yen,returned_yen,unit_stake_yen')
+    .eq('user_id',cloudUser.id).gte('race_date','2026-12-03')
+    .order('race_date').range(offset,offset+batchSize-1);
+   if(error)throw error;
+   const page=data||[];all.push(...page);
+   if(page.length<batchSize)break;
+   offset+=batchSize;
+  }
+  const bets=all.reduce((n,x)=>n+(Array.isArray(x.test_bets)?x.test_bets.length:0),0);
+  const checked=all.filter(x=>x.result_status==='checked');
+  const hits=checked.filter(x=>Array.isArray(x.hit_combinations)&&x.hit_combinations.length>0);
+  const investment=all.reduce((n,x)=>n+Number(x.investment_yen??((x.test_bets||[]).length*Number(x.unit_stake_yen||100))),0);
+  const returned=all.reduce((n,x)=>n+Number(x.returned_yen||0),0);
+  const values=[
+   ['総購入数',bets.toLocaleString('ja-JP')+'点','検証買い目数'],
+   ['総的中金額',returned.toLocaleString('ja-JP')+'円','累計払戻額'],
+   ['的中率',checked.length?(hits.length/checked.length*100).toFixed(1)+'%':'—','的中 '+hits.length+'R ／ 結果確定 '+checked.length+'R'],
+   ['回収率',investment?(returned/investment*100).toFixed(1)+'%':'—','検証投資 '+investment.toLocaleString('ja-JP')+'円']
+  ];
+  box.innerHTML=values.map(v=>'<div class="hole-cumulative-card"><span>'+v[0]+'</span><b>'+v[1]+'</b><small>'+v[2]+'</small></div>').join('');
+  status.textContent='2026/12/03以降｜'+all.length+'レース分の独立検証を集計（45攻撃型・1号艇／4号艇僅差型）。';
+ }catch(e){status.textContent='狙い目パターン累計の読み込みに失敗：'+(e?.message||String(e));}
+}
+
 async function loadRacePatternTrials(){
   loadHoleValidationCumulative();
+  loadRacePatternCumulative();
  const date=$('todayTestDateFilter')?.value||$('homeDate')?.value||new Date().toLocaleDateString('sv-SE');
  const status=$('racePatternStatus'),summary=$('racePatternSummary'),rowsBox=$('racePatternRows');
  if(!status||!summary||!rowsBox)return;
