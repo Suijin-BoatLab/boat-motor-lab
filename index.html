@@ -1932,9 +1932,10 @@ $('racerMasterReg')?.addEventListener('keydown',e=>{if(e.key==='Enter')loadRacer
 let autoPredictionRunning=false;
 function buildStoredHybridBets(trial){
  const priority=trial?.priority_type,rankings=Array.isArray(trial?.boat_rankings)?trial.boat_rankings:[],snapshot=trial?.scenario_snapshot||{};
- if(!["A","B","AB"].includes(priority)||rankings.length<3)return [];
+ if(!["A","B","AB","INSIDE"].includes(priority)||rankings.length<3)return [];
  const score=new Map(rankings.map(x=>[Number(x.lane),Number(x.score)||0])),firstLanes=new Set();
  const selected=snapshot.selected_a_scenario;
+ if(priority==="INSIDE")firstLanes.add(1);
  if(priority==="A"||priority==="AB"){(selected?.candidate_lanes||[]).forEach(x=>firstLanes.add(Number(x)));if(selected?.lane)firstLanes.add(Number(selected.lane));}
  if(priority==="B"||priority==="AB")firstLanes.add(1);
  const scenarios=Array.isArray(snapshot.scenarios)?snapshot.scenarios:[];
@@ -1947,9 +1948,9 @@ function buildStoredHybridBets(trial){
    if((sc.best_trios||[]).some(x=>Number(x.second_lane)===b&&Number(x.third_lane)===c))value+=12;
   }combos.push({combo:a+"-"+b+"-"+c,score:value});
  }}}
- combos.sort((a,b)=>b.score-a.score||a.combo.localeCompare(b.combo));const chosen=[],counts=new Map();
- for(const x of combos){if(chosen.length>=10)break;const a=Number(x.combo[0]);if((counts.get(a)||0)>=6)continue;chosen.push(x.combo);counts.set(a,(counts.get(a)||0)+1);}
- for(const x of combos){if(chosen.length>=10)break;if(!chosen.includes(x.combo))chosen.push(x.combo);}
+ combos.sort((a,b)=>b.score-a.score||a.combo.localeCompare(b.combo));const target=priority==="INSIDE"?6:10,chosen=[],counts=new Map();
+ for(const x of combos){if(chosen.length>=target)break;const a=Number(x.combo[0]);if((counts.get(a)||0)>=6)continue;chosen.push(x.combo);counts.set(a,(counts.get(a)||0)+1);}
+ for(const x of combos){if(chosen.length>=target)break;if(!chosen.includes(x.combo))chosen.push(x.combo);}
  return chosen;
 }
 const autoPredictionSleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -5989,6 +5990,11 @@ async function loadRaceMotors(){
   const aMaterialScore=aBestScenario?.score??0;
   const insideScenario=scenarioRows.find(x=>x.id==="inside_escape");
   const insideComposite=scores.get(1),insideMotor=motorScores.get(1);
+  const insideCourseData=boats.find(x=>Number(x.lane)===1)?.racer?.course_performance?.["1"]||{};
+  const insideCourseWinRate=insideCourseData.win_rate==null?null:Number(insideCourseData.win_rate);
+  const insideCourseFit=String(insideScenario?.course_fit||"データ不足");
+  const insideEscapeStrong=insideCourseWinRate!==null&&insideCourseWinRate>=60&&insideCourseFit==="コース相性は高め";
+  const insideEscapeAssessment={course_one_win_rate:insideCourseWinRate,course_one_starts:Number(insideCourseData.starts||0),course_fit:insideCourseFit,threshold_win_rate:60,classified_as_strong:insideEscapeStrong,rule:"1コース1着率60%以上 かつ コース相性が高め"};
   let bMaterialScore=0;const bReasons=[];
   if(insideScenario){
    const fit=String(insideScenario.course_fit||"");
@@ -6008,13 +6014,14 @@ async function loadRaceMotors(){
   const aEligible=!!aBestScenario&&aBestScenario.complete&&aMaterialScore>=60;
   const bEligible=!!insideScenario&&String(insideScenario.course_fit||"")==="コース相性は高め"&&Number(insideScenario.start_sample_count)>=5&&(insideComposite!=null||insideMotor!=null)&&bMaterialScore>=60;
   const anyEvidence=!!insideScenario||outsideScenarios.length>0;
-  const priorityType=aEligible&&bEligible?(Math.abs(aMaterialScore-bMaterialScore)<=8?"AB":aMaterialScore>bMaterialScore?"A":"B"):aEligible?"A":bEligible?"B":anyEvidence?"HOLD":"SKIP";
+  const priorityType=insideEscapeStrong?"INSIDE":aEligible?"A":anyEvidence?"HOLD":"SKIP";
   const boatRankings=boats.map(b=>({lane:Number(b.lane),name:b.racer?.name??null,score:scores.get(Number(b.lane))??null,motor_score:motorScores.get(Number(b.lane))??null,motor_trend:b.motor_signal?.trend??"判定保留"})).filter(x=>x.score!==null).sort((a,b)=>b.score-a.score);
   // A/B候補のみ、保存済みの選手評価・展開候補から検証用3連単10点を組み立てる。
   const buildHybridTrialBets=(priority,rankings,scenarios,selectedA)=>{
-   if(!["A","B","AB"].includes(priority)||!Array.isArray(rankings)||rankings.length<3)return [];
+   if(!["A","B","AB","INSIDE"].includes(priority)||!Array.isArray(rankings)||rankings.length<3)return [];
    const score=new Map(rankings.map(x=>[Number(x.lane),Number(x.score)||0]));
    const firstLanes=new Set();
+   if(priority==="INSIDE")firstLanes.add(1);
    if(priority==="A"||priority==="AB"){
     const a=selectedA?.scenario||selectedA;
     (a?.candidate_lanes||[]).forEach(x=>firstLanes.add(Number(x)));
@@ -6039,20 +6046,20 @@ async function loadRaceMotors(){
     }
    }
    combos.sort((a,b)=>b.score-a.score||a.combo.localeCompare(b.combo));
-   const chosen=[],firstCount=new Map();
-   for(const x of combos){if(chosen.length>=10)break;const first=Number(x.combo[0]);if((firstCount.get(first)||0)>=6)continue;chosen.push(x.combo);firstCount.set(first,(firstCount.get(first)||0)+1);}
-   for(const x of combos){if(chosen.length>=10)break;if(!chosen.includes(x.combo))chosen.push(x.combo);}
+   const target=priority==="INSIDE"?6:10,chosen=[],firstCount=new Map();
+   for(const x of combos){if(chosen.length>=target)break;const first=Number(x.combo[0]);if((firstCount.get(first)||0)>=6)continue;chosen.push(x.combo);firstCount.set(first,(firstCount.get(first)||0)+1);}
+   for(const x of combos){if(chosen.length>=target)break;if(!chosen.includes(x.combo))chosen.push(x.combo);}
    return chosen;
   };
   const hybridTrialBets=buildHybridTrialBets(priorityType,boatRankings,scenarioRows,aBestScenario);
    if(predictionTrialCapture){const appStore=readPredictionStore(APP_PREDICTIONS_KEY),appVenue=homeVenue,appRaceNo=Number(homeRace),appKey=predictionRaceKey(date,appVenue,appRaceNo);appStore[appKey]={date,venue:appVenue,raceNo:appRaceNo,rankings:boatRankings.map(x=>({lane:x.lane,score:x.score})),generatedAt:new Date().toISOString()};try{localStorage.setItem(APP_PREDICTIONS_KEY,JSON.stringify(appStore));}catch(e){console.warn('App prediction snapshot save failed',e);}if(typeof renderUserPredictionComparison==='function')renderUserPredictionComparison();}
-  const hybridTrialPanel='<section class="card" style="margin-top:14px;padding:14px"><h3 style="margin:0 0 8px">A・Bハイブリッド試験判定 v0.2</h3><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px"><div><div class="small muted">A 一撃型・材料点</div><b style="font-size:22px;color:#e05b55">'+aMaterialScore+'</b><div class="small muted">'+(aEligible?'候補採用':'条件未達・保留')+'</div></div><div><div class="small muted">B 中穴型・材料点</div><b style="font-size:22px;color:#15966b">'+bMaterialScore+'</b><div class="small muted">'+(bEligible?'候補採用':'条件未達・保留')+'</div></div><div><div class="small muted">優先判定</div><b style="font-size:20px">'+(priorityType==="SKIP"?"候補データなし":priorityType==="HOLD"?"判定保留":priorityType==="AB"?"A・B両候補":priorityType+"優先")+'</b></div></div><div class="home-sub" style="margin-top:8px"><b>Aの根拠：</b>'+(aBestScenario?aBestScenario.scenario.title+'／'+(aBestScenario.reasons.join('・')||'加点根拠なし'):'該当する攻めシナリオなし')+'</div><div class="home-sub"><b>Bの根拠：</b>'+(bReasons.join('・')||'加点根拠なし')+'</div><div class="home-sub">採用条件：Aは決まり手3勝以上・コース適性・ST・機力比較が揃うこと。Bは1コース適性「高め」・ST5件以上・選手またはモーター評価があること。60点未満または必須材料不足は見送り／保留。A/B各50%は検証用の仮配分で、勝率・期待回収率ではありません。</div><div id="hybridTrialSaveStatus" class="small muted" style="margin-top:6px">試験記録を保存中…</div>'+(boatRankings.length?'<div class="home-sub"><b>既存総合評価順位：</b>'+boatRankings.map((x,i)=>(i+1)+'位 '+x.lane+'号艇 '+x.score+'点').join(' ／ ')+'</div>':'<div class="home-sub">総合評価の比較データ不足。順位判定は保留。</div>')+'</section>'
+  const hybridTrialPanel='<section class="card" style="margin-top:14px;padding:14px"><h3 style="margin:0 0 8px">レース別予想モード v0.3</h3><div class="home-sub"><b>イン逃げ判定：</b>1コース1着率 '+(insideCourseWinRate===null?'データ不足':insideCourseWinRate.toFixed(1)+'%')+'／コース相性 '+safe(insideCourseFit)+'｜'+(insideEscapeStrong?'イン逃げ濃厚・6点':'イン逃げ濃厚条件外')+'</div><h3 style="margin:0 0 8px">A・Bハイブリッド試験判定</h3><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px"><div><div class="small muted">A 一撃型・材料点</div><b style="font-size:22px;color:#e05b55">'+aMaterialScore+'</b><div class="small muted">'+(aEligible?'候補採用':'条件未達・保留')+'</div></div><div><div class="small muted">B 中穴型・材料点</div><b style="font-size:22px;color:#15966b">'+bMaterialScore+'</b><div class="small muted">'+(bEligible?'候補採用':'条件未達・保留')+'</div></div><div><div class="small muted">優先判定</div><b style="font-size:20px">'+(priorityType==="SKIP"?"候補データなし":priorityType==="HOLD"?"判定保留":priorityType==="AB"?"A・B両候補":priorityType+"優先")+'</b></div></div><div class="home-sub" style="margin-top:8px"><b>Aの根拠：</b>'+(aBestScenario?aBestScenario.scenario.title+'／'+(aBestScenario.reasons.join('・')||'加点根拠なし'):'該当する攻めシナリオなし')+'</div><div class="home-sub"><b>Bの根拠：</b>'+(bReasons.join('・')||'加点根拠なし')+'</div><div class="home-sub">採用条件：Aは決まり手3勝以上・コース適性・ST・機力比較が揃うこと。Bは1コース適性「高め」・ST5件以上・選手またはモーター評価があること。60点未満または必須材料不足は見送り／保留。A/B各50%は検証用の仮配分で、勝率・期待回収率ではありません。</div><div id="hybridTrialSaveStatus" class="small muted" style="margin-top:6px">試験記録を保存中…</div>'+(boatRankings.length?'<div class="home-sub"><b>既存総合評価順位：</b>'+boatRankings.map((x,i)=>(i+1)+'位 '+x.lane+'号艇 '+x.score+'点').join(' ／ ')+'</div>':'<div class="home-sub">総合評価の比較データ不足。順位判定は保留。</div>')+'</section>'
   if(predictionTrialCapture){
    $('raceMotorCards').insertAdjacentHTML('beforeend',hybridTrialPanel);
    if(!cloudClient||!cloudUser){const saveLabel=$('hybridTrialSaveStatus');if(saveLabel)saveLabel.textContent='クラウド保存なし：3日間の記録にはログインが必要です。';}
   }
   if(predictionTrialCapture&&cloudClient&&cloudUser){
-   const trialPayload={user_id:cloudUser.id,race_date:date,venue_code:code,venue_name:homeVenue,race_no:homeRace,engine_version:"hybrid_trial_v0.2",priority_type:priorityType,a_material_score:aMaterialScore,b_material_score:bMaterialScore,boat_rankings:boatRankings,scenario_snapshot:{summary:scenarioData.summary??null,scenarios:scenarioRows,selected_a_scenario:aBestScenario?.scenario??null,a_evaluations:aScenarioEvaluations.map(x=>({lane:x.scenario.lane??x.scenario.candidate_lanes?.[0]??null,title:x.scenario.title,score:x.score,complete:x.complete,reasons:x.reasons})),b_reasons:bReasons,eligibility:{A:aEligible,B:bEligible,priority:priorityType}},input_snapshot:{a_candidate_lane:Number(aBestScenario?.scenario?.candidate_lanes?.[0])||null,generated_at:new Date().toISOString(),source:data.source??null,wind_direction:env.wind_direction??null,wind_speed:env.wind_speed??null,wave_height:env.wave_height??null,entry_prediction:env.entry_prediction??null,allocation_baseline:{A:50,B:50},score_note:"v0.2の材料点。勝率・期待値ではない。必須材料不足は候補採用しない。"},bet_combinations:hybridTrialBets,unit_stake_yen:100,investment_yen:hybridTrialBets.length*100,forecast_snapshot:{engine_version:"hybrid_trial_v0.2",generated_at:new Date().toISOString(),bet_strategy:"A/B候補の評価順位と展開候補を用いた検証用3連単10点",bet_combinations:hybridTrialBets},outcome_status:"pending"};
+   const trialPayload={user_id:cloudUser.id,race_date:date,venue_code:code,venue_name:homeVenue,race_no:homeRace,engine_version:"hybrid_trial_v0.3",priority_type:priorityType,a_material_score:aMaterialScore,b_material_score:bMaterialScore,boat_rankings:boatRankings,scenario_snapshot:{summary:scenarioData.summary??null,scenarios:scenarioRows,selected_a_scenario:aBestScenario?.scenario??null,a_evaluations:aScenarioEvaluations.map(x=>({lane:x.scenario.lane??x.scenario.candidate_lanes?.[0]??null,title:x.scenario.title,score:x.score,complete:x.complete,reasons:x.reasons})),b_reasons:bReasons,eligibility:{A:aEligible,B:bEligible,priority:priorityType}},input_snapshot:{a_candidate_lane:Number(aBestScenario?.scenario?.candidate_lanes?.[0])||null,inside_escape_assessment:insideEscapeAssessment,generated_at:new Date().toISOString(),source:data.source??null,wind_direction:env.wind_direction??null,wind_speed:env.wind_speed??null,wave_height:env.wave_height??null,entry_prediction:env.entry_prediction??null,allocation_baseline:{A:50,B:50},score_note:"v0.3のモード判定。イン逃げ濃厚は1コース1着率60%以上かつコース相性高めで6点。攻め材料が揃う場合は穴目10点。"},bet_combinations:hybridTrialBets,unit_stake_yen:100,investment_yen:hybridTrialBets.length*100,forecast_snapshot:{engine_version:"hybrid_trial_v0.3",generated_at:new Date().toISOString(),bet_strategy:priorityType==="INSIDE"?"イン逃げ濃厚・1号艇1着固定6点":priorityType==="A"?"穴狙い・攻め候補1着中心10点":"材料不足・買い目保留",bet_combinations:hybridTrialBets},outcome_status:"pending"};
    const {data:existingTrial,error:existingTrialError}=await cloudClient.from("race_prediction_trials").select("id,bet_combinations,created_at,priority_type,a_material_score,b_material_score,engine_version").eq("user_id",cloudUser.id).eq("race_date",date).eq("venue_code",code).eq("race_no",homeRace).eq("engine_version","hybrid_trial_v0.2").maybeSingle();
    let trialSaveError=existingTrialError||null,trialSaved=false;
    if(!trialSaveError&&!existingTrial){const {error}=await cloudClient.from("race_prediction_trials").insert(trialPayload);trialSaveError=error;trialSaved=!error;}
