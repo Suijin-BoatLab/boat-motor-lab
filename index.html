@@ -1246,6 +1246,21 @@ button{font-weight:700}
 .hole-cumulative-card small{display:block;margin-top:5px;color:var(--muted);font-size:11px}
 @media(max-width:600px){.hole-cumulative-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.hole-cumulative-card{padding:13px 11px}.hole-cumulative-card b{font-size:23px}}
 
+/* 本命予想：日別成績と日付時点の累計を並べて比較 */
+.main-daily-date{margin:16px 0 9px;padding:10px 12px;border-radius:10px;background:#edf2fb;color:#263a60;font-weight:900}
+.main-daily-date:first-child{margin-top:0}
+.main-daily-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.main-daily-block{min-width:0;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.main-daily-block h3{margin:0 0 9px;font-size:14px;color:var(--text)}
+.main-daily-block.cumulative{background:#f7f9fc}
+.main-daily-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.main-daily-metric{min-width:0;padding:9px;border:1px solid #e1e7f0;border-radius:9px;background:#fff}
+.main-daily-metric span{display:block;font-size:11px;font-weight:800;color:var(--muted)}
+.main-daily-metric b{display:block;margin-top:4px;font-size:18px;line-height:1.25;overflow-wrap:anywhere;color:var(--text)}
+.main-daily-meta{margin:8px 1px 0;font-size:11px;line-height:1.5;color:var(--muted)}
+@media(max-width:600px){.main-daily-columns{grid-template-columns:minmax(0,1fr);gap:8px}.main-daily-block{padding:11px}.main-daily-metric b{font-size:20px}}
+
+
 @media(max-width:600px){.pattern-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pattern-boat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pattern-bets{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}.pattern-bets span{font-size:12px;padding:7px 1px!important}}
 
 </style>
@@ -1585,6 +1600,12 @@ button{font-weight:700}
    <div class="hole-cumulative-card"><span>回収率</span><b>—</b><small>払戻額 ÷ 初回予想投資額</small></div>
   </div>
   <p class="small muted" id="mainPredictionCumulativeStatus" aria-live="polite">累計データを読み込んでいます。</p>
+ </div>
+ <div class="panel" id="mainPredictionDailyPanel">
+  <h2>本命予想｜日別・日付時点の累計成績</h2>
+  <p class="small muted">日ごとの成績と、その日までの通算成績を並べて表示します。最新日が上に表示され、結果確定に合わせて自動更新されます。</p>
+  <div id="mainPredictionDailyCards"><div class="empty">日別成績を読み込んでいます。</div></div>
+  <p class="small muted" id="mainPredictionDailyStatus" aria-live="polite">日別データを読み込んでいます。</p>
  </div>
  <div class="panel" id="autoPredictionPanel">
   <h2>⚙ 全レース自動予想</h2>
@@ -2181,8 +2202,14 @@ async function loadTodayTestHistory(){
 
 async function loadMainPredictionCumulative(){
  const box=$('mainPredictionCumulative'),status=$('mainPredictionCumulativeStatus');
+ const dailyBox=$('mainPredictionDailyCards'),dailyStatus=$('mainPredictionDailyStatus');
  if(!box||!status)return;
- if(!cloudClient||!cloudUser){status.textContent='累計成績を見るにはログインしてください。';return;}
+ if(!cloudClient||!cloudUser){
+  status.textContent='累計成績を見るにはログインしてください。';
+  if(dailyStatus)dailyStatus.textContent='日別成績を見るにはログインしてください。';
+  if(dailyBox)dailyBox.innerHTML='';
+  return;
+ }
  try{
   const all=[];let offset=0;const batchSize=1000;
   while(true){
@@ -2196,22 +2223,59 @@ async function loadMainPredictionCumulative(){
    offset+=batchSize;
   }
   const active=all.filter(x=>x.result_status!=='cancelled');
-  const checked=active.filter(x=>x.result_status==='checked');
-  const hits=checked.filter(x=>Array.isArray(x.hit_combinations)&&x.hit_combinations.length>0);
-  const totalBets=active.reduce((n,x)=>n+(Array.isArray(x.bet_combinations)?x.bet_combinations.length:0),0);
-  const investment=active.reduce((n,x)=>n+Number(x.investment_yen??((x.bet_combinations||[]).length*Number(x.unit_stake_yen||100))),0);
-  const returned=active.reduce((n,x)=>n+Number(x.returned_yen||0),0);
-  const values=[
-   ['総購入数',totalBets.toLocaleString('ja-JP')+'点','初回予想の買い目数'],
-   ['総的中金額',returned.toLocaleString('ja-JP')+'円','累計払戻額'],
-   ['的中率',checked.length?(hits.length/checked.length*100).toFixed(1)+'%':'—','的中 '+hits.length+'R ／ 結果確定 '+checked.length+'R'],
-   ['回収率',investment?(returned/investment*100).toFixed(1)+'%':'—','初回予想投資 '+investment.toLocaleString('ja-JP')+'円']
+  const summarize=rows=>{
+   const checked=rows.filter(x=>x.result_status==='checked');
+   const hits=checked.filter(x=>Array.isArray(x.hit_combinations)&&x.hit_combinations.length>0);
+   const bets=rows.reduce((n,x)=>n+(Array.isArray(x.bet_combinations)?x.bet_combinations.length:0),0);
+   const investment=rows.reduce((n,x)=>n+Number(x.investment_yen??((x.bet_combinations||[]).length*Number(x.unit_stake_yen||100))),0);
+   const returned=rows.reduce((n,x)=>n+Number(x.returned_yen||0),0);
+   return {races:rows.length,bets,investment,returned,checked:checked.length,hits:hits.length,
+    hitRate:checked.length?hits.length/checked.length*100:null,
+    recovery:investment?returned/investment*100:null};
+  };
+  const money=n=>Number(n||0).toLocaleString('ja-JP')+'円';
+  const rate=n=>n==null?'—':n.toFixed(1)+'%';
+  const values=summarize(active);
+  const cumulativeValues=[
+   ['総購入数',values.bets.toLocaleString('ja-JP')+'点','初回予想の買い目数'],
+   ['総的中金額',money(values.returned),'累計払戻額'],
+   ['的中率',rate(values.hitRate),'的中 '+values.hits+'R ／ 結果確定 '+values.checked+'R'],
+   ['回収率',rate(values.recovery),'初回予想投資 '+money(values.investment)]
   ];
-  box.innerHTML=values.map(v=>'<div class="hole-cumulative-card"><span>'+v[0]+'</span><b>'+v[1]+'</b><small>'+v[2]+'</small></div>').join('');
-  status.textContent='2026/12/02以降｜全レース初回予想 '+active.length+'件を集計。独立パターン・ロジック検証の成績は含みません。';
- }catch(e){status.textContent='本命予想の累計成績を読み込めません：'+(e?.message||String(e));}
-}
+  box.innerHTML=cumulativeValues.map(v=>'<div class="hole-cumulative-card"><span>'+v[0]+'</span><b>'+v[1]+'</b><small>'+v[2]+'</small></div>').join('');
+  status.textContent='2026/12/02以降｜全レース初回予想 '+values.races+'件を集計。独立パターン・ロジック検証の成績は含みません。';
 
+  if(dailyBox&&dailyStatus){
+   const dates=[...new Set(active.map(x=>String(x.race_date||'')).filter(x=>/^\\d{4}-\\d{2}-\\d{2}$/.test(x)))].sort().reverse();
+   if(!dates.length){
+    dailyBox.innerHTML='<div class="empty">日別成績はまだありません。</div>';
+    dailyStatus.textContent='集計対象の初回予想データがありません。';
+   }else{
+    const esc=typeof escapeHtml==='function'?escapeHtml:(v=>String(v).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])));
+    const metricHtml=s=>[
+     ['購入点数',s.bets.toLocaleString('ja-JP')+'点'],
+     ['投資金額',money(s.investment)],
+     ['的中率',rate(s.hitRate)],
+     ['回収率',rate(s.recovery)]
+    ].map(v=>'<div class="main-daily-metric"><span>'+v[0]+'</span><b>'+v[1]+'</b></div>').join('');
+    dailyBox.innerHTML=dates.map(date=>{
+     const dayRows=active.filter(x=>x.race_date===date);
+     const day=summarize(dayRows);
+     const through=summarize(active.filter(x=>x.race_date<=date));
+     const label=date.replace(/-/g,'/');
+     return '<section class="main-daily-entry"><div class="main-daily-date">'+esc(label)+'</div><div class="main-daily-columns">'+
+      '<div class="main-daily-block"><h3>当日成績</h3><div class="main-daily-metrics">'+metricHtml(day)+'</div><p class="main-daily-meta">対象 '+day.races+'R ／ 的中 '+day.hits+'R・結果確定 '+day.checked+'R<br>払戻金額 '+money(day.returned)+'</p></div>'+
+      '<div class="main-daily-block cumulative"><h3>その日までの累計</h3><div class="main-daily-metrics">'+metricHtml(through)+'</div><p class="main-daily-meta">対象 '+through.races+'R ／ 的中 '+through.hits+'R・結果確定 '+through.checked+'R<br>総払戻金額 '+money(through.returned)+'</p></div>'+
+      '</div></section>';
+    }).join('');
+    dailyStatus.textContent='日別 '+dates.length+'日分を表示中。結果未確定レースは的中率の分母から除外し、中止レースは購入・投資・払戻の集計対象外です。';
+   }
+  }
+ }catch(e){
+  status.textContent='本命予想の累計成績を読み込めません：'+(e?.message||String(e));
+  if(dailyStatus)dailyStatus.textContent='日別成績を読み込めません：'+(e?.message||String(e));
+ }
+}
 
 async function loadMainPredictionRaceCards(){
  const box=$('mainPredictionRaceCards'),status=$('mainPredictionRaceListStatus');
