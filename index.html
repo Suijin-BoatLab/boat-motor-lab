@@ -2129,38 +2129,23 @@ async function loadTodayTestHistory(){
   const norm=v=>{const z=String(v??'').replace(/[^1-6]/g,'');return z.length===3?z.split('').join('-'):'';};
   // 画面表示だけを圧縮。保存済みの bet_combinations は一切変更しない。
   const compressBets=source=>{
-   const remaining=new Set((source||[]).map(norm).filter(Boolean));
-   const groups=[];
-   const subsets=(values,required)=>{
-    const out=[];
-    for(let mask=1;mask<64;mask++){
-     const picked=values.filter((_,i)=>mask&(1<<i));
-     if(picked.includes(required))out.push(picked);
-    }
-    return out;
-   };
-   while(remaining.size){
+   const bets=(source||[]).map(norm).filter(Boolean),groups=[];
+   let i=0;
+   while(i<bets.length){
     let best=null;
-    for(const seed of remaining){
-     const digits=seed.split('');
-     const positions=[0,1,2].map(i=>[...new Set([...remaining].map(v=>v[i]))].sort());
-     const choices=positions.map((values,i)=>subsets(values,digits[i]));
-     for(const a of choices[0])for(const b of choices[1])for(const c of choices[2]){
-      const expanded=[];
-      for(const x of a)for(const y of b)for(const z of c){
-       if(x!==y&&x!==z&&y!==z)expanded.push(x+y+z);
-      }
-      const covered=[...new Set(expanded)].filter(v=>remaining.has(v));
-      if(covered.length<2||covered.length!==expanded.length)continue;
-      const fixedPositions=[a,b,c].filter(v=>v.length===1).length;
-      const compactness=a.length+b.length+c.length;
-      if(!best||fixedPositions>best.fixedPositions||(fixedPositions===best.fixedPositions&&covered.length>best.covered.length)||(fixedPositions===best.fixedPositions&&covered.length===best.covered.length&&compactness<best.compactness)){
-       best={covered,pattern:a.join('')+'-'+b.join('')+'-'+c.join(''),compactness,fixedPositions};
-      }
+    for(let j=i+1;j<bets.length;j++){
+     const run=bets.slice(i,j+1),sets=[0,1,2].map(pos=>[...new Set(run.map(v=>v[pos]))]);
+     const expanded=[];
+     for(const a of sets[0])for(const b of sets[1])for(const c of sets[2]){
+      if(a!==b&&a!==c&&b!==c)expanded.push(a+b+c);
+     }
+     const expected=new Set(run),actual=new Set(expanded);
+     if(actual.size===expected.size&&[...actual].every(v=>expected.has(v))){
+      best={end:j,pattern:sets.map(v=>v.join('')).join('-'),covered:run};
      }
     }
-    if(best){groups.push(best);best.covered.forEach(v=>remaining.delete(v));}
-    else{const one=[...remaining].sort()[0];groups.push({covered:[one],pattern:one.split('').join('-')});remaining.delete(one);}
+    if(best){groups.push(best);i=best.end+1;}
+    else{groups.push({pattern:bets[i].split('').join('-'),covered:[bets[i]]});i++;}
    }
    return groups;
   };
