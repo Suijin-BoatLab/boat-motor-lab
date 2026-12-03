@@ -1575,6 +1575,17 @@ button{font-weight:700}
 <section id="mainPrediction" class="hidden">
  <h1>本命予想</h1>
  <p class="muted small">全レースの初回予想を自動作成・保存します。保存済み予想の結果照合は「穴検証」タブで確認できます。</p>
+ <div class="panel" id="mainPredictionCumulativePanel">
+  <h2>本命予想｜累計成績</h2>
+  <p class="small muted">2026/12/02以降の全レース初回予想を集計。日付を切り替えても通算値は変わりません。</p>
+  <div id="mainPredictionCumulative" class="hole-cumulative-grid">
+   <div class="hole-cumulative-card"><span>総購入数</span><b>読み込み中</b><small>初回予想の買い目数</small></div>
+   <div class="hole-cumulative-card"><span>総的中金額</span><b>—</b><small>累計払戻額</small></div>
+   <div class="hole-cumulative-card"><span>的中率</span><b>—</b><small>結果確定レース中</small></div>
+   <div class="hole-cumulative-card"><span>回収率</span><b>—</b><small>払戻額 ÷ 初回予想投資額</small></div>
+  </div>
+  <p class="small muted" id="mainPredictionCumulativeStatus" aria-live="polite">累計データを読み込んでいます。</p>
+ </div>
  <div class="panel" id="autoPredictionPanel">
   <h2>⚙ 全レース自動予想</h2>
   <p class="small muted">選択日の全国開催を確認し、全レースの初回予想を順番に作成・保存します。開発用の現行予想エンジン（ハイブリッド試験 v0.2）で記録します。アプリを開いている間に処理し、途中で閉じた場合は再度開いて再開できます。</p>
@@ -2131,6 +2142,39 @@ async function loadTodayTestHistory(){
 }
 
 
+async function loadMainPredictionCumulative(){
+ const box=$('mainPredictionCumulative'),status=$('mainPredictionCumulativeStatus');
+ if(!box||!status)return;
+ if(!cloudClient||!cloudUser){status.textContent='累計成績を見るにはログインしてください。';return;}
+ try{
+  const all=[];let offset=0;const batchSize=1000;
+  while(true){
+   const {data,error}=await cloudClient.from('race_prediction_trials')
+    .select('race_date,bet_combinations,result_status,hit_combinations,investment_yen,returned_yen,unit_stake_yen')
+    .eq('user_id',cloudUser.id).gte('race_date','2026-12-02')
+    .order('race_date').range(offset,offset+batchSize-1);
+   if(error)throw error;
+   const page=data||[];all.push(...page);
+   if(page.length<batchSize)break;
+   offset+=batchSize;
+  }
+  const active=all.filter(x=>x.result_status!=='cancelled');
+  const checked=active.filter(x=>x.result_status==='checked');
+  const hits=checked.filter(x=>Array.isArray(x.hit_combinations)&&x.hit_combinations.length>0);
+  const totalBets=active.reduce((n,x)=>n+(Array.isArray(x.bet_combinations)?x.bet_combinations.length:0),0);
+  const investment=active.reduce((n,x)=>n+Number(x.investment_yen??((x.bet_combinations||[]).length*Number(x.unit_stake_yen||100))),0);
+  const returned=active.reduce((n,x)=>n+Number(x.returned_yen||0),0);
+  const values=[
+   ['総購入数',totalBets.toLocaleString('ja-JP')+'点','初回予想の買い目数'],
+   ['総的中金額',returned.toLocaleString('ja-JP')+'円','累計払戻額'],
+   ['的中率',checked.length?(hits.length/checked.length*100).toFixed(1)+'%':'—','的中 '+hits.length+'R ／ 結果確定 '+checked.length+'R'],
+   ['回収率',investment?(returned/investment*100).toFixed(1)+'%':'—','初回予想投資 '+investment.toLocaleString('ja-JP')+'円']
+  ];
+  box.innerHTML=values.map(v=>'<div class="hole-cumulative-card"><span>'+v[0]+'</span><b>'+v[1]+'</b><small>'+v[2]+'</small></div>').join('');
+  status.textContent='2026/12/02以降｜全レース初回予想 '+active.length+'件を集計。独立パターン・ロジック検証の成績は含みません。';
+ }catch(e){status.textContent='本命予想の累計成績を読み込めません：'+(e?.message||String(e));}
+}
+
 async function loadHoleValidationCumulative(){
  const box=$('holeValidationCumulative'),status=$('holeValidationCumulativeStatus');
  if(!box||!status)return;
@@ -2504,11 +2548,11 @@ setInterval(()=>{
  if((!onMain&&!onHole)||todayTestAutoRefreshBusy||!cloudClient||!cloudUser)return;
  todayTestAutoRefreshBusy=true;
  const tasks=[];
- if(onMain)tasks.push(loadAutoPredictionQueue());
+ if(onMain)tasks.push(loadMainPredictionCumulative(),loadAutoPredictionQueue());
  if(onHole)tasks.push(loadTodayTestHistory(),loadRacePatternTrials());
  Promise.all(tasks).finally(()=>{todayTestAutoRefreshBusy=false;});
 },60000);
-function showTab(tab){if(tab==='targets')tab='prediction';document.querySelectorAll('main section').forEach(s=>s.classList.toggle('hidden',s.id!==tab));const navTab=(tab==='racecards'?'home':tab==='racePredictionWorkspace'?'prediction':tab);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===navTab));const nav=document.querySelector('header nav'),activeNav=nav?.querySelector('button[data-tab="'+navTab+'"]');if(nav&&activeNav){const targetLeft=Math.max(0,activeNav.offsetLeft-(nav.clientWidth-activeNav.offsetWidth)/2);nav.scrollTo({left:targetLeft,behavior:'smooth'});}if(tab==='history'){renderHistory();loadAutoPredictionHistory();}if(tab==='fHistory')renderFHistory();if(tab==='shobugake')renderShobugake();if(tab==='backtest')loadBacktestRuns();if(tab==='todayTest'){loadTodayTestHistory();loadRacePatternTrials();}if(tab==='mainPrediction'){loadAutoPredictionQueue();}if(tab==='backup')loadRacerMaster();if(tab==='prediction'){renderTargetRaces();if($('methodTrialDate')&&!$('methodTrialDate').value)$('methodTrialDate').value=$('homeDate')?.value||localDate();loadPredictionMethodTrials();}if(tab==='analysis'){renderAnalysis();loadHistoricalMotorHistory();}if(tab==='backup'){$('backupCount').textContent=races.length+'レース';updateBackupStatus();const notice=$('storageRecoveryNotice');if(notice)notice.classList.toggle('hidden',!startupStorageIssue);}saveAppViewState({tab,venue:homeVenue,race:homeRace,date:$('homeDate')?.value||localDate()});window.scrollTo(0,0)}
+function showTab(tab){if(tab==='targets')tab='prediction';document.querySelectorAll('main section').forEach(s=>s.classList.toggle('hidden',s.id!==tab));const navTab=(tab==='racecards'?'home':tab==='racePredictionWorkspace'?'prediction':tab);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===navTab));const nav=document.querySelector('header nav'),activeNav=nav?.querySelector('button[data-tab="'+navTab+'"]');if(nav&&activeNav){const targetLeft=Math.max(0,activeNav.offsetLeft-(nav.clientWidth-activeNav.offsetWidth)/2);nav.scrollTo({left:targetLeft,behavior:'smooth'});}if(tab==='history'){renderHistory();loadAutoPredictionHistory();}if(tab==='fHistory')renderFHistory();if(tab==='shobugake')renderShobugake();if(tab==='backtest')loadBacktestRuns();if(tab==='todayTest'){loadTodayTestHistory();loadRacePatternTrials();}if(tab==='mainPrediction'){loadMainPredictionCumulative();loadAutoPredictionQueue();}if(tab==='backup')loadRacerMaster();if(tab==='prediction'){renderTargetRaces();if($('methodTrialDate')&&!$('methodTrialDate').value)$('methodTrialDate').value=$('homeDate')?.value||localDate();loadPredictionMethodTrials();}if(tab==='analysis'){renderAnalysis();loadHistoricalMotorHistory();}if(tab==='backup'){$('backupCount').textContent=races.length+'レース';updateBackupStatus();const notice=$('storageRecoveryNotice');if(notice)notice.classList.toggle('hidden',!startupStorageIssue);}saveAppViewState({tab,venue:homeVenue,race:homeRace,date:$('homeDate')?.value||localDate()});window.scrollTo(0,0)}
 async function loadBacktestRuns(){
  const box=$('backtestRuns');if(!box)return;
  if(!cloudClient||!cloudUser){box.textContent='検証履歴を見るにはログインしてください。';return}
