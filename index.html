@@ -1605,6 +1605,7 @@ button{font-weight:700}
  <div class="panel" id="mainPredictionDailyPanel">
   <h2>本命予想｜日別・日付時点の累計成績</h2>
   <p class="small muted">日ごとの成績と、その日までの通算成績を並べて表示します。最新日が上に表示され、結果確定に合わせて自動更新されます。</p>
+  <div class="field" style="max-width:320px;margin:12px 0 16px"><label for="mainPredictionDailyDate">表示する日付</label><select id="mainPredictionDailyDate"><option value="">日付を読み込んでいます…</option></select></div>
   <div id="mainPredictionDailyCards"><div class="empty">日別成績を読み込んでいます。</div></div>
   <p class="small muted" id="mainPredictionDailyStatus" aria-live="polite">日別データを読み込んでいます。</p>
  </div>
@@ -2247,8 +2248,10 @@ async function loadMainPredictionCumulative(){
   status.textContent='2026/12/02以降｜全レース初回予想 '+values.races+'件を集計。独立パターン・ロジック検証の成績は含みません。';
 
   if(dailyBox&&dailyStatus){
-   const dates=[...new Set(active.map(x=>String(x.race_date||'')).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x)))].sort().reverse();
+   const dates=[...new Set(active.map(x=>String(x.race_date||'')).filter(x=>/^\\d{4}-\\d{2}-\\d{2}$/.test(x)))].sort().reverse();
+   const dateSelect=$('mainPredictionDailyDate');
    if(!dates.length){
+    if(dateSelect)dateSelect.innerHTML='<option value="">日付データなし</option>';
     dailyBox.innerHTML='<div class="empty">日別成績はまだありません。</div>';
     dailyStatus.textContent='集計対象の初回予想データがありません。';
    }else{
@@ -2259,23 +2262,37 @@ async function loadMainPredictionCumulative(){
      ['的中率',rate(s.hitRate)],
      ['回収率',rate(s.recovery)]
     ].map(v=>'<div class="main-daily-metric"><span>'+v[0]+'</span><b>'+v[1]+'</b></div>').join('');
-    dailyBox.innerHTML=dates.map(date=>{
-     const dayRows=active.filter(x=>x.race_date===date);
-     const day=summarize(dayRows);
-     const through=summarize(active.filter(x=>x.race_date<=date));
-     const label=date.replace(/-/g,'/');
-     return '<section class="main-daily-entry"><div class="main-daily-date">'+esc(label)+'</div><div class="main-daily-columns">'+
-      '<div class="main-daily-block"><h3>当日成績</h3><div class="main-daily-metrics">'+metricHtml(day)+'</div><p class="main-daily-meta">対象 '+day.races+'R ／ 的中 '+day.hits+'R・結果確定 '+day.checked+'R<br>払戻金額 '+money(day.returned)+'</p></div>'+
-      '<div class="main-daily-block cumulative"><h3>その日までの累計</h3><div class="main-daily-metrics">'+metricHtml(through)+'</div><p class="main-daily-meta">対象 '+through.races+'R ／ 的中 '+through.hits+'R・結果確定 '+through.checked+'R<br>総払戻金額 '+money(through.returned)+'</p></div>'+
-      '</div></section>';
-    }).join('');
-    dailyStatus.textContent='日別 '+dates.length+'日分を表示中。結果未確定レースは的中率の分母から除外し、中止レースは購入・投資・払戻の集計対象外です。';
+    if(dateSelect){
+     const previous=dateSelect.value;
+     dateSelect.innerHTML=dates.map(date=>'<option value="'+date+'">'+esc(date.replace(/-/g,'/'))+'</option>').join('');
+     dateSelect.value=dates.includes(previous)?previous:dates[0];
+     dateSelect.onchange=()=>renderMainPredictionDailyDate(active,dates,dateSelect.value,summarize,metricHtml,money,rate,esc,dailyBox,dailyStatus);
+    }
+    const selectedDate=dateSelect?.value||dates[0];
+    renderMainPredictionDailyDate(active,dates,selectedDate,summarize,metricHtml,money,rate,esc,dailyBox,dailyStatus);
    }
   }
  }catch(e){
   status.textContent='本命予想の累計成績を読み込めません：'+(e?.message||String(e));
   if(dailyStatus)dailyStatus.textContent='日別成績を読み込めません：'+(e?.message||String(e));
  }
+}
+
+function renderMainPredictionDailyDate(active,dates,date,summarize,metricHtml,money,rate,esc,dailyBox,dailyStatus){
+ if(!date||!dates.includes(date)){
+  dailyBox.innerHTML='<div class="empty">表示できる日付がありません。</div>';
+  dailyStatus.textContent='日付を選択してください。';
+  return;
+ }
+ const dayRows=active.filter(x=>x.race_date===date);
+ const day=summarize(dayRows);
+ const through=summarize(active.filter(x=>x.race_date<=date));
+ const label=date.replace(/-/g,'/');
+ dailyBox.innerHTML='<section class="main-daily-entry"><div class="main-daily-date">'+esc(label)+'</div><div class="main-daily-columns">'+
+  '<div class="main-daily-block"><h3>当日成績</h3><div class="main-daily-metrics">'+metricHtml(day)+'</div><p class="main-daily-meta">対象 '+day.races+'R ／ 的中 '+day.hits+'R・結果確定 '+day.checked+'R<br>払戻金額 '+money(day.returned)+'</p></div>'+
+  '<div class="main-daily-block cumulative"><h3>その日までの累計</h3><div class="main-daily-metrics">'+metricHtml(through)+'</div><p class="main-daily-meta">対象 '+through.races+'R ／ 的中 '+through.hits+'R・結果確定 '+through.checked+'R<br>総払戻金額 '+money(through.returned)+'</p></div>'+
+  '</div></section>';
+ dailyStatus.textContent='表示中：'+label+'｜全 '+dates.length+'日から選択。結果未確定レースは的中率の分母から除外し、中止レースは集計対象外です。';
 }
 
 async function loadMainPredictionRaceCards(){
