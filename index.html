@@ -1979,7 +1979,7 @@ async function runAutoPredictionQueue(){
       skipped++;continue;
      }
      const bets=buildStoredHybridBets(trial);
-     if(!bets.length)throw new Error('保存済みの選手評価から買い目を組み立てられません（判定 '+trial.priority_type+'／順位データ '+(trial.boat_rankings||[]).length+'件）');
+     if(!bets.length)throw new Error('保存済みの選手評価から買い目を組み立てられません（順位データ '+(trial.boat_rankings||[]).length+'件）');
      const {data:updated,error:updateError}=await cloudClient.from('race_prediction_trials').update({venue_name:job.venue_name||venue,priority_type:'STANDARD',a_material_score:null,b_material_score:null,bet_combinations:bets,unit_stake_yen:100,investment_yen:bets.length*100,forecast_snapshot:{engine_version:'standard_v1',generated_at:new Date().toISOString(),bet_strategy:'全艇総合評価順位ベース・10点',bet_combinations:bets},updated_at:new Date().toISOString()}).eq('id',trial.id).eq('user_id',cloudUser.id).select('id,bet_combinations').maybeSingle();
      if(updateError)throw updateError;
      if(!updated||!(updated.bet_combinations||[]).length)throw new Error('買い目の更新結果を確認できませんでした');
@@ -5946,59 +5946,6 @@ async function loadRaceMotors(){
   const scenarioData=data.attack_scenarios||{},scenarioRows=Array.isArray(scenarioData.scenarios)?scenarioData.scenarios:[],env=data.environment_context||{},envTrend=data.environment_trends||{},envGroups=Array.isArray(envTrend.groups)?envTrend.groups:[];
   // Hybrid trial v0.2: score only observed evidence; missing evidence is never treated as a positive.
   const outsideScenarios=scenarioRows.filter(x=>String(x.id||"").startsWith("outside_attack_"));
-  const scoreOutsideScenario=(x)=>{
-   let score=0;const reasons=[];
-   const wins=Number(x.wins)||0;
-   if(wins>=10){score+=25;reasons.push("コース別決まり手10勝以上 +25");}
-   else if(wins>=5){score+=20;reasons.push("コース別決まり手5〜9勝 +20");}
-   else if(wins>=3){score+=12;reasons.push("コース別決まり手3〜4勝 +12");}
-   const fit=String(x.course_fit||"");
-   if(fit.includes("高め")){score+=15;reasons.push("コース適性が高め +15");}
-   else if(fit.includes("同程度")){score+=8;reasons.push("コース適性が同程度 +8");}
-   const start=String(x.start_status||"");
-   if(start==="攻める側がST優勢"){score+=20;reasons.push("1号艇よりST優勢 +20");}
-   else if(start==="ST差は小さい"){score+=8;reasons.push("ST差が小さい +8");}
-   const motor=String(x.motor_status||"");
-   if(motor==="攻める側が優勢"){score+=20;reasons.push("当日機力比較で優勢 +20");}
-   else if(motor==="ほぼ互角"){score+=10;reasons.push("当日機力比較は互角 +10");}
-   const blockers=Number(x.faster_blockers);
-   if(Number.isFinite(blockers)){if(blockers===0){score+=10;reasons.push("間の艇にST先行なし +10");}else if(blockers===1){score+=5;reasons.push("間の艇のST先行1艇 +5");}}
-   const interaction=String(x.interaction_assessment||"");
-   if(interaction.includes("通りやすい")){score+=10;reasons.push("攻めが通りやすい材料 +10");}
-   else if(interaction.includes("拮抗")){score+=5;reasons.push("攻め材料が拮抗 +5");}
-   const complete=wins>=3&&fit!=="データ不足"&&x.start_average!=null&&start!=="比較不可"&&motor!=="比較データ不足"&&motor!=="比較材料不足"&&!interaction.includes("判定材料不足");
-   return {scenario:x,score:Math.min(100,score),complete,reasons};
-  };
-  const aScenarioEvaluations=outsideScenarios.map(scoreOutsideScenario).sort((a,b)=>b.score-a.score);
-  const aBestScenario=aScenarioEvaluations[0]??null;
-  const aMaterialScore=aBestScenario?.score??0;
-  const insideScenario=scenarioRows.find(x=>x.id==="inside_escape");
-  const insideComposite=scores.get(1),insideMotor=motorScores.get(1);
-  const insideCourseData=boats.find(x=>Number(x.lane)===1)?.racer?.course_performance?.["1"]||{};
-  const insideCourseWinRate=insideCourseData.win_rate==null?null:Number(insideCourseData.win_rate);
-  const insideCourseFit=String(insideScenario?.course_fit||"データ不足");
-  const insideEscapeStrong=insideCourseWinRate!==null&&insideCourseWinRate>=60&&insideCourseFit==="コース相性は高め";
-  const insideEscapeAssessment={course_one_win_rate:insideCourseWinRate,course_one_starts:Number(insideCourseData.starts||0),course_fit:insideCourseFit,threshold_win_rate:60,classified_as_strong:insideEscapeStrong,rule:"1コース1着率60%以上 かつ コース相性が高め"};
-  let bMaterialScore=0;const bReasons=[];
-  if(insideScenario){
-   const fit=String(insideScenario.course_fit||"");
-   if(fit.includes("高め")){bMaterialScore+=20;bReasons.push("1コース適性が高め +20");}
-   else if(fit.includes("同程度")){bMaterialScore+=12;bReasons.push("1コース適性が同程度 +12");}
-   const stCount=Number(insideScenario.start_sample_count)||0;
-   if(stCount>=30){bMaterialScore+=15;bReasons.push("STサンプル30件以上 +15");}
-   else if(stCount>=10){bMaterialScore+=10;bReasons.push("STサンプル10〜29件 +10");}
-   else if(stCount>=5){bMaterialScore+=5;bReasons.push("STサンプル5〜9件 +5");}
-   if(insideComposite!=null){if(insideComposite>=70){bMaterialScore+=20;bReasons.push("選手総合評価70点以上 +20");}else if(insideComposite>=60){bMaterialScore+=15;bReasons.push("選手総合評価60点以上 +15");}else if(insideComposite>=50){bMaterialScore+=8;bReasons.push("選手総合評価50点以上 +8");}}
-   if(insideMotor!=null){if(insideMotor>=60){bMaterialScore+=15;bReasons.push("1号艇モーター評価60点以上 +15");}else if(insideMotor>=50){bMaterialScore+=8;bReasons.push("1号艇モーター評価50点以上 +8");}}
-   const pressure=aScenarioEvaluations.filter(x=>x.complete);
-   if(pressure.some(x=>String(x.scenario.interaction_assessment||"").includes("通りやすい"))){bMaterialScore=Math.max(0,bMaterialScore-15);bReasons.push("外艇に攻めが通りやすい材料 −15");}
-   else if(pressure.length&&pressure.every(x=>String(x.scenario.interaction_assessment||"").includes("止められる"))){bMaterialScore+=10;bReasons.push("確認できた外艇の攻めを止める材料 +10");}
-  }
-  bMaterialScore=Math.max(0,Math.min(100,bMaterialScore));
-  const aEligible=!!aBestScenario&&aBestScenario.complete&&aMaterialScore>=60;
-  const bEligible=!!insideScenario&&String(insideScenario.course_fit||"")==="コース相性は高め"&&Number(insideScenario.start_sample_count)>=5&&(insideComposite!=null||insideMotor!=null)&&bMaterialScore>=60;
-  const anyEvidence=!!insideScenario||outsideScenarios.length>0;
-  const priorityType="STANDARD";
   const boatRankings=boats.map(b=>({lane:Number(b.lane),name:b.racer?.name??null,score:scores.get(Number(b.lane))??null,motor_score:motorScores.get(Number(b.lane))??null,motor_trend:b.motor_signal?.trend??"判定保留"})).filter(x=>x.score!==null).sort((a,b)=>b.score-a.score);
   // A/B候補のみ、保存済みの選手評価・展開候補から検証用3連単10点を組み立てる。
   const buildHybridTrialBets=(priority,rankings,scenarios,selectedA)=>{
@@ -6020,7 +5967,7 @@ async function loadRaceMotors(){
   };
   const hybridTrialBets=buildHybridTrialBets(priorityType,boatRankings,scenarioRows,aBestScenario);
    if(predictionTrialCapture){const appStore=readPredictionStore(APP_PREDICTIONS_KEY),appVenue=homeVenue,appRaceNo=Number(homeRace),appKey=predictionRaceKey(date,appVenue,appRaceNo);appStore[appKey]={date,venue:appVenue,raceNo:appRaceNo,rankings:boatRankings.map(x=>({lane:x.lane,score:x.score})),generatedAt:new Date().toISOString()};try{localStorage.setItem(APP_PREDICTIONS_KEY,JSON.stringify(appStore));}catch(e){console.warn('App prediction snapshot save failed',e);}if(typeof renderUserPredictionComparison==='function')renderUserPredictionComparison();}
-  const hybridTrialPanel='<section class="card" style="margin-top:14px;padding:14px"><h3 style="margin:0 0 8px">通常予想｜全艇総合評価</h3><div class="home-sub">A・B・HOLDによる振り分けは行わず、6艇の総合評価・選手傾向・モーター評価をもとに買い目候補を生成します。</div>'+(boatRankings.length?'<div class="home-sub"><b>総合評価順位：</b>'+boatRankings.map((x,i)=>(i+1)+'位 '+x.lane+'号艇 '+x.score+'点').join(' ／ ')+'</div>':'<div class="home-sub">総合評価の比較データ不足。買い目生成を保留します。</div>')+'<div class="home-sub">通常予想買い目：'+hybridTrialBets.length+'点（各100円換算）。オッズによる自動除外は行いません。</div><div id="hybridTrialSaveStatus" class="small muted" style="margin-top:6px">初回予想を保存中…</div></section>'
+  const hybridTrialPanel='<section class="card" style="margin-top:14px;padding:14px"><h3 style="margin:0 0 8px">通常予想｜全艇総合評価</h3><div class="home-sub">6艇の総合評価・選手傾向・モーター評価をもとに、通常の買い目候補を生成します。</div>'+(boatRankings.length?'<div class="home-sub"><b>総合評価順位：</b>'+boatRankings.map((x,i)=>(i+1)+'位 '+x.lane+'号艇 '+x.score+'点').join(' ／ ')+'</div>':'<div class="home-sub">総合評価の比較データ不足。買い目生成を保留します。</div>')+'<div class="home-sub">通常予想買い目：'+hybridTrialBets.length+'点（各100円換算）。オッズによる自動除外は行いません。</div><div id="hybridTrialSaveStatus" class="small muted" style="margin-top:6px">初回予想を保存中…</div></section>'
   if(predictionTrialCapture){
    $('raceMotorCards').insertAdjacentHTML('beforeend',hybridTrialPanel);
    if(!cloudClient||!cloudUser){const saveLabel=$('hybridTrialSaveStatus');if(saveLabel)saveLabel.textContent='クラウド保存なし：3日間の記録にはログインが必要です。';}
