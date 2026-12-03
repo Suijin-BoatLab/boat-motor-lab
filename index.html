@@ -1527,6 +1527,14 @@ button{font-weight:700}
  <h1>今日のレース検証</h1>
  <p class="muted small">保存済みの初回予想と実際のレース結果を確認します。全レース自動予想から初回データを作成し、その後に結果を照合します。</p>
 
+ <div class="panel" id="venueBiasPanel">
+  <h2>場別傾向検証｜24場のコース別実績</h2>
+  <p class="small muted">実際のレース結果から、場ごとの1〜6コース1着率と決まり手傾向を集計します。通常予想の評価・買い目には反映しない独立検証です。</p>
+  <div class="actions"><label>集計期間 <select id="venueBiasPeriod"><option value="recent90">直近90日</option><option value="first_half">前期（5月〜10月）</option><option value="second_half">後期（11月〜4月）</option><option value="year" selected>今年の累計</option></select></label><button class="btn primary" id="venueBiasRun" type="button">場別データを集計</button></div>
+  <p class="small muted" id="venueBiasStatus" aria-live="polite">ログイン後に集計できます。</p>
+  <div id="venueBiasSummary" class="venue-grid"></div>
+  <div class="tablewrap" id="venueBiasTable"></div>
+ </div>
  <div class="panel" id="holeValidationCumulativePanel">
   <h2>穴検証｜累計成績</h2>
   <p class="small muted">2026/12/02以降の全日・全ロジック／パターンを合算。日付を切り替えても累計は変わりません。</p>
@@ -2474,6 +2482,48 @@ $('racePatternExtract')?.addEventListener('click',extractRacePatternTrials);
 $('racePatternReload')?.addEventListener('click',loadRacePatternTrials);
 
 $('todayTestRefresh')?.addEventListener('click',()=>{loadTodayTestHistory();loadRacePatternTrials();});
+async function loadVenueBiasAnalysis(){
+ const btn=$('venueBiasRun'),period=$('venueBiasPeriod'),status=$('venueBiasStatus'),summary=$('venueBiasSummary'),table=$('venueBiasTable');
+ if(!status||!summary||!table)return;
+ if(!cloudClient||!cloudUser){status.textContent='場別データを見るにはログインしてください。';return;}
+ const today=localDate();
+ let from='';
+ if(period.value==='recent90'){const d=new Date(today+'T00:00:00');d.setDate(d.getDate()-89);from=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);}
+ else if(period.value==='first_half) from=today.slice(0,4)+'-05-01';
+ else if(period.value==='second_half) from=today.slice(0,4)+'-11-01';
+ else from=today.slice(0,4)+'-01-01';
+ let to=today;
+ if(period.value==='first_half')to=today.slice(0,4)+'-10-31';
+ if(period.value==='second_half'&&today.slice(5,7)<='04'){from=String(Number(today.slice(0,4))-1)+'-11-01';}
+ if(period.value==='first_half'&&today<from){status.textContent='前期データはまだありません。';return;}
+ if(period.value==='second_half'&&today<from){status.textContent='後期データはまだありません。';return;}
+ if(btn)btn.disabled=true;status.textContent=from+'〜'+to+' のレース結果を集計しています…';summary.innerHTML='';table.innerHTML='';
+ try{
+  const all=[];let offset=0,batch=1000;
+  while(true){
+   const {data,error}=await cloudClient.from('race_payout_results').select('race_date,venue_code,race_no,winning_course,decision_method').gte('race_date',from).lte('race_date',to).order('race_date').range(offset,offset+batch-1);
+   if(error)throw error;
+   const rows=data||[];all.push(...rows);if(rows.length<batch)break;offset+=batch;
+  }
+  const groups=new Map();
+  for(let code=1;code<=24;code++)groups.set(code,{n:0,lanes:[0,0,0,0,0,0],methods:{'逃げ':0,'まくり':0,'差し':0,'まくり差し':0},unknown:0});
+  for(const x of all){const g=groups.get(Number(x.venue_code)),lane=Number(x.winning_course);if(!g)continue;if(lane>=1&&lane<=6){g.n++;g.lanes[lane-1]++;}else g.unknown++;if(Object.prototype.hasOwnProperty.call(g.methods,x.decision_method))g.methods[x.decision_method]++;}
+  const valid=all.filter(x=>Number(x.winning_course)>=1&&Number(x.winning_course)<=6).length;
+  const lane1=all.filter(x=>Number(x.winning_course)===1).length;
+  summary.innerHTML=[
+   ['対象レース',all.length.toLocaleString('ja-JP')+'R','取得した結果データ'],
+   ['有効な着順',valid.toLocaleString('ja-JP')+'R','1〜6コースの勝ちデータ'],
+   ['全場平均イン1着率',valid?(lane1/valid*100).toFixed(1)+'%':'—','24場合算']
+  ].map(v=>'<div class="hole-cumulative-card"><span>'+v[0]+'</span><b>'+v[1]+'</b><small>'+v[2]+'</small></div>').join('');
+  const pct=(n,d)=>d?(n/d*100).toFixed(1)+'%':'—';
+  const rows=[...groups.entries()].map(([code,g])=>({code,name:venues[code-1],...g})).filter(g=>g.n>0).sort((a,b)=>(b.lanes[0]/b.n)-(a.lanes[0]/a.n));
+  table.innerHTML=rows.length?'<table><thead><tr><th>順位</th><th>競艇場</th><th>件数</th><th>1コース</th><th>2コース</th><th>3コース</th><th>4コース</th><th>5コース</th><th>6コース</th><th>逃げ</th><th>まくり</th><th>差し</th><th>まくり差し</th></tr></thead><tbody>'+rows.map((g,i)=>'<tr><td>'+(i+1)+'</td><td><b>'+g.name+'</b></td><td>'+g.n.toLocaleString('ja-JP')+'</td>'+g.lanes.map(n=>'<td>'+pct(n,g.n)+'</td>').join('')+['逃げ','まくり','差し','まくり差し'].map(k=>'<td>'+pct(g.methods[k],g.n)+'</td>').join('')+'</tr>').join('')+'</tbody></table>':'対象期間の結果データがありません。';
+  status.textContent=from+'〜'+to+'｜'+all.length.toLocaleString('ja-JP')+'件を集計。1着率の高い順。決まり手は記録のある結果のみを集計しています。';
+ }catch(e){status.textContent='場別集計に失敗：'+(e?.message||String(e));}
+ finally{if(btn)btn.disabled=false;}
+}
+$('venueBiasRun')?.addEventListener('click',loadVenueBiasAnalysis);
+
 let todayTestAutoRefreshBusy=false;
 setInterval(()=>{
  const section=$('todayTest');
