@@ -1593,6 +1593,11 @@ button{font-weight:700}
   <p class="small muted" id="autoPredictionStatus" aria-live="polite">ログイン後に利用できます。</p>
   <div id="autoPredictionProgress" class="empty">自動予想キューはまだありません。</div>
  </div>
+ <div class="panel" id="mainPredictionRaceListPanel">
+  <h2>保存済み初回予想｜レース一覧</h2>
+  <p class="small muted" id="mainPredictionRaceListStatus">保存済みのレース予想を読み込んでいます。</p>
+  <div id="mainPredictionRaceCards"></div>
+ </div>
 </section>
 <section id="memberOnly" class="hidden"></section>
 <section id="backup" class="hidden">
@@ -2029,6 +2034,7 @@ async function runAutoPredictionQueue(){
   }
   if(status)status.textContent='自動予想処理終了｜新規保存 '+done+'レース／エラー '+failed+'レース／既存・対象外 '+skipped+'レース';
   await loadTodayTestHistory();
+  await loadMainPredictionRaceCards();
  }catch(e){if(status)status.textContent='自動予想処理を中断しました：'+(e?.message||String(e));}
  finally{predictionTrialCapture=false;autoPredictionRunning=false;if(btn)btn.disabled=false;await loadAutoPredictionQueue(false);}
 }
@@ -2204,6 +2210,37 @@ async function loadMainPredictionCumulative(){
   box.innerHTML=values.map(v=>'<div class="hole-cumulative-card"><span>'+v[0]+'</span><b>'+v[1]+'</b><small>'+v[2]+'</small></div>').join('');
   status.textContent='2026/12/02以降｜全レース初回予想 '+active.length+'件を集計。独立パターン・ロジック検証の成績は含みません。';
  }catch(e){status.textContent='本命予想の累計成績を読み込めません：'+(e?.message||String(e));}
+}
+
+
+async function loadMainPredictionRaceCards(){
+ const box=$('mainPredictionRaceCards'),status=$('mainPredictionRaceListStatus');
+ if(!box||!status)return;
+ if(!cloudClient||!cloudUser){status.textContent='保存済み予想を見るにはログインしてください。';box.innerHTML='';return;}
+ const date=$('homeDate')?.value||localDate();
+ status.textContent=date+' の保存済み初回予想を読み込んでいます…';
+ box.innerHTML='';
+ try{
+  const {data,error}=await cloudClient.from('race_prediction_trials')
+   .select('venue_code,venue_name,race_no,boat_rankings,input_snapshot,bet_combinations,investment_yen,unit_stake_yen,result_status,actual_order,returned_yen')
+   .eq('user_id',cloudUser.id).eq('race_date',date)
+   .order('venue_code').order('race_no').limit(500);
+  if(error)throw error;
+  const rows=data||[];
+  if(!rows.length){box.innerHTML='<div class="empty">この日の初回予想はまだ保存されていません。</div>';status.textContent=date+'｜保存済み0レース';return;}
+  const esc=v=>escapeHtml(String(v??''));
+  box.innerHTML=rows.map(x=>{
+   const scores=Array.isArray(x.input_snapshot?.boat_score_snapshots)?x.input_snapshot.boat_score_snapshots:[];
+   const legacy=Array.isArray(x.boat_rankings)?x.boat_rankings:[];
+   const scoreSource=scores.length?scores:legacy;
+   const scoreHtml=scoreSource.length?'<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:9px 0">'+scoreSource.slice().sort((a,b)=>Number(a.lane)-Number(b.lane)).map(b=>'<div style="padding:6px;border:1px solid #e3e8ef;border-radius:7px;background:#f8fafc"><small>'+esc(b.lane)+'号艇</small><br><b>'+(b.score==null?'—':esc(b.score)+'点')+'</b></div>').join('')+'</div>':'<p class="small muted">初回スコアの保存情報なし</p>';
+   const bets=Array.isArray(x.bet_combinations)?x.bet_combinations:[];
+   const betHtml=bets.length?bets.map(b=>'<span style="display:inline-block;margin:3px;padding:6px 8px;border-radius:7px;background:#eef2f7;font-weight:850">'+esc(String(b).replace(/[^1-6]/g,'').split('').join('-'))+'</span>').join(''):'<span class="small muted">買い目未保存</span>';
+   const checked=x.result_status==='checked';
+   return '<article style="padding:12px;margin:0 0 9px;border:1px solid #dce3ec;border-radius:11px;background:'+(checked?'#f1f3f5':'#fff')+'"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>'+esc(x.venue_name||venues[Number(x.venue_code)-1]||('場コード '+x.venue_code))+' '+Number(x.race_no)+'R</b><span class="small muted">'+(checked?'結果 '+esc(x.actual_order||'確定'):'結果待ち')+'</span></div>'+scoreHtml+'<div style="line-height:1.9">'+betHtml+'</div><p class="small muted" style="margin:7px 0 0">買い目 '+bets.length+'点／投資 '+Number(x.investment_yen??bets.length*Number(x.unit_stake_yen||100)).toLocaleString('ja-JP')+'円／払戻 '+Number(x.returned_yen||0).toLocaleString('ja-JP')+'円</p></article>';
+  }).join('');
+  status.textContent=date+'｜初回予想 '+rows.length+'レースを表示中';
+ }catch(e){status.textContent='保存済み予想を読み込めません：'+(e?.message||String(e));box.innerHTML='';}
 }
 
 async function loadHoleValidationCumulative(){
@@ -2583,7 +2620,7 @@ setInterval(()=>{
  if(onHole)tasks.push(loadTodayTestHistory(),loadRacePatternTrials());
  Promise.all(tasks).finally(()=>{todayTestAutoRefreshBusy=false;});
 },60000);
-function showTab(tab){if(tab==='targets')tab='prediction';document.querySelectorAll('main section').forEach(s=>s.classList.toggle('hidden',s.id!==tab));const navTab=(tab==='racecards'?'home':tab==='racePredictionWorkspace'?'prediction':tab);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===navTab));const nav=document.querySelector('header nav'),activeNav=nav?.querySelector('button[data-tab="'+navTab+'"]');if(nav&&activeNav){const targetLeft=Math.max(0,activeNav.offsetLeft-(nav.clientWidth-activeNav.offsetWidth)/2);nav.scrollTo({left:targetLeft,behavior:'smooth'});}if(tab==='history'){renderHistory();loadAutoPredictionHistory();}if(tab==='fHistory')renderFHistory();if(tab==='shobugake')renderShobugake();if(tab==='backtest')loadBacktestRuns();if(tab==='todayTest'){loadTodayTestHistory();loadRacePatternTrials();}if(tab==='mainPrediction'){loadMainPredictionCumulative();loadAutoPredictionQueue();}if(tab==='backup')loadRacerMaster();if(tab==='prediction'){renderTargetRaces();if($('methodTrialDate')&&!$('methodTrialDate').value)$('methodTrialDate').value=$('homeDate')?.value||localDate();loadPredictionMethodTrials();}if(tab==='analysis'){renderAnalysis();loadHistoricalMotorHistory();}if(tab==='backup'){$('backupCount').textContent=races.length+'レース';updateBackupStatus();const notice=$('storageRecoveryNotice');if(notice)notice.classList.toggle('hidden',!startupStorageIssue);}saveAppViewState({tab,venue:homeVenue,race:homeRace,date:$('homeDate')?.value||localDate()});window.scrollTo(0,0)}
+function showTab(tab){if(tab==='targets')tab='prediction';document.querySelectorAll('main section').forEach(s=>s.classList.toggle('hidden',s.id!==tab));const navTab=(tab==='racecards'?'home':tab==='racePredictionWorkspace'?'prediction':tab);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===navTab));const nav=document.querySelector('header nav'),activeNav=nav?.querySelector('button[data-tab="'+navTab+'"]');if(nav&&activeNav){const targetLeft=Math.max(0,activeNav.offsetLeft-(nav.clientWidth-activeNav.offsetWidth)/2);nav.scrollTo({left:targetLeft,behavior:'smooth'});}if(tab==='history'){renderHistory();loadAutoPredictionHistory();}if(tab==='fHistory')renderFHistory();if(tab==='shobugake')renderShobugake();if(tab==='backtest')loadBacktestRuns();if(tab==='todayTest'){loadTodayTestHistory();loadRacePatternTrials();}if(tab==='mainPrediction'){loadMainPredictionCumulative();loadAutoPredictionQueue();loadMainPredictionRaceCards();}if(tab==='backup')loadRacerMaster();if(tab==='prediction'){renderTargetRaces();if($('methodTrialDate')&&!$('methodTrialDate').value)$('methodTrialDate').value=$('homeDate')?.value||localDate();loadPredictionMethodTrials();}if(tab==='analysis'){renderAnalysis();loadHistoricalMotorHistory();}if(tab==='backup'){$('backupCount').textContent=races.length+'レース';updateBackupStatus();const notice=$('storageRecoveryNotice');if(notice)notice.classList.toggle('hidden',!startupStorageIssue);}saveAppViewState({tab,venue:homeVenue,race:homeRace,date:$('homeDate')?.value||localDate()});window.scrollTo(0,0)}
 async function loadBacktestRuns(){
  const box=$('backtestRuns');if(!box)return;
  if(!cloudClient||!cloudUser){box.textContent='検証履歴を見るにはログインしてください。';return}
