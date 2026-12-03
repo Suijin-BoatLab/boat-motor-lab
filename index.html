@@ -1560,15 +1560,11 @@ button{font-weight:700}
   <h2>独立検証｜狙い目パターン</h2>
 
   <div class="hole-cumulative-panel" id="racePatternCumulativePanel">
-   <h3>狙い目パターン｜通算成績</h3>
-   <p class="small muted">2026/12/03以降に独立保存した狙い目パターンの累計。日付を切り替えても通算値は変わりません。</p>
-   <div id="racePatternCumulative" class="hole-cumulative-grid">
-    <div class="hole-cumulative-card"><span>総購入数</span><b>読み込み中</b><small>検証買い目数</small></div>
-    <div class="hole-cumulative-card"><span>総的中金額</span><b>—</b><small>累計払戻額</small></div>
-    <div class="hole-cumulative-card"><span>的中率</span><b>—</b><small>結果確定レース中</small></div>
-    <div class="hole-cumulative-card"><span>回収率</span><b>—</b><small>払戻額 ÷ 検証投資額</small></div>
-   </div>
-   <p class="small muted" id="racePatternCumulativeStatus" aria-live="polite">今日からの累計を読み込んでいます。</p>
+   <h3>狙い目パターン｜日別・日付時点の累計成績</h3>
+   <p class="small muted">日ごとの成績と、その日までの通算成績を並べて表示します。日付を選択して確認できます。結果確定に合わせて自動更新されます。</p>
+   <div class="field" style="max-width:320px;margin:12px 0 16px"><label for="racePatternDailyDate">表示する日付</label><select id="racePatternDailyDate"><option value="">日付を読み込んでいます…</option></select></div>
+   <div id="racePatternDailyCards"><div class="empty">日別成績を読み込んでいます。</div></div>
+   <p class="small muted" id="racePatternCumulativeStatus" aria-live="polite">日別データを読み込んでいます。</p>
   </div>
   <p class="small muted">通常予想とは別枠で、保存済み初回スコアから候補を抽出します。抽出時点の6艇評価・モーター評価・傾向を固定保存し、後から通常予想や購入金額には加算しません。</p>
   <div class="actions"><button class="btn primary" id="racePatternExtract" type="button">選択日の型を抽出・保存</button><button class="btn secondary" id="racePatternReload" type="button">検証結果を更新</button></div>
@@ -2356,9 +2352,9 @@ async function loadHoleValidationCumulative(){
 
 
 async function loadRacePatternCumulative(){
- const box=$('racePatternCumulative'),status=$('racePatternCumulativeStatus');
+ const box=$('racePatternDailyCards'),status=$('racePatternCumulativeStatus'),dateSelect=$('racePatternDailyDate');
  if(!box||!status)return;
- if(!cloudClient||!cloudUser){status.textContent='累計成績を見るにはログインしてください。';return;}
+ if(!cloudClient||!cloudUser){status.textContent='日別成績を見るにはログインしてください。';box.innerHTML='';return;}
  try{
   const all=[];let offset=0,batchSize=1000;
   while(true){
@@ -2371,20 +2367,57 @@ async function loadRacePatternCumulative(){
    if(page.length<batchSize)break;
    offset+=batchSize;
   }
-  const bets=all.reduce((n,x)=>n+(Array.isArray(x.test_bets)?x.test_bets.length:0),0);
-  const checked=all.filter(x=>x.result_status==='checked');
-  const hits=checked.filter(x=>Array.isArray(x.hit_combinations)&&x.hit_combinations.length>0);
-  const investment=all.reduce((n,x)=>n+Number(x.investment_yen??((x.test_bets||[]).length*Number(x.unit_stake_yen||100))),0);
-  const returned=all.reduce((n,x)=>n+Number(x.returned_yen||0),0);
-  const values=[
-   ['総購入数',bets.toLocaleString('ja-JP')+'点','検証買い目数'],
-   ['総的中金額',returned.toLocaleString('ja-JP')+'円','累計払戻額'],
-   ['的中率',checked.length?(hits.length/checked.length*100).toFixed(1)+'%':'—','的中 '+hits.length+'R ／ 結果確定 '+checked.length+'R'],
-   ['回収率',investment?(returned/investment*100).toFixed(1)+'%':'—','検証投資 '+investment.toLocaleString('ja-JP')+'円']
-  ];
-  box.innerHTML=values.map(v=>'<div class="hole-cumulative-card"><span>'+v[0]+'</span><b>'+v[1]+'</b><small>'+v[2]+'</small></div>').join('');
-  status.textContent='2026/12/03以降｜'+all.length+'レース分の独立検証を集計（45攻撃型・1号艇／4号艇僅差型）。';
- }catch(e){status.textContent='狙い目パターン累計の読み込みに失敗：'+(e?.message||String(e));}
+  const active=all.filter(x=>x.result_status!=='cancelled');
+  const summarize=rows=>{
+   const checked=rows.filter(x=>x.result_status==='checked');
+   const hits=checked.filter(x=>Array.isArray(x.hit_combinations)&&x.hit_combinations.length>0);
+   const bets=rows.reduce((n,x)=>n+(Array.isArray(x.test_bets)?x.test_bets.length:0),0);
+   const investment=rows.reduce((n,x)=>n+Number(x.investment_yen??((x.test_bets||[]).length*Number(x.unit_stake_yen||100))),0);
+   const returned=rows.reduce((n,x)=>n+Number(x.returned_yen||0),0);
+   return {races:rows.length,bets,investment,returned,checked:checked.length,hits:hits.length,
+    hitRate:checked.length?hits.length/checked.length*100:null,
+    recovery:investment?returned/investment*100:null};
+  };
+  const money=n=>Number(n||0).toLocaleString('ja-JP')+'円';
+  const rate=n=>n==null?'—':n.toFixed(1)+'%';
+  const dates=[...new Set(active.map(x=>String(x.race_date||'')).filter(x=>/^\\d{4}-\\d{2}-\\d{2}$/.test(x)))].sort().reverse();
+  if(!dates.length){
+   if(dateSelect)dateSelect.innerHTML='<option value="">日付データなし</option>';
+   box.innerHTML='<div class="empty">日別成績はまだありません。</div>';
+   status.textContent='集計対象の狙い目パターンデータがありません。';
+   return;
+  }
+  const esc=typeof escapeHtml==='function'?escapeHtml:(v=>String(v).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])));
+  const metricHtml=s=>[
+   ['購入点数',s.bets.toLocaleString('ja-JP')+'点'],
+   ['投資金額',money(s.investment)],
+   ['的中率',rate(s.hitRate)],
+   ['回収率',rate(s.recovery)]
+  ].map(v=>'<div class="main-daily-metric"><span>'+v[0]+'</span><b>'+v[1]+'</b></div>').join('');
+  if(dateSelect){
+   const previous=dateSelect.value;
+   dateSelect.innerHTML=dates.map(date=>'<option value="'+date+'">'+esc(date.replace(/-/g,'/'))+'</option>').join('');
+   dateSelect.value=dates.includes(previous)?previous:dates[0];
+   dateSelect.onchange=()=>renderRacePatternDailyDate(active,dates,dateSelect.value,summarize,metricHtml,money,esc,box,status);
+  }
+  renderRacePatternDailyDate(active,dates,dateSelect?.value||dates[0],summarize,metricHtml,money,esc,box,status);
+ }catch(e){status.textContent='狙い目パターン日別成績の読み込みに失敗：'+(e?.message||String(e));box.innerHTML='';}
+}
+
+function renderRacePatternDailyDate(active,dates,date,summarize,metricHtml,money,esc,box,status){
+ if(!date||!dates.includes(date)){
+  box.innerHTML='<div class="empty">表示できる日付がありません。</div>';
+  status.textContent='日付を選択してください。';
+  return;
+ }
+ const day=summarize(active.filter(x=>x.race_date===date));
+ const through=summarize(active.filter(x=>x.race_date<=date));
+ const label=date.replace(/-/g,'/');
+ box.innerHTML='<section class="main-daily-entry"><div class="main-daily-date">'+esc(label)+'</div><div class="main-daily-columns">'+
+  '<div class="main-daily-block"><h3>当日成績</h3><div class="main-daily-metrics">'+metricHtml(day)+'</div><p class="main-daily-meta">対象 '+day.races+'R ／ 的中 '+day.hits+'R・結果確定 '+day.checked+'R<br>払戻金額 '+money(day.returned)+'</p></div>'+
+  '<div class="main-daily-block cumulative"><h3>その日までの累計</h3><div class="main-daily-metrics">'+metricHtml(through)+'</div><p class="main-daily-meta">対象 '+through.races+'R ／ 的中 '+through.hits+'R・結果確定 '+through.checked+'R<br>総払戻金額 '+money(through.returned)+'</p></div>'+
+  '</div></section>';
+ status.textContent='表示中：'+label+'｜全 '+dates.length+'日から選択。結果未確定レースは的中率の分母から除外し、中止レースは集計対象外です。';
 }
 
 async function loadRacePatternTrials(){
