@@ -2152,9 +2152,10 @@ async function loadTodayTestHistory(){
       }
       const covered=[...new Set(expanded)].filter(v=>remaining.has(v));
       if(covered.length<2||covered.length!==expanded.length)continue;
+      const fixedPositions=[a,b,c].filter(v=>v.length===1).length;
       const compactness=a.length+b.length+c.length;
-      if(!best||covered.length>best.covered.length||(covered.length===best.covered.length&&compactness<best.compactness)){
-       best={covered,pattern:a.join('')+'-'+b.join('')+'-'+c.join(''),compactness};
+      if(!best||fixedPositions>best.fixedPositions||(fixedPositions===best.fixedPositions&&covered.length>best.covered.length)||(fixedPositions===best.fixedPositions&&covered.length===best.covered.length&&compactness<best.compactness)){
+       best={covered,pattern:a.join('')+'-'+b.join('')+'-'+c.join(''),compactness,fixedPositions};
       }
      }
     }
