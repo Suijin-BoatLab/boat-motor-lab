@@ -2030,7 +2030,7 @@ async function loadTodayTestHistory(){
    const variantBets=variant?.filtered_bets||[],variantHits=checked?variantBets.filter(b=>norm(b)===norm(x.actual_payout_combination||x.actual_order)):[],variantHtml=variantBets.map((b,i)=>'<span style="display:inline-block;margin:3px 7px 3px 0;padding:4px 7px;border-radius:6px;background:'+(checked&&variantHits.some(h=>norm(h)===norm(b))?'#fde2e0':'#e4f4ec')+';color:'+(checked&&variantHits.some(h=>norm(h)===norm(b))?'#c52222':'#24543a')+';font-weight:850">'+(i+1)+'. '+esc(b)+'</span>').join('');
    const variantHtmlBlock=variant?'<div style="margin-top:10px;padding:10px;border-radius:9px;background:#f1f7f4;color:#203c30"><b>締切10分前の買い目（残り'+variantBets.length+'点／カット'+(variant.removed_bets||[]).length+'点）</b><div style="line-height:1.9;margin-top:5px">'+(variantHtml||'購入対象なし')+'</div><small>取得 '+esc(new Date(variant.captured_at).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'}))+'／結果 '+(checked?(variantHits.length?'的中':'不的中'):'照合待ち')+'</small></div>':'<div style="margin-top:8px;color:#718096;font-size:12px">締切10分前の買い目：取得待ち</div>';
    const actual=x.actual_payout_combination||x.actual_order||'結果待ち',payout=Number(x.returned_yen||0);
-   const priority=x.priority_type||'未判定';
+   const priority=x.priority_type||x.scenario_snapshot?.eligibility?.priority||x.forecast_snapshot?.priority_type||'未判定';
    const noBetLabel=['HOLD','SKIP'].includes(priority)?'買い目対象外（'+(priority==='HOLD'?'判定保留':'候補データ不足')+'）':'買い目未生成（再処理対象）';
    const state=checked?'結果確定':cancelled?'中止':'結果待ち';
    const bg=checked?'#eceff2':cancelled?'#f5f0f0':'#fff',border=checked?'#cbd2da':'#dce3ec';
