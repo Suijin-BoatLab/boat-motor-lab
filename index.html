@@ -2591,7 +2591,7 @@ async function extractPredictionMethodTrials(){
   let historyRows=0,historyError='';
   if(names.length){
    try{
-    const from=new Date(date+'T00:00:00+09:00');from.setDate(from.getDate()-180);
+    const from=new Date(date+'T12:00:00Z');from.setUTCDate(from.getUTCDate()-180);
     const fromDate=from.toISOString().slice(0,10);
     let offset=0;const batch=1000;
     while(true){
@@ -2686,9 +2686,8 @@ async function extractPredictionMethodTrials(){
    const {error:saveError}=await cloudClient.from('prediction_method_trials').upsert(rows,{onConflict:'user_id,race_date,venue_code,race_no,method_key',ignoreDuplicates:true});
    if(saveError)throw saveError;
   }
-  const totalDefs=methodTrialDefinitions.filter(d=>!d.sampleOnly).length;
-  const notReady=Math.max(0,races.length-counts.usable);
-  if(diag)diag.textContent='データ状況｜初回予想 '+races.length+'R／6艇評価データ '+counts.usable+'R／平均ST・評価データ '+counts.earlyReady+'R／過去決まり手履歴 '+historyRows+'件'+(historyError?'（履歴取得エラー：'+historyError+'）':'')+'／当日展示データ '+exhibitionRows.length+'艇分・6艇完備 '+counts.exhibitionReady+'R'+(exhibitionError?'（展示取得エラー：'+exhibitionError+'）':'')+'。6艇評価データ不足 '+notReady+'R、条件不一致 '+counts.conditionMiss+'件。展示未取得 '+counts.exhibitionMissing+'R。参考登録のみ '+counts.sampleOnly+'定義。';
+  const notReady=Math.max(0,races.length-counts.usable),sampleOnlyDefinitions=methodTrialDefinitions.filter(d=>d.sampleOnly).length;
+  if(diag)diag.textContent='データ状況｜初回予想 '+races.length+'R／6艇評価データ '+counts.usable+'R／平均ST・評価データ '+counts.earlyReady+'R／過去決まり手履歴 '+historyRows+'件'+(historyError?'（履歴取得エラー：'+historyError+'）':'')+'／当日展示データ '+exhibitionRows.length+'艇分・6艇完備 '+counts.exhibitionReady+'R'+(exhibitionError?'（展示取得エラー：'+exhibitionError+'）':'')+'。6艇評価データ不足 '+notReady+'R、選手履歴不足のレース '+counts.historyMissing+'R、条件不一致 '+counts.conditionMiss+'件。展示未取得 '+counts.exhibitionMissing+'R。参考登録のみ '+sampleOnlyDefinitions+'定義（買い目未設定・自動抽出対象外）。';
   status.textContent=date+'｜新規候補 '+rows.length+'件を抽出・保存しました。既存スナップショットは上書きしません。';
   await loadPredictionMethodTrials();
  }catch(e){
