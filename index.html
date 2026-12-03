@@ -1933,7 +1933,9 @@ let autoPredictionRunning=false;
 function buildStoredHybridBets(trial){
  const priority=trial?.priority_type,rankings=Array.isArray(trial?.boat_rankings)?trial.boat_rankings:[],snapshot=trial?.scenario_snapshot||{};
  if(!["A","B","AB","INSIDE"].includes(priority)||rankings.length<3)return [];
- const score=new Map(rankings.map(x=>[Number(x.lane),Number(x.score)||0])),firstLanes=new Set();
+ const score=new Map(rankings.map(x=>[Number(x.lane),Number(x.score)||0]));
+ if(priority==="INSIDE"&&!score.has(1))score.set(1,0);
+ const firstLanes=new Set();
  const selected=snapshot.selected_a_scenario;
  if(priority==="INSIDE")firstLanes.add(1);
  if(priority==="A"||priority==="AB"){(selected?.candidate_lanes||[]).forEach(x=>firstLanes.add(Number(x)));if(selected?.lane)firstLanes.add(Number(selected.lane));}
@@ -6020,6 +6022,7 @@ async function loadRaceMotors(){
   const buildHybridTrialBets=(priority,rankings,scenarios,selectedA)=>{
    if(!["A","B","AB","INSIDE"].includes(priority)||!Array.isArray(rankings)||rankings.length<3)return [];
    const score=new Map(rankings.map(x=>[Number(x.lane),Number(x.score)||0]));
+   if(priority==="INSIDE"&&!score.has(1))score.set(1,0);
    const firstLanes=new Set();
    if(priority==="INSIDE")firstLanes.add(1);
    if(priority==="A"||priority==="AB"){
