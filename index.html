@@ -2142,10 +2142,10 @@ async function loadHoleValidationCumulative(){
  if(!cloudClient||!cloudUser){status.textContent='累計成績を見るにはログインしてください。';return;}
  try{
   const since='2026-12-02';
-  const fetchAll=async table=>{
+  const fetchAll=async (table,columns)=>{
    const all=[];let offset=0,batchSize=1000;
    while(true){
-    const {data,error}=await cloudClient.from(table).select('race_date,test_bets,result_status,hit_combinations,investment_yen,returned_yen,unit_stake_yen').eq('user_id',cloudUser.id).gte('race_date',since).order('race_date').range(offset,offset+batchSize-1);
+    const {data,error}=await cloudClient.from(table).select(columns).eq('user_id',cloudUser.id).gte('race_date',since).order('race_date').range(offset,offset+batchSize-1);
     if(error)throw error;
     const page=data||[];all.push(...page);
     if(page.length<batchSize)break;
@@ -2153,8 +2153,13 @@ async function loadHoleValidationCumulative(){
    }
    return all;
   };
-  const [patternRows,methodRows]=await Promise.all([fetchAll('race_pattern_trials'),fetchAll('prediction_method_trials')]);
-  const rows=[...patternRows,...methodRows];
+  const common='race_date,result_status,hit_combinations,investment_yen,returned_yen,unit_stake_yen';
+  const [patternRows,methodRows,predictionRows]=await Promise.all([
+   fetchAll('race_pattern_trials',common+',test_bets'),
+   fetchAll('prediction_method_trials',common+',test_bets'),
+   fetchAll('race_prediction_trials',common+',test_bets:bet_combinations')
+  ]);
+  const rows=[...patternRows,...methodRows,...predictionRows];
   const totalBets=rows.reduce((n,x)=>n+(Array.isArray(x.test_bets)?x.test_bets.length:0),0);
   const checked=rows.filter(x=>x.result_status==='checked');
   const hits=checked.filter(x=>Array.isArray(x.hit_combinations)&&x.hit_combinations.length>0);
@@ -2167,7 +2172,7 @@ async function loadHoleValidationCumulative(){
    ['回収率',investment?(returned/investment*100).toFixed(1)+'%':'—','検証投資 '+investment.toLocaleString('ja-JP')+'円']
   ];
   box.innerHTML=values.map(v=>'<div class="hole-cumulative-card"><span>'+v[0]+'</span><b>'+v[1]+'</b><small>'+v[2]+'</small></div>').join('');
-  status.textContent='2026/12/02以降｜'+rows.length+'件の検証記録を集計（独立パターン '+patternRows.length+'件／ロジック・パターン '+methodRows.length+'件）。';
+  status.textContent='2026/12/02以降｜'+rows.length+'件を集計（全レース初回予想 '+predictionRows.length+'件／独立パターン '+patternRows.length+'件／ロジック・パターン '+methodRows.length+'件）。';
  }catch(e){status.textContent='累計成績の読み込みに失敗：'+(e?.message||String(e));}
 }
 
