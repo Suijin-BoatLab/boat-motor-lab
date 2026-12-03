@@ -2320,7 +2320,8 @@ const methodTrialDefinitions=[
  {category:'logic',key:'logic_3_top',name:'ロジック①｜3号艇優位型',bets:['312','314','315','321','324','325']},
  {category:'logic',key:'logic_inner_123',name:'ロジック②｜内3艇・差し＋まくり差し型',bets:['123','132','213','231','312','321']},
  {category:'pattern',key:'pattern_4_start_5_follow',name:'パターン①｜4号艇スタート一撃＋5号艇連動型',bets:(()=>{const a=[];for(const second of [1,5])for(let third=1;third<=6;third++)if(third!==4&&third!==second)a.push('4'+second+third);for(let third=1;third<=6;third++)if(third!==5&&third!==4)a.push('54'+third);return [...new Set(a)];})()},
- {category:'pattern',key:'pattern_3course_late_avg_fast_actual',name:'パターン②｜3コース平均ST遅め・本番先手まくり型',bets:[],sampleOnly:true}
+ {category:'pattern',key:'pattern_3course_late_avg_fast_actual',name:'パターン②｜3コース平均ST遅め・本番先手まくり型',bets:[],sampleOnly:true},
+ {category:'pattern',key:'pattern_4_start_fast_motor1',name:'パターン③｜4コース・スタート優位＋1号艇機力上位型',bets:(()=>{const a=[];for(let third=1;third<=6;third++)if(third!==1&&third!==4)a.push('41'+third);for(const second of [2,3,5,6])a.push('4'+second+'1');return a;})()}
 ];
 let methodTrialFilter='all';
 const methodEsc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2343,6 +2344,13 @@ function methodTrialMatch(def,boats){
   const b4=by.get(4),b5=by.get(5);if(!b4||!b5||!Number.isFinite(st(b4)))return false;
   const sts=boats.map(st).filter(Number.isFinite);
   return sts.length>=4&&st(b4)===Math.min(...sts)&&['まくり','まくり差し'].includes(method(b4))&&Number.isFinite(Number(b5.motorScore));
+ }
+ if(def.key==='pattern_4_start_fast_motor1'){
+  const b4=by.get(4),b1=by.get(1);if(!b4||!b1)return false;
+  const validSt=boats.map(st).filter(v=>Number.isFinite(v)&&v>0);
+  const motorScores=boats.map(b=>Number(b?.motorScore)).filter(Number.isFinite);
+  const st4=st(b4),motor1=Number(b1.motorScore);
+  return validSt.length>=4&&Number.isFinite(st4)&&st4>0&&st4===Math.min(...validSt)&&motorScores.length>=4&&Number.isFinite(motor1)&&motor1===Math.max(...motorScores);
  }
  return false;
 }
