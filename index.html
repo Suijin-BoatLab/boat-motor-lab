@@ -2127,9 +2127,48 @@ async function loadTodayTestHistory(){
   if(!list.length){box.innerHTML='<div class="empty">'+date+' の保存済み予想はありません。</div>';status.textContent=date+'｜0レース';return;}
   const esc=v=>escapeHtml(String(v??''));
   const norm=v=>{const z=String(v??'').replace(/[^1-6]/g,'');return z.length===3?z.split('').join('-'):'';};
+  // 画面表示だけを圧縮。保存済みの bet_combinations は一切変更しない。
+  const compressBets=source=>{
+   const remaining=new Set((source||[]).map(norm).filter(Boolean));
+   const groups=[];
+   const subsets=(values,required)=>{
+    const out=[];
+    for(let mask=1;mask<64;mask++){
+     const picked=values.filter((_,i)=>mask&(1<<i));
+     if(picked.includes(required))out.push(picked);
+    }
+    return out;
+   };
+   while(remaining.size){
+    let best=null;
+    for(const seed of remaining){
+     const digits=seed.split('');
+     const positions=[0,1,2].map(i=>[...new Set([...remaining].map(v=>v[i]))].sort());
+     const choices=positions.map((values,i)=>subsets(values,digits[i]));
+     for(const a of choices[0])for(const b of choices[1])for(const c of choices[2]){
+      const expanded=[];
+      for(const x of a)for(const y of b)for(const z of c){
+       if(x!==y&&x!==z&&y!==z)expanded.push(x+y+z);
+      }
+      const covered=[...new Set(expanded)].filter(v=>remaining.has(v));
+      if(covered.length<2||covered.length!==expanded.length)continue;
+      const compactness=a.length+b.length+c.length;
+      if(!best||covered.length>best.covered.length||(covered.length===best.covered.length&&compactness<best.compactness)){
+       best={covered,pattern:a.join('')+'-'+b.join('')+'-'+c.join(''),compactness};
+      }
+     }
+    }
+    if(best){groups.push(best);best.covered.forEach(v=>remaining.delete(v));}
+    else{const one=[...remaining].sort()[0];groups.push({covered:[one],pattern:one.split('').join('-')});remaining.delete(one);}
+   }
+   return groups;
+  };
   box.innerHTML=list.map(x=>{
    const bets=x.bet_combinations||[],hitSet=new Set((x.hit_combinations||[]).map(norm)),checked=x.result_status==='checked',cancelled=x.result_status==='cancelled';
-   const betHtml=bets.map((b,i)=>'<span style="display:inline-block;margin:3px 7px 3px 0;padding:4px 7px;border-radius:6px;background:'+(checked&&hitSet.has(norm(b))?'#fde2e0':'#eef2f7')+';color:'+(checked&&hitSet.has(norm(b))?'#c52222':'#243044')+';font-weight:850">'+(i+1)+'. '+esc(b)+'</span>').join('');
+   const betHtml=compressBets(bets).map(g=>{
+    const hit=checked&&g.covered.some(v=>hitSet.has(norm(v)));
+    return '<span style="display:inline-block;margin:3px 7px 3px 0;padding:7px 10px;border-radius:8px;background:'+(hit?'#fde2e0':'#eef2f7')+';color:'+(hit?'#c52222':'#243044')+';font-weight:900;font-size:15px">'+esc(g.pattern)+'</span>';
+   }).join('');
    const scoreRows=Array.isArray(x.input_snapshot?.boat_score_snapshots)?x.input_snapshot.boat_score_snapshots:[];
    const legacyRows=Array.isArray(x.boat_rankings)?x.boat_rankings:[];
    const scoreHtml=scoreRows.length?'<div style="margin:10px 0;padding:9px;border:1px solid #dce3ec;border-radius:9px;background:#f7f9fc"><b style="font-size:13px">初回予想時の6艇総合スコア</b><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:7px">'+scoreRows.slice().sort((a,b)=>Number(a.lane)-Number(b.lane)).map(r=>'<div style="padding:7px;border-radius:7px;background:#fff;border:1px solid #e3e8ef"><span style="font-size:11px;color:#718096">'+esc(r.lane)+'号艇</span><br><b style="font-size:17px">'+(r.score==null?'—':esc(r.score)+'点')+'</b><div style="font-size:10px;color:#718096">'+esc(r.score_note||r.score_status||'')+'</div></div>').join('')+'</div><details style="margin-top:7px"><summary style="font-size:12px;color:#53647b;cursor:pointer">評価内訳・使用材料を見る</summary>'+scoreRows.slice().sort((a,b)=>Number(a.lane)-Number(b.lane)).map(r=>'<div style="padding:7px 0;border-top:1px solid #e3e8ef;font-size:11px"><b>'+esc(r.lane)+'号艇 '+esc(r.name||'')+'｜'+(r.score==null?'スコア未算出':esc(r.score)+'点')+'</b><div style="color:#718096">使用項目：'+esc((r.components||[]).join('・')||'なし')+'／有効重み '+esc(r.available_weight??0)+'</div><div style="color:#718096">'+(r.score_breakdown||[]).map(c=>esc(c.component)+' '+esc(c.score)+'点（重み '+esc(c.weight)+'）').join(' ／ ')+'</div></div>').join('')+'</details></div>':legacyRows.length?'<div style="margin:9px 0;padding:8px;border:1px solid #e3e8ef;border-radius:8px;font-size:12px;color:#718096">旧記録：保存されている総合スコア '+legacyRows.length+'艇分のみ表示。未保存の艇の当時スコアは復元できません。</div>':'<div style="margin:9px 0;padding:8px;border:1px solid #e3e8ef;border-radius:8px;font-size:12px;color:#718096">この初回記録には6艇スコアの保存情報がありません（旧記録）。</div>';
