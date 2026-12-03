@@ -2140,7 +2140,10 @@ async function loadTodayTestHistory(){
       if(a!==b&&a!==c&&b!==c)expanded.push(a+b+c);
      }
      const expected=new Set(run),actual=new Set(expanded);
-     if(actual.size===expected.size&&[...actual].every(v=>expected.has(v))){
+     const sizes=sets.map(v=>v.length);
+     const oneVariable=sizes.filter(n=>n>1).length===1;
+     const reciprocalPair=sizes[0]===1&&sizes[1]===2&&sizes[2]===2&&run.length===2;
+     if((oneVariable||reciprocalPair)&&actual.size===expected.size&&[...actual].every(v=>expected.has(v))){
       best={end:j,pattern:sets.map(v=>v.join('')).join('-'),covered:run};
      }
     }
