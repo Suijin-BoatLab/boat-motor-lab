@@ -2134,7 +2134,7 @@ async function loadTodayTestHistory(){
    while(i<bets.length){
     let best=null;
     for(let j=i+1;j<bets.length;j++){
-     const run=bets.slice(i,j+1),sets=[0,1,2].map(pos=>[...new Set(run.map(v=>v[pos]))]);
+     const run=bets.slice(i,j+1),sets=[0,1,2].map(pos=>[...new Set(run.map(v=>v[pos])).sort()]);
      const expanded=[];
      for(const a of sets[0])for(const b of sets[1])for(const c of sets[2]){
       if(a!==b&&a!==c&&b!==c)expanded.push(a+b+c);
