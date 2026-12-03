@@ -2348,9 +2348,9 @@ function methodTrialMatch(def,boats){
  if(def.key==='pattern_4_start_fast_motor1'){
   const b4=by.get(4),b1=by.get(1);if(!b4||!b1)return false;
   const validSt=boats.map(st).filter(v=>Number.isFinite(v)&&v>0);
-  const motorScores=boats.map(b=>Number(b?.motorScore)).filter(Number.isFinite);
+  const motorScores=boats.map(x=>x?.motorScore).filter(v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))).map(Number);
   const st4=st(b4),motor1=Number(b1.motorScore);
-  return validSt.length>=4&&Number.isFinite(st4)&&st4>0&&st4===Math.min(...validSt)&&motorScores.length>=4&&Number.isFinite(motor1)&&motor1===Math.max(...motorScores);
+  return validSt.length>=4&&Number.isFinite(st4)&&st4>0&&st4===Math.min(...validSt)&&motorScores.length>=4&&Number.isFinite(motor1)&&motor1>0&&motor1===Math.max(...motorScores);
  }
  return false;
 }
