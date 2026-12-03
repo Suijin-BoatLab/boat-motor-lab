@@ -1508,6 +1508,15 @@ button{font-weight:700}
 <section id="backtest" class="hidden">
  <h1>予測バックテスト</h1>
  <p class="muted small">過去の履歴だけを使って当時の予測スコアを再計算し、実際の着順と照合します。未来のデータは計算に含めません。</p>
+
+ <div class="panel" id="venueBiasPanel">
+  <h2>場別傾向検証｜24場のコース別実績</h2>
+  <p class="small muted">実際のレース結果から、場ごとの1〜6コース1着率と決まり手傾向を集計します。通常予想の評価・買い目には反映しない独立検証です。</p>
+  <div class="actions"><label>集計期間 <select id="venueBiasPeriod"><option value="recent90">直近90日</option><option value="first_half">前期（5月〜10月）</option><option value="second_half">後期（11月〜4月）</option><option value="year" selected>今年の累計</option></select></label><button class="btn primary" id="venueBiasRun" type="button">場別データを集計</button></div>
+  <p class="small muted" id="venueBiasStatus" aria-live="polite">ログイン後に集計できます。</p>
+  <div id="venueBiasSummary" class="venue-grid"></div>
+  <div class="tablewrap" id="venueBiasTable"></div>
+ </div>
  <div class="panel">
   <h2>検証する期間（最大14日間）</h2>
   <div class="actions"><label>開始日 <input id="backtestFrom" type="date"></label><label>終了日 <input id="backtestTo" type="date"></label><button class="btn primary" id="backtestRun">バックテスト開始</button></div>
@@ -1520,14 +1529,6 @@ button{font-weight:700}
  <h1>今日のレース検証</h1>
  <p class="muted small">保存済みの初回予想と実際のレース結果を確認し、狙い目ロジック・パターンの独立検証を行います。</p>
 
- <div class="panel" id="venueBiasPanel">
-  <h2>場別傾向検証｜24場のコース別実績</h2>
-  <p class="small muted">実際のレース結果から、場ごとの1〜6コース1着率と決まり手傾向を集計します。通常予想の評価・買い目には反映しない独立検証です。</p>
-  <div class="actions"><label>集計期間 <select id="venueBiasPeriod"><option value="recent90">直近90日</option><option value="first_half">前期（5月〜10月）</option><option value="second_half">後期（11月〜4月）</option><option value="year" selected>今年の累計</option></select></label><button class="btn primary" id="venueBiasRun" type="button">場別データを集計</button></div>
-  <p class="small muted" id="venueBiasStatus" aria-live="polite">ログイン後に集計できます。</p>
-  <div id="venueBiasSummary" class="venue-grid"></div>
-  <div class="tablewrap" id="venueBiasTable"></div>
- </div>
  <div class="panel" id="holeValidationCumulativePanel">
   <h2>穴検証｜累計成績</h2>
   <p class="small muted">2026/12/02以降の全日・全ロジック／パターンを合算。日付を切り替えても累計は変わりません。</p>
