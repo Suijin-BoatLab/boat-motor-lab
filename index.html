@@ -1929,6 +1929,10 @@ $('racerMasterRefresh')?.addEventListener('click',()=>{$('racerMasterSearch').va
 $('racerMasterSearch')?.addEventListener('keydown',e=>{if(e.key==='Enter')loadRacerMaster(0);});
 $('racerMasterReg')?.addEventListener('keydown',e=>{if(e.key==='Enter')loadRacerMaster(0);});
 let autoPredictionRunning=false;
+function isLaneOneClearTop(rankings){
+ const ordered=(Array.isArray(rankings)?rankings:[]).filter(x=>Number.isInteger(Number(x.lane))&&Number(x.lane)>=1&&Number(x.lane)<=6&&Number.isFinite(Number(x.score))).slice().sort((a,b)=>Number(b.score)-Number(a.score));
+ return ordered.length>=2&&Number(ordered[0].lane)===1&&Number(ordered[0].score)>Number(ordered[1].score);
+}
 function buildStoredHybridBets(trial){
  const rankings=Array.isArray(trial?.boat_rankings)?trial.boat_rankings:[];
  if(rankings.length<3)return [];
@@ -1946,7 +1950,9 @@ function buildStoredHybridBets(trial){
   combos.push({combo:a+"-"+b+"-"+c,score:value});
  }
  combos.sort((a,b)=>b.score-a.score||a.combo.localeCompare(b.combo));
- return combos.slice(0,10).map(x=>x.combo);
+ const laneOneFirst=isLaneOneClearTop(rankings);
+ const selected=laneOneFirst?combos.filter(x=>x.combo.startsWith("1-")).slice(0,6):combos.slice(0,10);
+ return selected.map(x=>x.combo);
 }
 const autoPredictionSleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function runAutoPredictionQueue(){
@@ -1984,11 +1990,11 @@ async function runAutoPredictionQueue(){
      }
      const bets=buildStoredHybridBets(trial);
      if(!bets.length)throw new Error('保存済みの選手評価から買い目を組み立てられません（順位データ '+(trial.boat_rankings||[]).length+'件）');
-     const {data:updated,error:updateError}=await cloudClient.from('race_prediction_trials').update({venue_name:job.venue_name||venue,priority_type:'STANDARD',a_material_score:null,b_material_score:null,bet_combinations:bets,unit_stake_yen:100,investment_yen:bets.length*100,forecast_snapshot:{engine_version:'standard_v1',generated_at:new Date().toISOString(),bet_strategy:'全艇総合評価順位ベース・10点',bet_combinations:bets},updated_at:new Date().toISOString()}).eq('id',trial.id).eq('user_id',cloudUser.id).select('id,bet_combinations').maybeSingle();
+     const {data:updated,error:updateError}=await cloudClient.from('race_prediction_trials').update({venue_name:job.venue_name||venue,priority_type:'STANDARD',a_material_score:null,b_material_score:null,bet_combinations:bets,unit_stake_yen:100,investment_yen:bets.length*100,forecast_snapshot:{engine_version:'standard_v1',generated_at:new Date().toISOString(),bet_strategy:isLaneOneClearTop(trial.boat_rankings)?"1号艇1着評価・6点":"全艇総合評価順位ベース・10点",bet_combinations:bets},updated_at:new Date().toISOString()}).eq('id',trial.id).eq('user_id',cloudUser.id).select('id,bet_combinations').maybeSingle();
      if(updateError)throw updateError;
      if(!updated||!(updated.bet_combinations||[]).length)throw new Error('買い目の更新結果を確認できませんでした');
      const savedAt=new Date().toISOString();
-     await cloudClient.from('auto_prediction_jobs').update({status:'completed',forecast_snapshot:{engine_version:'standard_v1',priority_type:'STANDARD',bet_combinations:updated.bet_combinations},generated_at:savedAt,completed_at:savedAt,last_error:null,updated_at:savedAt}).eq('id',job.id);
+     await cloudClient.from('auto_prediction_jobs').update({status:'completed',forecast_snapshot:{engine_version:'standard_v1',priority_type:'STANDARD',bet_strategy:isLaneOneClearTop(trial.boat_rankings)?"1号艇1着評価・6点":"全艇総合評価順位ベース・10点",bet_combinations:updated.bet_combinations},generated_at:savedAt,completed_at:savedAt,last_error:null,updated_at:savedAt}).eq('id',job.id);
      done++;continue;
     }
     homePayload=payload;homeVenue=venue;homeRace=Number(job.race_no);
@@ -5973,17 +5979,20 @@ async function loadRaceMotors(){
     combos.push({combo:a+"-"+b+"-"+c,score:value});
    }
    combos.sort((a,b)=>b.score-a.score||a.combo.localeCompare(b.combo));
-   return combos.slice(0,10).map(x=>x.combo);
+   const laneOneFirst=isLaneOneClearTop(rankings);
+   const selected=laneOneFirst?combos.filter(x=>x.combo.startsWith("1-")).slice(0,6):combos.slice(0,10);
+   return selected.map(x=>x.combo);
   };
   const hybridTrialBets=buildHybridTrialBets(boatRankings,scenarioRows);
+  const laneOneFirst=isLaneOneClearTop(boatRankings);
    if(predictionTrialCapture){const appStore=readPredictionStore(APP_PREDICTIONS_KEY),appVenue=homeVenue,appRaceNo=Number(homeRace),appKey=predictionRaceKey(date,appVenue,appRaceNo);appStore[appKey]={date,venue:appVenue,raceNo:appRaceNo,rankings:boatRankings.map(x=>({lane:x.lane,score:x.score})),generatedAt:new Date().toISOString()};try{localStorage.setItem(APP_PREDICTIONS_KEY,JSON.stringify(appStore));}catch(e){console.warn('App prediction snapshot save failed',e);}if(typeof renderUserPredictionComparison==='function')renderUserPredictionComparison();}
-  const hybridTrialPanel='<section class="card" style="margin-top:14px;padding:14px"><h3 style="margin:0 0 8px">通常予想｜全艇総合評価</h3><div class="home-sub">6艇の総合評価・選手傾向・モーター評価をもとに、通常の買い目候補を生成します。</div>'+(boatRankings.length?'<div class="home-sub"><b>総合評価順位：</b>'+boatRankings.map((x,i)=>(i+1)+'位 '+x.lane+'号艇 '+x.score+'点').join(' ／ ')+'</div>':'<div class="home-sub">総合評価の比較データ不足。買い目生成を保留します。</div>')+'<div class="home-sub">通常予想買い目：'+hybridTrialBets.length+'点（各100円換算）。オッズによる自動除外は行いません。</div><div id="hybridTrialSaveStatus" class="small muted" style="margin-top:6px">初回予想を保存中…</div></section>'
+  const hybridTrialPanel='<section class="card" style="margin-top:14px;padding:14px"><h3 style="margin:0 0 8px">通常予想｜全艇総合評価</h3><div class="home-sub">6艇の総合評価・選手傾向・モーター評価をもとに、通常の買い目候補を生成します。</div>'+(boatRankings.length?'<div class="home-sub"><b>総合評価順位：</b>'+boatRankings.map((x,i)=>(i+1)+'位 '+x.lane+'号艇 '+x.score+'点').join(' ／ ')+'</div>':'<div class="home-sub">総合評価の比較データ不足。買い目生成を保留します。</div>')+'<div class="home-sub">通常予想買い目（'+(laneOneFirst?'1号艇1着・6点':'通常・10点')+'）：'+hybridTrialBets.length+'点（各100円換算）。オッズによる自動除外は行いません。</div><div id="hybridTrialSaveStatus" class="small muted" style="margin-top:6px">初回予想を保存中…</div></section>'
   if(predictionTrialCapture){
    $('raceMotorCards').insertAdjacentHTML('beforeend',hybridTrialPanel);
    if(!cloudClient||!cloudUser){const saveLabel=$('hybridTrialSaveStatus');if(saveLabel)saveLabel.textContent='クラウド保存なし：3日間の記録にはログインが必要です。';}
   }
   if(predictionTrialCapture&&cloudClient&&cloudUser){
-   const trialPayload={user_id:cloudUser.id,race_date:date,venue_code:code,venue_name:homeVenue,race_no:homeRace,engine_version:"standard_v1",priority_type:"STANDARD",a_material_score:null,b_material_score:null,boat_rankings:boatRankings,scenario_snapshot:{summary:scenarioData.summary??null,scenarios:scenarioRows,eligibility:{mode:"STANDARD"}},input_snapshot:{generated_at:new Date().toISOString(),source:data.source??null,wind_direction:env.wind_direction??null,wind_speed:env.wind_speed??null,wave_height:env.wave_height??null,entry_prediction:env.entry_prediction??null,score_note:"全艇の総合評価順位と展開・選手・モーター評価を使う通常予想。オッズによる買い目除外なし。"},bet_combinations:hybridTrialBets,unit_stake_yen:100,investment_yen:hybridTrialBets.length*100,forecast_snapshot:{engine_version:"standard_v1",generated_at:new Date().toISOString(),bet_strategy:"全艇総合評価順位ベース・10点",bet_combinations:hybridTrialBets},outcome_status:"pending"};
+   const trialPayload={user_id:cloudUser.id,race_date:date,venue_code:code,venue_name:homeVenue,race_no:homeRace,engine_version:"standard_v1",priority_type:"STANDARD",a_material_score:null,b_material_score:null,boat_rankings:boatRankings,scenario_snapshot:{summary:scenarioData.summary??null,scenarios:scenarioRows,eligibility:{mode:"STANDARD"}},input_snapshot:{generated_at:new Date().toISOString(),source:data.source??null,wind_direction:env.wind_direction??null,wind_speed:env.wind_speed??null,wave_height:env.wave_height??null,entry_prediction:env.entry_prediction??null,score_note:"全艇の総合評価順位と展開・選手・モーター評価を使う通常予想。オッズによる買い目除外なし。"},bet_combinations:hybridTrialBets,unit_stake_yen:100,investment_yen:hybridTrialBets.length*100,forecast_snapshot:{engine_version:"standard_v1",generated_at:new Date().toISOString(),bet_strategy:laneOneFirst?"1号艇1着評価・6点":"全艇総合評価順位ベース・10点",bet_combinations:hybridTrialBets},outcome_status:"pending"};
    const {data:existingTrial,error:existingTrialError}=await cloudClient.from("race_prediction_trials").select("id,bet_combinations,created_at,priority_type,a_material_score,b_material_score,engine_version").eq("user_id",cloudUser.id).eq("race_date",date).eq("venue_code",code).eq("race_no",homeRace).in("engine_version",["hybrid_trial_v0.3","standard_v1"]).maybeSingle();
    let trialSaveError=existingTrialError||null,trialSaved=false;
    if(!trialSaveError&&!existingTrial){const {error}=await cloudClient.from("race_prediction_trials").insert(trialPayload);trialSaveError=error;trialSaved=!error;}
