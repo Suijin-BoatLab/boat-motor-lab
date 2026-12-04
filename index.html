@@ -1264,6 +1264,109 @@ button{font-weight:700}
 @media(max-width:600px){.pattern-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pattern-boat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pattern-bets{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}.pattern-bets span{font-size:12px;padding:7px 1px!important}}
 
 </style>
+
+<style id="suijin-neon-blue-theme">
+/* SUJIN NEON BLUE — visual-only theme. No application logic or data styles are modified. */
+:root{
+ color-scheme:dark!important;
+ --bg:#03080d;--panel:#07131d;--panel2:#0a1c2a;--line:#12394a;
+ --muted:#8baab8;--text:#e8faff;--blue:#22dfff;--green:#43e6b0;
+ --gold:#ffd65a;--red:#ff667f;
+}
+html,body{background:#03080d!important;color:#e8faff!important}
+body{
+ background:
+ radial-gradient(ellipse at 50% -18%,rgba(0,194,255,.16),transparent 48%),
+ linear-gradient(180deg,#03080d 0%,#050b12 48%,#020609 100%)!important;
+}
+header{
+ background:rgba(3,10,16,.97)!important;color:#e8faff!important;
+ border-bottom:1px solid #087e9c!important;
+ box-shadow:0 5px 24px rgba(0,214,255,.10),0 1px 0 rgba(64,231,255,.22)!important;
+ backdrop-filter:blur(12px);
+}
+.brand{color:#eaffff!important;text-shadow:0 0 8px rgba(39,220,255,.8),0 0 22px rgba(0,177,255,.45)}
+.brand span,.home-title,h1{color:#53eaff!important;text-shadow:0 0 10px rgba(0,208,255,.25)}
+.sub{color:#7eaeba!important}
+nav{scrollbar-color:#087e9c #06111a}
+nav button{
+ color:#a9d8e5!important;background:#071722!important;
+ border:1px solid #12485a!important;border-radius:10px!important;
+ box-shadow:inset 0 0 12px rgba(0,193,255,.035);
+}
+nav button.active{
+ color:#eaffff!important;background:linear-gradient(180deg,#07516b,#063044)!important;
+ border:1px solid #28ddff!important;
+ box-shadow:0 0 7px rgba(0,220,255,.7),0 0 18px rgba(0,183,255,.25),inset 0 0 14px rgba(0,220,255,.14)!important;
+}
+main{color:#e8faff!important}
+.panel,.stat,.boat,.motor-boat{
+ background:linear-gradient(145deg,rgba(8,27,40,.98),rgba(4,14,23,.99))!important;
+ border:1px solid #145269!important;border-radius:13px!important;
+ box-shadow:0 0 0 1px rgba(0,199,255,.035),0 5px 18px rgba(0,0,0,.28),inset 0 0 18px rgba(0,177,255,.025)!important;
+}
+.panel h2,.boathead,.motor-head{color:#bdf7ff!important}
+h2{color:#a9f3ff}
+.muted,.small,.home-sub,th{color:#8baab8!important}
+input,select,textarea{
+ color:#e8faff!important;background:#04111a!important;border:1px solid #1a5266!important;
+ border-radius:9px!important;box-shadow:inset 0 0 10px rgba(0,175,255,.04);
+}
+input::placeholder,textarea::placeholder{color:#668795!important}
+input:focus,select:focus,textarea:focus{
+ outline:2px solid #20dfff!important;border-color:#20dfff!important;
+ box-shadow:0 0 8px rgba(0,220,255,.45)!important;
+}
+.btn,nav button,.race-pill{
+ transition:box-shadow .16s ease,border-color .16s ease,background .16s ease;
+}
+.btn{
+ color:#dffaff!important;background:#092333!important;border:1px solid #17617a!important;
+ box-shadow:inset 0 0 12px rgba(0,192,255,.06);
+}
+.btn.primary,.race-pill.active{
+ color:#f0fdff!important;background:linear-gradient(180deg,#087eaa,#075072)!important;
+ border:1px solid #34e3ff!important;
+ box-shadow:0 0 8px rgba(0,214,255,.45),inset 0 0 12px rgba(0,220,255,.16)!important;
+}
+.btn.secondary{background:#091923!important;color:#b7dbe5!important}
+.btn.danger{background:#29121b!important;border-color:#a83d59!important;color:#ff9cad!important}
+.stat{background:linear-gradient(145deg,#081a27,#06111b)!important}
+.stat b,.motor-score{color:#35e3ff!important;text-shadow:0 0 10px rgba(0,213,255,.35)}
+table{color:#e5f8fc!important}
+th,td{border-bottom:1px solid #153746!important}
+th{background:#071722!important}
+.tablewrap{border-radius:9px}
+.tag{background:#07364a!important;color:#79eaff!important;border:1px solid #12617b}
+.notice{background:#211d12!important;border-left-color:#ffd65a!important;color:#ffe7a1!important}
+.empty{color:#8baab8!important}
+.venue-card{
+ background:linear-gradient(145deg,#0a1c29,#07121c)!important;
+ border:1px solid #17465a!important;color:#c8e8f0!important;
+ box-shadow:inset 0 0 14px rgba(0,180,255,.045);
+}
+.venue-card.active{
+ background:linear-gradient(145deg,#08354a,#071a29)!important;
+ border:2px solid #2bdeff!important;padding:8px 4px!important;
+ box-shadow:0 0 9px rgba(0,216,255,.48),inset 0 0 16px rgba(0,216,255,.10)!important;
+}
+.venue-card.cancelled{background:#151c22!important;border-color:#3b4b55!important;color:#8798a0!important}
+.venue-meta{background:#0b2533!important;color:#b6eaf4!important}
+.venue-meta.grade{background:#087aa4!important;color:#fff!important}
+.race-pill{background:#081b28!important;color:#bfeaf3!important;border-color:#1a5368!important}
+.motor-boat{background:linear-gradient(145deg,#081b29,#06111b)!important}
+.scorebar{background:#102b38!important}
+.scorebar i{background:linear-gradient(90deg,#087eaa,#37e6ff)!important;box-shadow:0 0 9px rgba(0,220,255,.45)}
+footer{color:#7395a2!important}
+button:focus-visible,.btn:focus-visible{outline:2px solid #2ce5ff!important;outline-offset:3px}
+a{color:#56e5ff}
+@media(max-width:600px){
+ header{background:rgba(3,10,16,.98)!important}
+ nav button{min-height:43px}
+ .panel{box-shadow:0 4px 15px rgba(0,0,0,.25),inset 0 0 14px rgba(0,177,255,.025)!important}
+}
+</style>
+
 </head>
 <body>
 <header><div class="brand">BOAT <span>MOTOR</span> LAB</div><div class="sub">MOTOR PERFORMANCE & RACE HISTORY</div><nav><button class="active" data-tab="home">🚩<br>開催一覧</button><button data-tab="prediction">🎯<br>予想</button><button data-tab="mainPrediction">🎯<br>本命予想</button><button data-tab="todayTest">🧪<br>穴検証</button><button data-tab="memberOnly">🔒<br>メンバー専用</button><button data-tab="entry">✍️<br>データ入力</button><button data-tab="analysis">📊<br>機力分析</button><button data-tab="history">🗂️<br>記録一覧</button><button data-tab="fHistory">🚩<br>F情報</button><button data-tab="backtest">🎯<br>検証</button><button data-tab="backup">☁️<br>保存・設定</button></nav></header>
