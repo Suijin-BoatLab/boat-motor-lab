@@ -3007,9 +3007,9 @@ const methodTrialDefinitions=[
  {category:'logic',key:'logic_3_top',name:'ロジック①｜3号艇優位型',bets:['312','314','315','321','324','325']},
  {category:'logic',key:'logic_inner_123',name:'ロジック②｜内3艇・差し＋まくり差し型',bets:['123','132','213','231','312','321']},
  {category:'pattern',key:'pattern_4_start_5_follow',name:'パターン①｜4号艇スタート一撃＋5号艇連動型',bets:(()=>{const a=[];for(const second of [1,5])for(let third=1;third<=6;third++)if(third!==4&&third!==second)a.push('4'+second+third);for(let third=1;third<=6;third++)if(third!==5&&third!==4)a.push('54'+third);return [...new Set(a)];})()},
- {category:'pattern',key:'pattern_3course_late_avg_fast_actual',name:'パターン②｜3コース平均ST遅め・本番先手まくり型',bets:[],sampleOnly:true,afterRace:true},
+ {category:'pattern',key:'pattern_3course_late_avg_fast_actual',name:'パターン②｜3コース平均ST遅め・本番先手まくり型',bets:[],afterRace:true},
  {category:'pattern',key:'pattern_4_start_fast_motor1',name:'パターン③｜4コース・スタート優位＋1号艇機力上位型',bets:(()=>{const a=[];for(let third=1;third<=6;third++)if(third!==1&&third!==4)a.push('41'+third);for(const second of [2,3,5,6])a.push('4'+second+'1');return a;})()},
- {category:'pattern',key:'pattern_same_day_multi_exhibition_leaders',name:'パターン④｜当日展示・複数項目最速型',bets:[],sampleOnly:true,afterExhibition:true},
+ {category:'pattern',key:'pattern_same_day_multi_exhibition_leaders',name:'パターン④｜当日展示・複数項目最速型',bets:[],afterExhibition:true},
  {category:'pattern',key:'pattern_4_start_gap_3_score',name:'パターン⑤｜4号艇スタート優位＋3号艇低スコア型',bets:(()=>{const a=[];for(const second of [1,5])for(let third=1;third<=6;third++)if(third!==4&&third!==second)a.push('4'+second+third);return a;})()},
  {category:'pattern',key:'pattern_35_branch',name:'パターン⑥｜35-35分岐型',bets:(()=>{const a=[];for(const first of [3,5])for(const second of [5,3])if(first!==second)for(let third=1;third<=6;third++)if(third!==first&&third!==second)a.push(''+first+second+third);for(let third=1;third<=6;third++)if(third!==5&&third!==1)a.push('51'+third);return [...new Set(a)];})()}
 ];
@@ -3032,9 +3032,16 @@ function methodTrialMatch(def,boats){
    method(by.get(2),2)==='差し'&&method(by.get(3),3)==='まくり差し';
  }
  if(def.key==='pattern_4_start_5_follow'){
-  const b3=by.get(3),b4=by.get(4);if(!b3||!b4)return false;
-  const st3=st(b3),st4=st(b4),score3=score(b3),score4=score(b4);
-  return Number.isFinite(st3)&&st3>0&&Number.isFinite(st4)&&st4>0&&(st3-st4)>=0.03&&Number.isFinite(score3)&&Number.isFinite(score4)&&score4>score3;
+  const b4=by.get(4),b5=by.get(5);if(!b4||!b5)return false;
+  const st4=st(b4),innerSt=[1,2,3].map(n=>st(by.get(n))).filter(v=>Number.isFinite(v)&&v>0);
+  const course4=b4?.attackProfile?.course?.['4']||b4?.attackProfile?.course?.[4]||{};
+  const method4=String(course4.dominant_method||b4?.attackProfile?.dominant_method||'');
+  const motorScores=boats.map(b=>Number(b.motorScore)).filter(v=>Number.isFinite(v));
+  const motor5=Number(b5.motorScore);
+  const hasAttack=['まくり','まくり差し'].some(x=>method4.includes(x))||
+   Number(course4.makuri_rate||0)>=10||Number(course4.makuri_sashi_rate||0)>=10;
+  const motor5AboveMid=motorScores.length>=4&&Number.isFinite(motor5)&&motor5>=motorScores.sort((a,b)=>a-b)[Math.floor((motorScores.length-1)/2)];
+  return Number.isFinite(st4)&&st4>0&&innerSt.length>=2&&st4<=Math.min(...innerSt)&&hasAttack&&motor5AboveMid;
  }
  if(def.key==='pattern_3course_late_avg_fast_actual'){
   const b1=by.get(1),b2=by.get(2),b3=by.get(3);
@@ -3046,13 +3053,15 @@ function methodTrialMatch(def,boats){
    Number(b3.finishRank)===1&&String(b3.decisionMethod||'').includes('まくり');
  }
  if(def.key==='pattern_same_day_multi_exhibition_leaders'){
+  const b3=by.get(3);if(!b3)return false;
   const metrics=['lapTime','turnTime','straightTime'];
   const validMetrics=metrics.filter(k=>boats.filter(b=>Number.isFinite(Number(b[k]))&&Number(b[k])>0).length>=4);
   if(validMetrics.length<2)return false;
-  return boats.some(b=>validMetrics.filter(k=>{
-   const v=Number(b[k]),values=boats.map(x=>Number(x[k])).filter(x=>Number.isFinite(x)&&x>0);
+  const leaders=validMetrics.filter(k=>{
+   const v=Number(b3[k]),values=boats.map(x=>Number(x[k])).filter(x=>Number.isFinite(x)&&x>0);
    return Number.isFinite(v)&&v>0&&v===Math.min(...values);
-  }).length>=2);
+  }).length;
+  return leaders>=2;
  }
  if(def.key==='pattern_4_start_fast_motor1'){
   const b4=by.get(4),b1=by.get(1);if(!b4||!b1)return false;
