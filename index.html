@@ -1429,6 +1429,24 @@ button{font-weight:700}
   <div id="twoHeadList"></div>
  </div>
  <div class="notice">率は対象日の前日までの過去6か月間を対象に、選手本人の実際の進入コース別に算出しています。対象日当日の結果は含みません。抽出時は枠なりを前提とし、直前情報の展示進入6艇分が揃い、1〜6コースの有効な組み合わせで枠なり以外と確認できたレースは除外します。展示進入は本番進入と異なる場合があります。展示進入未取得のレースは枠なり未確認として暫定判定します。履歴がない選手・コースは判定対象外です。表示率の横に分子／出走数を表示します。</div>
+ <div class="panel" id="predictionMethodTrialCumulativePanel">
+  <h2>穴ロジック・パターン｜通算成績</h2>
+  <p class="small muted">保存済みの穴ロジック・パターン検証だけを集計します。本命予想・通常の独立検証とは別集計です。</p>
+  <div id="predictionMethodTrialCumulative" class="hole-cumulative-grid">
+   <div class="hole-cumulative-card"><span>総購入点数</span><b>読み込み中</b><small>検証買い目数</small></div>
+   <div class="hole-cumulative-card"><span>総投資金額</span><b>—</b><small>累計検証投資額</small></div>
+   <div class="hole-cumulative-card"><span>的中率</span><b>—</b><small>結果確定レース中</small></div>
+   <div class="hole-cumulative-card"><span>回収率</span><b>—</b><small>払戻額 ÷ 検証投資額</small></div>
+  </div>
+  <p class="small muted" id="predictionMethodTrialCumulativeStatus" aria-live="polite">通算成績を読み込んでいます。</p>
+ </div>
+ <div class="panel" id="predictionMethodTrialDailyPanel">
+  <h2>穴ロジック・パターン｜日別・日付時点の累計成績</h2>
+  <p class="small muted">日ごとの成績と、その日までの通算成績を表示します。日付を選択して確認でき、結果確定に合わせて更新されます。</p>
+  <div class="field" style="max-width:320px;margin:12px 0 16px"><label for="predictionMethodTrialDailyDate">表示する日付</label><select id="predictionMethodTrialDailyDate"><option value="">日付を読み込んでいます…</option></select></div>
+  <div id="predictionMethodTrialDailyCards"><div class="empty">日別成績を読み込んでいます。</div></div>
+  <p class="small muted" id="predictionMethodTrialDailyStatus" aria-live="polite">日別データを読み込んでいます。</p>
+ </div>
  <div class="panel" id="predictionMethodTrialPanel" style="margin-top:16px">
   <h2>穴ロジック・パターン検証</h2>
   <p class="small muted">通常予想とは独立して、保存済み初回予想のスナップショットから候補を抽出・保存します。抽出後の条件・買い目は固定し、結果を自動照合してロジック別・パターン別に集計します。</p>
@@ -2855,6 +2873,95 @@ async function extractPredictionMethodTrials(){
   if(diag)diag.textContent='判定状況を取得できませんでした。既存候補・データは変更していません。';
  }finally{btn.disabled=false;}
 }
+function methodTrialNormalizeDate(value){
+ if(!value)return '';
+ if(typeof value==='string'){
+  const match=value.match(/^(\\d{4}-\\d{2}-\\d{2})/);
+  if(match)return match[1];
+ }
+ const parsed=new Date(value);
+ if(!Number.isFinite(parsed.getTime()))return '';
+ return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(parsed);
+}
+function methodTrialPerformanceSummary(rows){
+ const bets=rows.reduce((n,x)=>n+(Array.isArray(x.test_bets)?x.test_bets.length:0),0);
+ const checked=rows.filter(x=>x.result_status==='checked');
+ const hits=checked.filter(x=>Array.isArray(x.hit_combinations)&&x.hit_combinations.length>0);
+ const investment=rows.reduce((n,x)=>n+Number(x.investment_yen??((Array.isArray(x.test_bets)?x.test_bets.length:0)*Number(x.unit_stake_yen||100))),0);
+ const returned=rows.reduce((n,x)=>n+Number(x.returned_yen||0),0);
+ return {races:rows.length,bets,checked:checked.length,hits:hits.length,investment,returned,hitRate:checked.length?hits.length/checked.length*100:null,recovery:investment?returned/investment*100:null};
+}
+async function loadPredictionMethodTrialPerformance(){
+ const cumulativeBox=$('predictionMethodTrialCumulative'),cumulativeStatus=$('predictionMethodTrialCumulativeStatus');
+ const dailyBox=$('predictionMethodTrialDailyCards'),dailyStatus=$('predictionMethodTrialDailyStatus'),dateSelect=$('predictionMethodTrialDailyDate');
+ if(!cumulativeBox||!cumulativeStatus||!dailyBox||!dailyStatus||!dateSelect)return;
+ if(!cloudClient||!cloudUser){
+  cumulativeStatus.textContent='通算成績を見るにはログインしてください。';
+  dailyStatus.textContent='日別成績を見るにはログインしてください。';
+  dailyBox.innerHTML='';
+  return;
+ }
+ try{
+  const all=[];let offset=0;const batchSize=1000;
+  while(true){
+   const {data,error}=await cloudClient.from('prediction_method_trials')
+    .select('race_date,test_bets,result_status,hit_combinations,investment_yen,returned_yen,unit_stake_yen')
+    .eq('user_id',cloudUser.id).order('race_date').range(offset,offset+batchSize-1);
+   if(error)throw error;
+   const page=data||[];all.push(...page);
+   if(page.length<batchSize)break;
+   offset+=batchSize;
+  }
+  const active=all.filter(x=>x.result_status!=='cancelled')
+   .map(x=>({...x,race_date:methodTrialNormalizeDate(x.race_date)}))
+   .filter(x=>x.race_date);
+  const total=methodTrialPerformanceSummary(active);
+  const money=n=>Number(n||0).toLocaleString('ja-JP')+'円';
+  const rate=n=>n==null?'—':n.toFixed(1)+'%';
+  const values=[
+   ['総購入点数',total.bets.toLocaleString('ja-JP')+'点','検証買い目数'],
+   ['総投資金額',money(total.investment),'累計検証投資額'],
+   ['的中率',rate(total.hitRate),'的中 '+total.hits+'R ／ 結果確定 '+total.checked+'R'],
+   ['回収率',rate(total.recovery),'総払戻 '+money(total.returned)]
+  ];
+  cumulativeBox.innerHTML=values.map(v=>'<div class="hole-cumulative-card"><span>'+v[0]+'</span><b>'+v[1]+'</b><small>'+v[2]+'</small></div>').join('');
+  cumulativeStatus.textContent='保存済み '+total.races+'レースを集計。通常予想・本命予想・他の独立検証データは含みません。';
+  const dates=[...new Set(active.map(x=>x.race_date))].sort().reverse();
+  if(!dates.length){
+   dateSelect.innerHTML='<option value="">日付データなし</option>';
+   dailyBox.innerHTML='<div class="empty">日別成績はまだありません。</div>';
+   dailyStatus.textContent='集計対象の穴ロジック・パターン検証データがありません。';
+   return;
+  }
+  const esc=v=>methodEsc(v);
+  const metricHtml=summary=>[
+   ['購入点数',summary.bets.toLocaleString('ja-JP')+'点'],
+   ['投資金額',money(summary.investment)],
+   ['的中率',rate(summary.hitRate)],
+   ['回収率',rate(summary.recovery)]
+  ].map(v=>'<div class="main-daily-metric"><span>'+v[0]+'</span><b>'+v[1]+'</b></div>').join('');
+  const previous=dateSelect.value;
+  dateSelect.innerHTML=dates.map(date=>'<option value="'+date+'">'+esc(date.replace(/-/g,'/'))+'</option>').join('');
+  dateSelect.value=dates.includes(previous)?previous:dates[0];
+  const render=()=>{
+   const date=dateSelect.value;
+   const day=methodTrialPerformanceSummary(active.filter(x=>x.race_date===date));
+   const through=methodTrialPerformanceSummary(active.filter(x=>x.race_date<=date));
+   const label=date.replace(/-/g,'/');
+   dailyBox.innerHTML='<section class="main-daily-entry"><div class="main-daily-date">'+esc(label)+'</div><div class="main-daily-columns">'+
+    '<div class="main-daily-block"><h3>当日成績</h3><div class="main-daily-metrics">'+metricHtml(day)+'</div><p class="main-daily-meta">対象 '+day.races+'R ／ 的中 '+day.hits+'R・結果確定 '+day.checked+'R<br>払戻金額 '+money(day.returned)+'</p></div>'+
+    '<div class="main-daily-block cumulative"><h3>その日までの累計</h3><div class="main-daily-metrics">'+metricHtml(through)+'</div><p class="main-daily-meta">対象 '+through.races+'R ／ 的中 '+through.hits+'R・結果確定 '+through.checked+'R<br>総払戻金額 '+money(through.returned)+'</p></div>'+
+    '</div></section>';
+   dailyStatus.textContent='表示中：'+label+'｜全 '+dates.length+'日から選択。結果未確定レースは的中率の分母から除外し、中止レースは集計対象外です。';
+  };
+  dateSelect.onchange=render;
+  render();
+ }catch(e){
+  cumulativeStatus.textContent='通算成績を読み込めません：'+(e?.message||String(e));
+  dailyStatus.textContent='日別成績を読み込めません：'+(e?.message||String(e));
+ }
+}
+
 async function loadPredictionMethodTrials(){
  const date=$('methodTrialDate')?.value||$('homeDate')?.value;
  const status=$('methodTrialStatus'),summary=$('methodTrialSummary'),box=$('methodTrialRows');
@@ -2882,6 +2989,7 @@ async function loadPredictionMethodTrials(){
   summary.innerHTML=groups.filter(g=>methodTrialFilter==='all'||g.d.category===methodTrialFilter).map(g=>'<article class="panel"><b>'+methodEsc(g.d.name)+'</b><div class="pattern-summary-grid"><div><span>抽出</span><b>'+g.a.length+'R</b></div><div><span>結果確定</span><b>'+g.checked.length+'R</b></div><div><span>的中</span><b>'+g.hits.length+'R</b></div><div><span>的中率</span><b>'+(g.checked.length?(g.hits.length/g.checked.length*100).toFixed(1)+'%':'—')+'</b></div><div><span>購入額</span><b>'+g.investment.toLocaleString('ja-JP')+'円</b></div><div><span>払戻</span><b>'+g.returned.toLocaleString('ja-JP')+'円</b></div><div><span>回収率</span><b>'+(g.investment?(g.returned/g.investment*100).toFixed(1)+'%':'—')+'</b></div></div></article>').join('');
   box.innerHTML=filtered.length?filtered.map(x=>'<article class="panel"><h3>'+methodEsc(x.venue_name)+' '+x.race_no+'R｜'+methodEsc(x.method_name)+'</h3><p class="small muted">状態：'+methodEsc(x.result_status)+'／結果：'+methodEsc(x.actual_order||'未確定')+'／払戻：'+Number(x.returned_yen||0).toLocaleString('ja-JP')+'円</p><div class="pattern-bets">'+(x.test_bets||[]).map((b,i)=>'<span style="display:inline-block;margin:3px;padding:5px 7px;border-radius:6px;background:'+( (x.hit_combinations||[]).includes(b)?'#fde2e0':'#eef2f7')+';font-weight:800">'+(i+1)+'. '+methodEsc(b)+'</span>').join('')+'</div><p class="small muted">'+methodEsc(x.condition_snapshot?.rule_note||'条件スナップショット保存済み')+'｜'+(x.method_key==='pattern_3course_late_avg_fast_actual'?'参考事例・自動買い目集計対象外':'投資 '+Number(x.investment_yen||0).toLocaleString('ja-JP')+'円')+'／払戻 '+Number(x.returned_yen||0).toLocaleString('ja-JP')+'円</p></article>').join(''):'<div class="empty">この日の該当候補はまだありません。初回予想データが保存された後に抽出してください。</div>';
   status.textContent=date+'｜ロジック '+list.filter(x=>x.method_category==='logic').length+'件／パターン '+list.filter(x=>x.method_category==='pattern').length+'件。結果照合済み '+list.filter(x=>x.result_status==='checked').length+'件。';
+  await loadPredictionMethodTrialPerformance();
  }catch(e){status.textContent='検証データの読み込みに失敗：'+(e?.message||String(e));}
 }
 $('methodTrialExtract')?.addEventListener('click',extractPredictionMethodTrials);
