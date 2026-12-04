@@ -7293,4 +7293,55 @@ document.addEventListener('DOMContentLoaded',function(){
 }
 </style>
 
+
+<style id="suijin-emerald-metal-card-edges">
+/* SUIJIN EMERALD METAL CARD EDGES V6 — visual-only card and divider treatment */
+:root{
+ --suijin-edge-emerald:#39877f;
+ --suijin-edge-inner:#315e5b;
+ --suijin-edge-soft:#294844;
+}
+main .panel,main .stat,main .boat,main .motor-boat,
+main .venue-card,main .race-pill,main .suijin-home-panel,
+main [class*="-card"],main [class*="-panel"],
+main article[class],main details[class],
+#mainPredictionRaceCards>article,
+#mainPredictionDailyCards .main-daily-date,
+#mainPredictionDailyCards .main-daily-block,
+#mainPredictionDailyCards .main-daily-metric,
+#racePatternDailyCards .main-daily-date,
+#racePatternDailyCards .main-daily-block,
+#racePatternDailyCards .main-daily-metric,
+#predictionMethodTrialDailyCards .main-daily-date,
+#predictionMethodTrialDailyCards .main-daily-block,
+#predictionMethodTrialDailyCards .main-daily-metric,
+#methodTrialSummary .pattern-summary-grid>div,
+#racePatternSummary .pattern-summary-grid>div,
+#methodTrialRows .pattern-race-card,
+#racePatternRows .pattern-race-card,
+#methodTrialRows .pattern-boat,
+#racePatternRows .pattern-boat,
+#holeValidationCumulative .hole-cumulative-card,
+#holeValidationCumulativePanel .hole-cumulative-card,
+#mainPredictionCumulative .hole-cumulative-card,
+#racePatternCumulativePanel .hole-cumulative-card{
+ border-color:var(--suijin-edge-emerald)!important;
+}
+main .panel hr,main .panel .divider,main .panel td,main .panel th,
+main .tablewrap,main .motor-stats-wrap,main .motor-recent-wrap,
+main .motor-stats-table td,main .motor-stats-table th,
+main .motor-recent-table td,main .motor-recent-table th,
+#mainPredictionRaceCards>article>div[style*="display:grid"]>div,
+#mainPredictionRaceCards>article>div[style*="line-height"] span,
+#methodTrialRows .pattern-bets span,
+#racePatternRows .pattern-bets span{
+ border-color:var(--suijin-edge-inner)!important;
+}
+main .venue-card.active,main .race-pill.active,
+#mainPredictionRaceCards .is-selected,
+#mainPredictionRaceCards [aria-current="true"]{
+ border-color:#35e7ff!important;
+}
+</style>
+
 </body></html>
