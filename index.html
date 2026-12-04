@@ -2233,7 +2233,7 @@ async function loadMainPredictionCumulative(){
   status.textContent='2026/12/02以降｜全レース初回予想 '+values.races+'件を集計。独立パターン・ロジック検証の成績は含みません。';
 
   if(dailyBox&&dailyStatus){
-   const dates=[...new Set(active.map(x=>String(x.race_date||'')).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x)))].sort().reverse();
+   const dates=[...new Set(active.map(x=>normalizeRaceDate(x.race_date)).filter(Boolean))].sort().reverse();
    const dateSelect=$('mainPredictionDailyDate');
    if(!dates.length){
     if(dateSelect)dateSelect.innerHTML='<option value="">日付データなし</option>';
@@ -2375,17 +2375,26 @@ async function loadRacePatternCumulative(){
  if(!cloudClient||!cloudUser){status.textContent='日別成績を見るにはログインしてください。';box.innerHTML='';return;}
  try{
   const all=[];let offset=0,batchSize=1000;
+  // 日付条件をDB側に押し込まず、ユーザーの保存データをページ取得してから日付を正規化する。
+  // date列の返却形式差で日付候補が0件になるケースを避ける。
   while(true){
    const {data,error}=await cloudClient.from('race_pattern_trials')
     .select('race_date,test_bets,result_status,hit_combinations,investment_yen,returned_yen,unit_stake_yen')
-    .eq('user_id',cloudUser.id).gte('race_date','2026-12-03')
+    .eq('user_id',cloudUser.id)
     .order('race_date').range(offset,offset+batchSize-1);
    if(error)throw error;
    const page=data||[];all.push(...page);
    if(page.length<batchSize)break;
    offset+=batchSize;
   }
-  const active=all.filter(x=>x.result_status!=='cancelled');
+  const normalizeRaceDate=value=>{
+   if(!value)return '';
+   const raw=String(value).trim();
+   const date=raw.slice(0,10);
+   return date.length===10&&date[4]==='-'&&date[7]==='-'?date:'';
+  };
+  const active=all.filter(x=>x.result_status!=='cancelled'&&normalizeRaceDate(x.race_date)>='2026-12-03')
+   .map(x=>({...x,race_date:normalizeRaceDate(x.race_date)}));
   const summarize=rows=>{
    const checked=rows.filter(x=>x.result_status==='checked');
    const hits=checked.filter(x=>Array.isArray(x.hit_combinations)&&x.hit_combinations.length>0);
@@ -2402,7 +2411,9 @@ async function loadRacePatternCumulative(){
   if(!dates.length){
    if(dateSelect)dateSelect.innerHTML='<option value="">日付データなし</option>';
    box.innerHTML='<div class="empty">日別成績はまだありません。</div>';
-   status.textContent='集計対象の狙い目パターンデータがありません。';
+   status.textContent=all.length
+    ?'保存データ '+all.length+'件を取得しましたが、2026/12/03以降の日別集計対象がありません。'
+    :'狙い目パターンの保存データが見つかりません。ログイン状態を確認してください。';
    return;
   }
   const esc=typeof escapeHtml==='function'?escapeHtml:(v=>String(v).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])));
