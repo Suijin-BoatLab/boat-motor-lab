@@ -7405,4 +7405,65 @@ main .highlight,main .important{
 }
 </style>
 
+
+<style id="suijin-emerald-cyber-four-color">
+/* SUIJIN EMERALD CYBER FOUR-COLOR V8 — confirmed brand palette */
+:root{
+ --suijin-brand-emerald:#39877f;
+ --suijin-summary-emerald:#526d70;
+ --suijin-selected-cyan:#35e7ff;
+ --suijin-emphasis-purple:#b66cff;
+}
+/* Base: emerald metal on ordinary cards */
+main .panel,main .stat,main .boat,main .motor-boat,
+main .venue-card,main .race-pill,main .suijin-home-panel,
+main [class*="-card"],main [class*="-panel"],
+main article[class],main details[class],
+#mainPredictionRaceCards>article{
+ border-color:var(--suijin-brand-emerald)!important;
+}
+/* Summary cards: muted emerald graphite */
+#mainPredictionDailyPanel,
+#mainPredictionDailyCards .main-daily-date,
+#mainPredictionDailyCards .main-daily-block,
+#mainPredictionDailyCards .main-daily-metric,
+#racePatternDailyCards .main-daily-date,
+#racePatternDailyCards .main-daily-block,
+#racePatternDailyCards .main-daily-metric,
+#predictionMethodTrialDailyCards .main-daily-date,
+#predictionMethodTrialDailyCards .main-daily-block,
+#predictionMethodTrialDailyCards .main-daily-metric,
+#methodTrialSummary .pattern-summary-grid>div,
+#racePatternSummary .pattern-summary-grid>div,
+#methodTrialRows .pattern-summary-grid>div,
+#racePatternRows .pattern-summary-grid>div,
+#holeValidationCumulative .hole-cumulative-card,
+#holeValidationCumulativePanel .hole-cumulative-card,
+#mainPredictionCumulative .hole-cumulative-card,
+#racePatternCumulativePanel .hole-cumulative-card{
+ border-color:var(--suijin-summary-emerald)!important;
+}
+/* Selected cards and active controls */
+main .venue-card.active,main .race-pill.active,
+main .tab.active,main .btn.active,
+main [aria-selected="true"],main [aria-pressed="true"],
+#mainPredictionRaceCards>article.is-selected{
+ border-color:var(--suijin-selected-cyan)!important;
+ box-shadow:0 0 0 1px rgba(53,231,255,.22),0 0 12px rgba(53,231,255,.12)!important;
+}
+/* Important emphasis: purple; preserve rank/result colors */
+main .tag,main .highlight,main .important,
+main .badge-purple,main [data-emphasis="important"],
+main .suijin-home-panel .home-title{
+ border-color:var(--suijin-emphasis-purple)!important;
+}
+main .tag,main .badge-purple,main [data-emphasis="important"]{
+ color:#d9b5ff!important;
+ background:rgba(182,108,255,.12)!important;
+}
+main .highlight,main .important{
+ color:#d9b5ff!important;
+}
+</style>
+
 </body></html>
