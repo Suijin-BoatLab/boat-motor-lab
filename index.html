@@ -2187,6 +2187,14 @@ async function loadTodayTestHistory(){
 }
 
 
+function normalizeRaceDate(value){
+ if(!value)return '';
+ if(value instanceof Date&&!Number.isNaN(value.getTime()))return value.toISOString().slice(0,10);
+ const raw=String(value).trim();
+ const match=raw.match(/^(\\d{4}-\\d{2}-\\d{2})/);
+ return match?match[1]:'';
+}
+
 async function loadMainPredictionCumulative(){
  const box=$('mainPredictionCumulative'),status=$('mainPredictionCumulativeStatus');
  const dailyBox=$('mainPredictionDailyCards'),dailyStatus=$('mainPredictionDailyStatus');
@@ -2209,7 +2217,7 @@ async function loadMainPredictionCumulative(){
    if(page.length<batchSize)break;
    offset+=batchSize;
   }
-  const active=all.filter(x=>x.result_status!=='cancelled');
+  const active=all.filter(x=>x.result_status!=='cancelled').map(x=>({...x,race_date:normalizeRaceDate(x.race_date)}));
   const summarize=rows=>{
    const checked=rows.filter(x=>x.result_status==='checked');
    const hits=checked.filter(x=>Array.isArray(x.hit_combinations)&&x.hit_combinations.length>0);
@@ -2387,14 +2395,9 @@ async function loadRacePatternCumulative(){
    if(page.length<batchSize)break;
    offset+=batchSize;
   }
-  const normalizeRaceDate=value=>{
-   if(!value)return '';
-   const raw=String(value).trim();
-   const date=raw.slice(0,10);
-   return date.length===10&&date[4]==='-'&&date[7]==='-'?date:'';
-  };
-  const active=all.filter(x=>x.result_status!=='cancelled'&&normalizeRaceDate(x.race_date)>='2026-12-03')
-   .map(x=>({...x,race_date:normalizeRaceDate(x.race_date)}));
+  const active=all.filter(x=>x.result_status!=='cancelled')
+   .map(x=>({...x,race_date:normalizeRaceDate(x.race_date)}))
+   .filter(x=>x.race_date&&x.race_date>='2026-12-03');
   const summarize=rows=>{
    const checked=rows.filter(x=>x.result_status==='checked');
    const hits=checked.filter(x=>Array.isArray(x.hit_combinations)&&x.hit_combinations.length>0);
@@ -2411,8 +2414,9 @@ async function loadRacePatternCumulative(){
   if(!dates.length){
    if(dateSelect)dateSelect.innerHTML='<option value="">日付データなし</option>';
    box.innerHTML='<div class="empty">日別成績はまだありません。</div>';
+   const dateSamples=[...new Set(all.map(x=>normalizeRaceDate(x.race_date)).filter(Boolean))].sort().join('、');
    status.textContent=all.length
-    ?'保存データ '+all.length+'件を取得しましたが、2026/12/03以降の日別集計対象がありません。'
+    ?'保存データ '+all.length+'件を取得しました。取得日付：'+(dateSamples||'日付形式を判定できません')+'。2026/12/03以降の対象データを確認できません。'
     :'狙い目パターンの保存データが見つかりません。ログイン状態を確認してください。';
    return;
   }
