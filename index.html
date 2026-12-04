@@ -1501,6 +1501,93 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
 }
 </style>
 
+
+<style id="suijin-prediction-nested-card-fix">
+/* SUIJIN PREDICTION NESTED CARD FIX V3
+   Fix nested cards whose light backgrounds bypassed the shared .panel theme. */
+#mainPredictionDailyCards .main-daily-date,
+#racePatternDailyCards .main-daily-date,
+#predictionMethodTrialDailyCards .main-daily-date,
+#mainPredictionDailyCards .main-daily-block,
+#racePatternDailyCards .main-daily-block,
+#predictionMethodTrialDailyCards .main-daily-block,
+#mainPredictionDailyCards .main-daily-metric,
+#racePatternDailyCards .main-daily-metric,
+#predictionMethodTrialDailyCards .main-daily-metric,
+#methodTrialSummary .pattern-summary-grid>div,
+#methodTrialRows .pattern-bets span,
+#methodTrialRows .pattern-boat,
+#methodTrialRows .pattern-race-card,
+#racePatternSummary .pattern-summary-grid>div,
+#racePatternRows .pattern-boat,
+#racePatternRows .pattern-bets span,
+#racePatternRows .pattern-race-card,
+#holeValidationCumulativePanel .hole-cumulative-card,
+#mainPredictionCumulative .hole-cumulative-card,
+#racePatternCumulativePanel .hole-cumulative-card,
+#predictionMethodTrialPerformance .hole-cumulative-card{
+ background:linear-gradient(145deg,#252d38 0%,#1b222c 100%)!important;
+ color:#f4f6fa!important;
+ border:1px solid #3b4655!important;
+ box-shadow:inset 0 0 12px rgba(53,231,255,.025),0 3px 12px rgba(0,0,0,.2)!important;
+}
+#mainPredictionDailyCards .main-daily-date,
+#racePatternDailyCards .main-daily-date,
+#predictionMethodTrialDailyCards .main-daily-date{
+ color:#e8faff!important;border-color:#286074!important;
+ background:linear-gradient(100deg,#123847,#1b2a37)!important;
+}
+#mainPredictionDailyCards .main-daily-block h3,
+#racePatternDailyCards .main-daily-block h3,
+#predictionMethodTrialDailyCards .main-daily-block h3{
+ color:#e8faff!important;
+}
+#mainPredictionDailyCards .main-daily-metric span,
+#racePatternDailyCards .main-daily-metric span,
+#predictionMethodTrialDailyCards .main-daily-metric span,
+#methodTrialSummary .pattern-summary-grid span,
+#methodTrialRows .pattern-boat span,
+#racePatternSummary .pattern-summary-grid span,
+#racePatternRows .pattern-boat span,
+#holeValidationCumulativePanel .hole-cumulative-card span,
+#mainPredictionCumulative .hole-cumulative-card span,
+#racePatternCumulativePanel .hole-cumulative-card span{
+ color:#aab7c6!important;
+}
+#mainPredictionDailyCards .main-daily-metric b,
+#racePatternDailyCards .main-daily-metric b,
+#predictionMethodTrialDailyCards .main-daily-metric b,
+#methodTrialSummary .pattern-summary-grid b,
+#holeValidationCumulativePanel .hole-cumulative-card b,
+#mainPredictionCumulative .hole-cumulative-card b,
+#racePatternCumulativePanel .hole-cumulative-card b{
+ color:#35e7ff!important;text-shadow:0 0 8px rgba(53,231,255,.16)!important;
+}
+#mainPredictionDailyCards .main-daily-meta,
+#racePatternDailyCards .main-daily-meta,
+#predictionMethodTrialDailyCards .main-daily-meta,
+#holeValidationCumulativePanel .hole-cumulative-card small,
+#mainPredictionCumulative .hole-cumulative-card small,
+#racePatternCumulativePanel .hole-cumulative-card small{
+ color:#aab7c6!important;
+}
+#methodTrialRows .pattern-bets span,
+#racePatternRows .pattern-bets span{
+ background:#293541!important;color:#e8faff!important;border:1px solid #465565!important;
+}
+#methodTrialRows .pattern-bets span[style*="fde2e0"],
+#racePatternRows .pattern-bets span[style*="fde2e0"]{
+ background:#60303a!important;color:#fff!important;border-color:#b64d62!important;
+}
+#methodTrialRows .pattern-boat b,#methodTrialRows .pattern-boat strong,
+#racePatternRows .pattern-boat b,#racePatternRows .pattern-boat strong{
+ color:#f4f6fa!important;
+}
+#methodTrialRows .pattern-race-card h3,#racePatternRows .pattern-race-card h3{
+ color:#e8faff!important;
+}
+</style>
+
 </head>
 <body>
 <header><div class="brand">BOAT <span>MOTOR</span> LAB</div><div class="sub">MOTOR PERFORMANCE & RACE HISTORY</div><nav><button class="active" data-tab="home">🚩<br>開催一覧</button><button data-tab="prediction">🎯<br>予想</button><button data-tab="mainPrediction">🎯<br>本命予想</button><button data-tab="todayTest">🧪<br>穴検証</button><button data-tab="memberOnly">🔒<br>メンバー専用</button><button data-tab="entry">✍️<br>データ入力</button><button data-tab="analysis">📊<br>機力分析</button><button data-tab="history">🗂️<br>記録一覧</button><button data-tab="fHistory">🚩<br>F情報</button><button data-tab="backtest">🎯<br>検証</button><button data-tab="backup">☁️<br>保存・設定</button></nav></header>
