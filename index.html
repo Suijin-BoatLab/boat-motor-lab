@@ -2386,14 +2386,17 @@ async function loadMainPredictionRaceCards(){
    const officialRace=schedulePayload?.programs?.stadiums?.[String(x.venue_code)]?.races?.[String(x.race_no)];
    const officialResult=officialRace?.result||{};
    const resultRacers=officialResult.racers&&typeof officialResult.racers==='object'?officialResult.racers:{};
-   const secondThirdLanes=new Set(Object.entries(resultRacers).filter(([lane,r])=>[2,3].includes(Number(r?.place_number))).map(([lane])=>Number(lane)));
+   const placingByLane=new Map(Object.entries(resultRacers).map(([lane,r])=>[Number(lane),Number(r?.place_number)]).filter(([lane,place])=>Number.isInteger(lane)&&place>=1&&place<=6));
+   const topRatedLanes=new Set(scoreSource.filter(b=>b.score!=null&&Number.isFinite(Number(b.score))).slice().sort((a,b)=>Number(b.score)-Number(a.score)).slice(0,2).map(b=>Number(b.lane)));
    const actualPayouts=Array.isArray(officialResult.payouts?.trifecta)?officialResult.payouts.trifecta:[];
    const actualPayout=actualPayouts.find(p=>String(p?.combination??'').replace(/[^1-6]/g,'')===actualRaw);
    const payoutAmount=Number(actualPayout?.amount??x.actual_payout_yen??0);
    const resultOdds=payoutAmount>0?(payoutAmount/100).toFixed(1)+'倍':'—';
    const scoreHtml=scoreSource.length?'<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:9px 0">'+scoreSource.slice().sort((a,b)=>Number(a.lane)-Number(b.lane)).map(b=>{
-    const placed=secondThirdLanes.has(Number(b.lane));
-    return '<div style="padding:6px;border:1px solid '+(placed?'#93c5fd':'#e3e8ef')+';border-radius:7px;background:'+(placed?'#eff6ff':'#f8fafc')+';color:'+(placed?'#1764bd':'#243044')+'"><small style="color:'+(placed?'#1764bd':'inherit')+'">'+esc(b.lane)+'号艇'+(placed?'｜'+(Number(resultRacers[String(b.lane)]?.place_number))+'着':'')+'</small><br><b>'+(b.score==null?'—':esc(b.score)+'点')+'</b></div>';
+    const lane=Number(b.lane),topRated=topRatedLanes.has(lane),place=placingByLane.get(lane),topThree=Number.isInteger(place)&&place<=3;
+    const blue=topRated&&topThree,preHighlight=topRated;
+    const border=blue?'#60a5fa':preHighlight?'#bfdbfe':'#e3e8ef',background=blue?'#dbeafe':preHighlight?'#eff6ff':'#f8fafc',color=preHighlight?'#1764bd':'#243044';
+    return '<div style="padding:6px;border:1px solid '+border+';border-radius:7px;background:'+background+';color:'+color+'"><small style="color:'+color+'">'+esc(b.lane)+'号艇'+(topRated?'｜評価上位'+(blue?'・'+place+'着':checked?'・着外':''):'')+'</small><br><b>'+(b.score==null?'—':esc(b.score)+'点')+'</b></div>';
    }).join('')+'</div>':'<p class="small muted">初回スコアの保存情報なし</p>';
    const hitSet=new Set(Array.isArray(x.hit_combinations)?x.hit_combinations.map(v=>String(v).replace(/[^1-6]/g,'')):[]);
    if(checked&&actualRaw.length===3&&bets.some(b=>String(b).replace(/[^1-6]/g,'')===actualRaw))hitSet.add(actualRaw);
