@@ -3278,7 +3278,7 @@ async function extractPredictionMethodTrials(){
    for(const def of methodTrialDefinitions){
     if(!hasEarly)continue;
     if(def.afterRace&&!boats.some(b=>Number.isFinite(b.actualSt)&&b.actualSt>0&&b.finishRank>0&&b.decisionMethod))continue;
-    if(def.afterExhibition&&!hasExhibition){counts.exhibitionWait++;continue;}
+    if(def.afterExhibition&&['lapTime','turnTime','straightTime'].filter(k=>boats.filter(b=>isNum(b[k])&&Number(b[k])>0).length>=4).length<2){counts.exhibitionWait++;continue;}
     // Pattern ⑥ can be evaluated from early metrics when they already identify a standout;
     // otherwise defer its decision until exhibition/straight/turn measurements arrive.
     if(def.key==='pattern_35_branch'&&!boats.some(b=>(isNum(b.exhibitionTime)&&Number(b.exhibitionTime)>0)||isNum(b.straightTime)||isNum(b.turnTime))){
@@ -3300,7 +3300,9 @@ async function extractPredictionMethodTrials(){
     if(!bets.length){counts.sampleOnly++;}
     const ruleNote=def.key==='logic_3_top'?'初回予想6艇評価：3号艇が総合評価・コース適性とも最上位、平均STが1号艇より速い':
      def.key==='logic_inner_123'?'初回予想6艇評価＋過去180日実績：2号艇の実コース2決まり手最多が差し、3号艇の実コース3決まり手最多がまくり差し':
-     def.key==='pattern_4_start_5_follow'?'初回予想の平均ST・過去180日コース別決まり手・5号艇モーター評価を照合':
+     def.key==='pattern_4_start_5_follow'?'4号艇の平均STが3号艇より0.03秒以上速く、4号艇の総合評価が3号艇を上回る。5号艇がまくり差し型の場合のみ5-4-全を追加':
+     def.key==='pattern_3course_late_avg_fast_actual'?'3号艇の平均STは1・2号艇より遅いが、本番STは全艇最速で、3号艇がまくりで1着（事後検証）':
+     def.key==='pattern_same_day_multi_exhibition_leaders'?'当日オリジナル展示の1周・回り足・直線のうち、同じ艇が2項目以上で最速（展示後検証）':
      def.key==='pattern_4_start_fast_motor1'?'初回予想の平均STとモーター評価：4号艇が平均ST最速、1号艇のモーター評価が全艇最上位':
      def.key==='pattern_4_start_gap_3_score'?'初回予想の平均ST：4号艇が3号艇より0.03秒以上速く、4号艇の総合評価が3号艇を上回る':
      '過去180日決まり手率と初回予想評価・平均ST・取得済み展示タイム／直線／回り足を照合';
