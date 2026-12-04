@@ -1413,6 +1413,94 @@ a{color:#56e5ff}
 @media(max-width:480px){.suijin-hero.suijin-hero-art{border-radius:13px}}
 </style>
 
+
+<style id="suijin-card-contrast-v2">
+/* SUIJIN CARD CONTRAST V2 — all-card dark graphite treatment; visual-only. */
+:root{
+ color-scheme:dark!important;
+ --bg:#0b0d12;--panel:#191d25;--panel2:#202630;--line:#303744;
+ --muted:#a0a9b8;--text:#f4f6fa;--blue:#35e7ff;
+}
+html,body{background:#0b0d12!important;color:#f4f6fa!important}
+main{color:#f4f6fa!important}
+/* Shared card surfaces across every app tab */
+main .panel,main .stat,main .boat,main .motor-boat,
+main .venue-card,main .race-pill,main .suijin-home-panel,
+main [class*="-card"],main [class*="-panel"],
+main article[class],main details[class]{
+ background:linear-gradient(145deg,#202630 0%,#171b23 100%)!important;
+ color:#f4f6fa!important;
+ border-color:#343d4a!important;
+ box-shadow:0 4px 16px rgba(0,0,0,.28),inset 0 0 14px rgba(53,231,255,.025)!important;
+}
+main .panel h2,main .panel h3,main .boathead,main .motor-head,
+main [class*="-card"] h2,main [class*="-card"] h3,
+main [class*="-panel"] h2,main [class*="-panel"] h3{
+ color:#f4f6fa!important;text-shadow:none!important;
+}
+main .muted,main .small,main .home-sub,main .suijin-home-panel p,
+main [class*="-card"] .muted,main [class*="-panel"] .muted,
+main label,main th,.main-daily-meta,.main-daily-metric span{
+ color:#a0a9b8!important;
+}
+/* Reserve neon for values, selected states and meaningful emphasis */
+main .stat b,main .motor-score,main .scorebar-value,
+main .home-title,main .suijin-home-panel-title,
+main .race-odds-value,main .race-odds-simple-value,
+main .main-daily-metric b{
+ color:#35e7ff!important;text-shadow:0 0 8px rgba(53,231,255,.18)!important;
+}
+main .venue-card{background:linear-gradient(145deg,#202630,#171b23)!important;color:#f4f6fa!important}
+main .venue-card.active,main .race-pill.active{
+ background:linear-gradient(145deg,#123b49,#172b36)!important;
+ border-color:#35e7ff!important;box-shadow:0 0 9px rgba(53,231,255,.28),inset 0 0 14px rgba(53,231,255,.07)!important;
+}
+main .venue-meta{background:#29323e!important;color:#d5e0eb!important}
+main .venue-meta.grade{background:#087eaa!important;color:#fff!important}
+main .race-pill{background:#202630!important;color:#e5edf5!important;border-color:#3a4654!important}
+main input,main select,main textarea{background:#111720!important;color:#f4f6fa!important;border-color:#465363!important}
+main input::placeholder,main textarea::placeholder{color:#8793a3!important}
+main table{color:#f4f6fa!important}
+main th{background:#202630!important;color:#aeb9c8!important;border-color:#343d4a!important}
+main td{background:transparent!important;color:#edf2f7!important;border-color:#343d4a!important}
+main .tablewrap,main .motor-stats-wrap,main .motor-recent-wrap{
+ background:#171b23!important;color:#f4f6fa!important;border-color:#343d4a!important;
+}
+main .motor-stats-table,main .motor-recent-table{
+ background:#171b23!important;color:#f4f6fa!important;
+}
+main .motor-stats-table th,main .motor-recent-table th{
+ background:#252d38!important;color:#b8c4d2!important;border-color:#3a4552!important;
+}
+main .motor-stats-table td,main .motor-recent-table td{
+ background:#191f28!important;color:#edf2f7!important;border-color:#343d4a!important;
+}
+main .motor-stats-table .motor-stat-no,main .motor-recent-motor{
+ background:#252d38!important;color:#f4f6fa!important;
+}
+main .motor-recent-label{background:#202630!important;color:#dbe4ed!important}
+main .motor-stat-count,main .motor-recent-date,main .motor-recent-class,
+main .motor-recent-time small,main .motor-recent-empty{color:#a0a9b8!important}
+main .motor-stat-rank.is-first,main .motor-stat-highlight.is-first,
+main .motor-recent-result b.is-first{background:#ff536b!important;color:#fff!important}
+main .motor-stat-rank.is-second,main .motor-stat-highlight.is-second,
+main .motor-recent-result b.is-second{background:#ffe45c!important;color:#20242b!important}
+main .trend-up{color:#43e6b0!important}
+main .trend-down{color:#ff7188!important}
+main .trend-flat{color:#a0a9b8!important}
+main .tag{background:#123847!important;color:#79eaff!important;border-color:#23647a!important}
+main .notice{background:#302817!important;color:#ffe7a1!important;border-color:#ffd65a!important}
+main .empty{color:#a0a9b8!important}
+main .scorebar{background:#303744!important}
+main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
+@media(max-width:600px){
+ main .panel,main .stat,main .boat,main .motor-boat,
+ main [class*="-card"],main [class*="-panel"]{
+  box-shadow:0 4px 14px rgba(0,0,0,.25),inset 0 0 12px rgba(53,231,255,.02)!important;
+ }
+}
+</style>
+
 </head>
 <body>
 <header><div class="brand">BOAT <span>MOTOR</span> LAB</div><div class="sub">MOTOR PERFORMANCE & RACE HISTORY</div><nav><button class="active" data-tab="home">🚩<br>開催一覧</button><button data-tab="prediction">🎯<br>予想</button><button data-tab="mainPrediction">🎯<br>本命予想</button><button data-tab="todayTest">🧪<br>穴検証</button><button data-tab="memberOnly">🔒<br>メンバー専用</button><button data-tab="entry">✍️<br>データ入力</button><button data-tab="analysis">📊<br>機力分析</button><button data-tab="history">🗂️<br>記録一覧</button><button data-tab="fHistory">🚩<br>F情報</button><button data-tab="backtest">🎯<br>検証</button><button data-tab="backup">☁️<br>保存・設定</button></nav></header>
