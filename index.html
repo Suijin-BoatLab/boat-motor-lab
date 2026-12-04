@@ -1367,11 +1367,80 @@ a{color:#56e5ff}
 }
 </style>
 
+
+<style id="suijin-dashboard-home-style">
+.suijin-dashboard{max-width:760px;margin:0 auto;padding:8px 0 22px}
+.suijin-hero{
+ position:relative;min-height:190px;overflow:hidden;display:flex;flex-direction:column;
+ justify-content:center;padding:22px 24px;border:1px solid #12647b;border-radius:18px;
+ background:radial-gradient(ellipse at 82% 75%,rgba(0,198,255,.22),transparent 42%),linear-gradient(125deg,#02080d 0%,#071a27 58%,#02080d 100%);
+ box-shadow:0 0 12px rgba(0,220,255,.18),inset 0 0 28px rgba(0,184,255,.08);
+}
+.suijin-brandmark{position:relative;z-index:1;font-size:clamp(46px,13vw,76px);font-weight:900;line-height:1.05;letter-spacing:.12em;color:#e7fcff;text-shadow:0 0 7px #5beeff,0 0 18px rgba(0,209,255,.85),0 0 38px rgba(0,150,255,.48)}
+.suijin-romaji{position:relative;z-index:1;margin:4px 0 0 8px;color:#a9eaf6;font-size:13px;letter-spacing:.28em;text-shadow:0 0 9px rgba(0,210,255,.65)}
+.suijin-hero-caption{position:relative;z-index:1;margin:20px 0 0 3px;font-size:10px;letter-spacing:.22em;color:#b8dce5}
+.suijin-wave{position:absolute;right:-12px;bottom:6px;width:48%;height:66px;transform:skewY(-10deg);opacity:.85}
+.suijin-wave span{position:absolute;right:0;bottom:8px;width:100%;height:22px;border-top:2px solid #26dfff;border-radius:50%;filter:drop-shadow(0 0 5px #14dfff)}
+.suijin-wave span:nth-child(2){bottom:23px;width:82%;border-color:#168bbd}
+.suijin-wave span:nth-child(3){bottom:37px;width:64%;border-color:#68f2ff}
+.suijin-home-menu{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:14px 0}
+.suijin-menu-tile{
+ min-width:0;min-height:86px;padding:10px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;
+ border:1px solid #12617a;border-radius:12px;color:#c9f7ff;background:linear-gradient(145deg,#081c29,#040d15);
+ box-shadow:inset 0 0 12px rgba(0,190,255,.05),0 0 7px rgba(0,200,255,.08);
+}
+.suijin-menu-tile:active{border-color:#4aeaff;box-shadow:0 0 12px rgba(0,220,255,.45),inset 0 0 15px rgba(0,220,255,.13)}
+.suijin-menu-icon{font-size:27px;line-height:1;color:#42e7ff;text-shadow:0 0 9px rgba(0,215,255,.7)}
+.suijin-menu-tile strong{font-size:11px;line-height:1.35;text-align:center;white-space:normal}
+.suijin-home-panels{display:grid;grid-template-columns:1fr;gap:10px}
+.suijin-home-panel{padding:14px;border:1px solid #145269;border-radius:13px;background:linear-gradient(145deg,#081b28,#040e17);box-shadow:inset 0 0 15px rgba(0,180,255,.035)}
+.suijin-home-panel-title{font-size:16px;font-weight:850;color:#52eaff;text-shadow:0 0 8px rgba(0,210,255,.3)}
+.suijin-home-panel p{margin:7px 0 10px;color:#9abac5;font-size:12px}
+.suijin-home-link{padding:8px 0;border:0;background:none;color:#39ddff;font-weight:800;text-align:left}
+#homeVenueBrowser{margin-top:10px}
+#homeVenueBrowser .home-datebar{margin-top:8px}
+@media(min-width:620px){.suijin-home-panels{grid-template-columns:repeat(2,minmax(0,1fr))}.suijin-hero{min-height:220px}}
+@media(max-width:380px){.suijin-home-menu{gap:7px}.suijin-menu-tile{min-height:78px}.suijin-menu-tile strong{font-size:10px}.suijin-hero{min-height:165px}}
+</style>
+
 </head>
 <body>
 <header><div class="brand">BOAT <span>MOTOR</span> LAB</div><div class="sub">MOTOR PERFORMANCE & RACE HISTORY</div><nav><button class="active" data-tab="home">🚩<br>開催一覧</button><button data-tab="prediction">🎯<br>予想</button><button data-tab="mainPrediction">🎯<br>本命予想</button><button data-tab="todayTest">🧪<br>穴検証</button><button data-tab="memberOnly">🔒<br>メンバー専用</button><button data-tab="entry">✍️<br>データ入力</button><button data-tab="analysis">📊<br>機力分析</button><button data-tab="history">🗂️<br>記録一覧</button><button data-tab="fHistory">🚩<br>F情報</button><button data-tab="backtest">🎯<br>検証</button><button data-tab="backup">☁️<br>保存・設定</button></nav></header>
 <main>
 <section id="home" class="home-page">
+
+ <div class="suijin-dashboard" id="suijinDashboard">
+  <div class="suijin-hero">
+   <div class="suijin-brandmark">酔神</div>
+   <div class="suijin-romaji">- S U I J I N -</div>
+   <div class="suijin-hero-caption">BOAT RACE ANALYSIS</div>
+   <div class="suijin-wave" aria-hidden="true"><span></span><span></span><span></span></div>
+  </div>
+  <div class="suijin-home-menu">
+   <button type="button" class="suijin-menu-tile" data-home-action="venues"><span class="suijin-menu-icon">▦</span><strong>開催一覧</strong></button>
+   <button type="button" class="suijin-menu-tile" data-home-action="entry"><span class="suijin-menu-icon">▤</span><strong>出走表</strong></button>
+   <button type="button" class="suijin-menu-tile" data-home-action="prediction"><span class="suijin-menu-icon">◉</span><strong>オッズ・予想</strong></button>
+   <button type="button" class="suijin-menu-tile" data-home-action="mainPrediction"><span class="suijin-menu-icon">◎</span><strong>狙い目レース</strong></button>
+   <button type="button" class="suijin-menu-tile" data-home-action="todayTest"><span class="suijin-menu-icon">◇</span><strong>穴検証</strong></button>
+   <button type="button" class="suijin-menu-tile" data-home-action="analysis"><span class="suijin-menu-icon">▥</span><strong>機力分析</strong></button>
+   <button type="button" class="suijin-menu-tile" data-home-action="backtest"><span class="suijin-menu-icon">⌁</span><strong>成績・検証</strong></button>
+   <button type="button" class="suijin-menu-tile" data-home-action="backup"><span class="suijin-menu-icon">⚙</span><strong>設定</strong></button>
+  </div>
+  <div class="suijin-home-panels">
+   <div class="suijin-home-panel">
+    <div class="suijin-home-panel-title">本日の成績</div>
+    <p>予想結果・的中率・回収率を確認</p>
+    <button type="button" class="suijin-home-link" data-home-action="mainPrediction">本命予想の集計を見る　›</button>
+   </div>
+   <div class="suijin-home-panel">
+    <div class="suijin-home-panel-title">直近の狙い目レース</div>
+    <p>保存された予想レースをチェック</p>
+    <button type="button" class="suijin-home-link" data-home-action="mainPrediction">狙い目レースを開く　›</button>
+   </div>
+  </div>
+ </div>
+ <div id="homeVenueBrowser" class="hidden">
+
  <div class="home-datebar">
   <button class="home-date-step" id="homePrevDay" type="button" aria-label="前日">‹ <span>前日</span></button>
   <div class="home-date-current"><strong id="homeDateLabel">開催日</strong><input id="homeDate" type="date" aria-label="開催日を選択"><button id="homeToday" type="button">本日</button></div>
@@ -1382,6 +1451,7 @@ a{color:#56e5ff}
  <div class="venue-grid" id="venueGrid"></div>
  <div class="panel hidden"><div class="home-title" id="selectedVenueTitle">競艇場を選択</div><div class="race-pills" id="racePills"></div></div>
  <div class="hidden" aria-hidden="true"><div id="selectedRaceTitle">機力分析</div><p id="raceAnalysisStatus"></p><button id="openSelectedRaceEntry" type="button">このレースを入力</button><div id="raceMotorCards"></div></div>
+ </div>
 </section>
 <section id="racecards" class="hidden venue-race-page">
  <div class="venue-race-top"><button class="venue-back" id="backToVenues" type="button">‹ 開催一覧</button><h1 id="racecardVenueTitle">桐生</h1><select id="racecardDaySelect" aria-label="開催日を選択"></select><span id="racecardDateLabel" class="hidden"></span><button id="backToRaceCards" class="hidden" type="button">レース一覧</button></div>
@@ -6914,4 +6984,24 @@ window.addEventListener('error',function(event){
  else window.addEventListener('load',run,{once:true});
 })();
 </script>
+
+<script id="suijin-dashboard-home-actions">
+document.addEventListener('DOMContentLoaded',function(){
+ const dashboard=document.getElementById('suijinDashboard');
+ const browser=document.getElementById('homeVenueBrowser');
+ if(!dashboard||!browser)return;
+ dashboard.addEventListener('click',function(event){
+  const button=event.target.closest('[data-home-action]');
+  if(!button)return;
+  const action=button.getAttribute('data-home-action');
+  if(action==='venues'){
+   browser.classList.toggle('hidden');
+   if(!browser.classList.contains('hidden'))browser.scrollIntoView({behavior:'smooth',block:'start'});
+   return;
+  }
+  if(typeof window.showTab==='function')window.showTab(action);
+ });
+});
+</script>
+
 </body></html>
