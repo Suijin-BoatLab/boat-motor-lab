@@ -2380,13 +2380,32 @@ async function loadMainPredictionRaceCards(){
    const scores=Array.isArray(x.input_snapshot?.boat_score_snapshots)?x.input_snapshot.boat_score_snapshots:[];
    const legacy=Array.isArray(x.boat_rankings)?x.boat_rankings:[];
    const scoreSource=scores.length?scores:legacy;
-   const scoreHtml=scoreSource.length?'<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:9px 0">'+scoreSource.slice().sort((a,b)=>Number(a.lane)-Number(b.lane)).map(b=>'<div style="padding:6px;border:1px solid #e3e8ef;border-radius:7px;background:#f8fafc"><small>'+esc(b.lane)+'号艇</small><br><b>'+(b.score==null?'—':esc(b.score)+'点')+'</b></div>').join('')+'</div>':'<p class="small muted">初回スコアの保存情報なし</p>';
+   const scoreHtml=scoreSource.length?'<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:9px 0">'+scoreSource.slice().sort((a,b)=>Number(a.lane)-Number(b.lane)).map(b=>{
+    const placed=secondThirdLanes.has(Number(b.lane));
+    return '<div style="padding:6px;border:1px solid '+(placed?'#93c5fd':'#e3e8ef')+';border-radius:7px;background:'+(placed?'#eff6ff':'#f8fafc')+';color:'+(placed?'#1764bd':'#243044')+'"><small style="color:'+(placed?'#1764bd':'inherit')+'">'+esc(b.lane)+'号艇'+(placed?'｜'+(Number(resultRacers[String(b.lane)]?.place_number))+'着':'')+'</small><br><b>'+(b.score==null?'—':esc(b.score)+'点')+'</b></div>';
+   }).join('')+'</div>':'<p class="small muted">初回スコアの保存情報なし</p>';
    const bets=Array.isArray(x.bet_combinations)?x.bet_combinations:[];
-   const betHtml=bets.length?bets.map(b=>'<span style="display:inline-block;margin:3px;padding:6px 8px;border-radius:7px;background:#eef2f7;font-weight:850">'+esc(String(b).replace(/[^1-6]/g,'').split('').join('-'))+'</span>').join(''):'<span class="small muted">買い目未保存</span>';
    const checked=x.result_status==='checked';
+   const actualRaw=String(x.actual_payout_combination||x.actual_order||'').replace(/[^1-6]/g,'');
+   const hitSet=new Set(Array.isArray(x.hit_combinations)?x.hit_combinations.map(v=>String(v).replace(/[^1-6]/g,'')):[]);
+   if(checked&&actualRaw.length===3&&bets.some(b=>String(b).replace(/[^1-6]/g,'')===actualRaw))hitSet.add(actualRaw);
+   const betHtml=bets.length?bets.map(b=>{
+    const combo=String(b).replace(/[^1-6]/g,''),hit=hitSet.has(combo);
+    return '<span style="display:inline-block;margin:3px;padding:6px 8px;border-radius:7px;background:'+(hit?'#fde2e2':'#eef2f7')+';color:'+(hit?'#c52222':'#243044')+';font-weight:900">'+esc(combo.split('').join('-'))+'</span>';
+   }).join(''):'<span class="small muted">買い目未保存</span>';
+   const officialRace=schedulePayload?.programs?.stadiums?.[String(x.venue_code)]?.races?.[String(x.race_no)];
+   const officialResult=officialRace?.result||{};
+   const resultRacers=officialResult.racers&&typeof officialResult.racers==='object'?officialResult.racers:{};
+   const secondThirdLanes=new Set(Object.entries(resultRacers).filter(([lane,r])=>[2,3].includes(Number(r?.place_number))).map(([lane])=>Number(lane)));
+   const actualPayouts=Array.isArray(officialResult.payouts?.trifecta)?officialResult.payouts.trifecta:[];
+   const actualPayout=actualPayouts.find(p=>String(p?.combination??'').replace(/[^1-6]/g,'')===actualRaw);
+   const payoutAmount=Number(actualPayout?.amount??x.actual_payout_yen??0);
+   const resultOdds=payoutAmount>0?(payoutAmount/100).toFixed(1)+'倍':'—';
+
    const cutoff=cutoffFor(x);
    const cutoffLabel=cutoff?'締切 '+cutoff.toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Tokyo'}):'締切時刻未取得';
-   return '<article style="padding:12px;margin:0 0 9px;border:1px solid #dce3ec;border-radius:11px;background:'+(checked?'#f1f3f5':'#fff')+'"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><div><b>'+esc(x.venue_name||venues[Number(x.venue_code)-1]||('場コード '+x.venue_code))+' '+Number(x.race_no)+'R</b><div class="small" style="font-weight:850;color:#3267c8;margin-top:3px">'+cutoffLabel+'</div></div><span class="small muted">'+(checked?'結果 '+esc(x.actual_order||'確定'):'結果待ち')+'</span></div>'+scoreHtml+'<div style="line-height:1.9">'+betHtml+'</div><p class="small muted" style="margin:7px 0 0">買い目 '+bets.length+'点／投資 '+Number(x.investment_yen??bets.length*Number(x.unit_stake_yen||100)).toLocaleString('ja-JP')+'円／払戻 '+Number(x.returned_yen||0).toLocaleString('ja-JP')+'円</p></article>';
+   const resultMeta=checked?'<div class="small" style="margin-top:6px;font-weight:850;color:#64748b">結果オッズ '+resultOdds+' ／ 3連単払戻 '+(payoutAmount>0?payoutAmount.toLocaleString('ja-JP')+'円':'—')+'</div>':'';
+   return '<article style="padding:12px;margin:0 0 9px;border:1px solid #dce3ec;border-radius:11px;background:'+(checked?'#f1f3f5':'#fff')+'"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><div><b>'+esc(x.venue_name||venues[Number(x.venue_code)-1]||('場コード '+x.venue_code))+' '+Number(x.race_no)+'R</b><div class="small" style="font-weight:850;color:#3267c8;margin-top:3px">'+cutoffLabel+'</div></div><span class="small muted">' +(checked?'結果 '+esc(x.actual_order||'確定'):'結果待ち')+'</span></div>'+resultMeta+scoreHtml+'<div style="line-height:1.9">'+betHtml+'</div><p class="small muted" style="margin:7px 0 0">買い目 '+bets.length+'点／投資 '+Number(x.investment_yen??bets.length*Number(x.unit_stake_yen||100)).toLocaleString('ja-JP')+'円／払戻 '+Number(x.returned_yen||0).toLocaleString('ja-JP')+'円</p></article>';
   }).join('');
   status.textContent=date+'｜初回予想 '+rows.length+'レースを締切時刻順に表示中'+scheduleNote+resultSyncMessage;
  }catch(e){status.textContent='保存済み予想を読み込めません：'+(e?.message||String(e));box.innerHTML='';}
