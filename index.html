@@ -2295,6 +2295,22 @@ async function loadMainPredictionRaceCards(){
   if(error)throw error;
   const rows=data||[];
   if(!rows.length){box.innerHTML='<div class="empty">この日の初回予想はまだ保存されていません。</div>';status.textContent=date+'｜保存済み0レース';return;}
+  // 保存済み予想には締切時刻を持たせず、開催スケジュールAPIの当日データと照合する。
+  let schedulePayload=null,scheduleNote='';
+  try{
+   const compact=date.replaceAll('-','');
+   const response=await fetch('https://boatraceopenapi.github.io/api/v1/'+date.slice(0,4)+'/'+compact+'.json',{cache:'no-store'});
+   if(!response.ok)throw new Error('開催時刻データを取得できません（'+response.status+'）');
+   schedulePayload=await response.json();
+  }catch(scheduleError){scheduleNote='／締切時刻を取得できないレースは後方に表示';}
+  const cutoffFor=x=>{
+   const race=schedulePayload?.programs?.stadiums?.[String(x.venue_code)]?.races?.[String(x.race_no)];
+   return raceCutoffDate(race,date);
+  };
+  rows.sort((a,b)=>{
+   const at=cutoffFor(a)?.getTime()??Infinity,bt=cutoffFor(b)?.getTime()??Infinity;
+   return at-bt||Number(a.venue_code)-Number(b.venue_code)||Number(a.race_no)-Number(b.race_no);
+  });
   const esc=v=>escapeHtml(String(v??''));
   box.innerHTML=rows.map(x=>{
    const scores=Array.isArray(x.input_snapshot?.boat_score_snapshots)?x.input_snapshot.boat_score_snapshots:[];
@@ -2304,9 +2320,11 @@ async function loadMainPredictionRaceCards(){
    const bets=Array.isArray(x.bet_combinations)?x.bet_combinations:[];
    const betHtml=bets.length?bets.map(b=>'<span style="display:inline-block;margin:3px;padding:6px 8px;border-radius:7px;background:#eef2f7;font-weight:850">'+esc(String(b).replace(/[^1-6]/g,'').split('').join('-'))+'</span>').join(''):'<span class="small muted">買い目未保存</span>';
    const checked=x.result_status==='checked';
-   return '<article style="padding:12px;margin:0 0 9px;border:1px solid #dce3ec;border-radius:11px;background:'+(checked?'#f1f3f5':'#fff')+'"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>'+esc(x.venue_name||venues[Number(x.venue_code)-1]||('場コード '+x.venue_code))+' '+Number(x.race_no)+'R</b><span class="small muted">'+(checked?'結果 '+esc(x.actual_order||'確定'):'結果待ち')+'</span></div>'+scoreHtml+'<div style="line-height:1.9">'+betHtml+'</div><p class="small muted" style="margin:7px 0 0">買い目 '+bets.length+'点／投資 '+Number(x.investment_yen??bets.length*Number(x.unit_stake_yen||100)).toLocaleString('ja-JP')+'円／払戻 '+Number(x.returned_yen||0).toLocaleString('ja-JP')+'円</p></article>';
+   const cutoff=cutoffFor(x);
+   const cutoffLabel=cutoff?'締切 '+cutoff.toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Tokyo'}):'締切時刻未取得';
+   return '<article style="padding:12px;margin:0 0 9px;border:1px solid #dce3ec;border-radius:11px;background:'+(checked?'#f1f3f5':'#fff')+'"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><div><b>'+esc(x.venue_name||venues[Number(x.venue_code)-1]||('場コード '+x.venue_code))+' '+Number(x.race_no)+'R</b><div class="small" style="font-weight:850;color:#3267c8;margin-top:3px">'+cutoffLabel+'</div></div><span class="small muted">'+(checked?'結果 '+esc(x.actual_order||'確定'):'結果待ち')+'</span></div>'+scoreHtml+'<div style="line-height:1.9">'+betHtml+'</div><p class="small muted" style="margin:7px 0 0">買い目 '+bets.length+'点／投資 '+Number(x.investment_yen??bets.length*Number(x.unit_stake_yen||100)).toLocaleString('ja-JP')+'円／払戻 '+Number(x.returned_yen||0).toLocaleString('ja-JP')+'円</p></article>';
   }).join('');
-  status.textContent=date+'｜初回予想 '+rows.length+'レースを表示中';
+  status.textContent=date+'｜初回予想 '+rows.length+'レースを締切時刻順に表示中'+scheduleNote;
  }catch(e){status.textContent='保存済み予想を読み込めません：'+(e?.message||String(e));box.innerHTML='';}
 }
 
