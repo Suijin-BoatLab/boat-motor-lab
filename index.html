@@ -7344,4 +7344,65 @@ main .venue-card.active,main .race-pill.active,
 }
 </style>
 
+
+<style id="suijin-four-tone-card-system">
+/* SUIJIN FOUR-TONE CARD SYSTEM V7 — visual-only palette hierarchy */
+:root{
+ --suijin-titanium:#52758d;
+ --suijin-gunmetal:#526078;
+ --suijin-neon-cyan:#35e7ff;
+ --suijin-neon-purple:#b66cff;
+}
+/* 1) Standard cards: titanium blue */
+main .panel,main .stat,main .boat,main .motor-boat,
+main .venue-card,main .race-pill,main .suijin-home-panel,
+main [class*="-card"],main [class*="-panel"],
+main article[class],main details[class],
+#mainPredictionRaceCards>article{
+ border-color:var(--suijin-titanium)!important;
+}
+/* 2) Summary / analytics cards: gunmetal blue */
+#mainPredictionDailyPanel,
+#mainPredictionDailyCards .main-daily-date,
+#mainPredictionDailyCards .main-daily-block,
+#mainPredictionDailyCards .main-daily-metric,
+#racePatternDailyCards .main-daily-date,
+#racePatternDailyCards .main-daily-block,
+#racePatternDailyCards .main-daily-metric,
+#predictionMethodTrialDailyCards .main-daily-date,
+#predictionMethodTrialDailyCards .main-daily-block,
+#predictionMethodTrialDailyCards .main-daily-metric,
+#methodTrialSummary .pattern-summary-grid>div,
+#racePatternSummary .pattern-summary-grid>div,
+#methodTrialRows .pattern-summary-grid>div,
+#racePatternRows .pattern-summary-grid>div,
+#holeValidationCumulative .hole-cumulative-card,
+#holeValidationCumulativePanel .hole-cumulative-card,
+#mainPredictionCumulative .hole-cumulative-card,
+#racePatternCumulativePanel .hole-cumulative-card{
+ border-color:var(--suijin-gunmetal)!important;
+}
+/* 3) Selected / active cards: neon cyan */
+main .venue-card.active,main .race-pill.active,
+main .tab.active,main .btn.active,
+main [aria-selected="true"],main [aria-pressed="true"],
+#mainPredictionRaceCards>article.is-selected{
+ border-color:var(--suijin-neon-cyan)!important;
+ box-shadow:0 0 0 1px rgba(53,231,255,.22),0 0 12px rgba(53,231,255,.12)!important;
+}
+/* 4) Important highlights: neon purple, without overriding 1st/2nd-place colors */
+main .tag,main .highlight,main .important,
+main .badge-purple,main [data-emphasis="important"],
+main .suijin-home-panel .home-title{
+ border-color:var(--suijin-neon-purple)!important;
+}
+main .tag,main .badge-purple,main [data-emphasis="important"]{
+ color:#d9b5ff!important;
+ background:rgba(182,108,255,.12)!important;
+}
+main .highlight,main .important{
+ color:#d9b5ff!important;
+}
+</style>
+
 </body></html>
