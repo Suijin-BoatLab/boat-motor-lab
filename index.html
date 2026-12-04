@@ -2191,7 +2191,7 @@ function normalizeRaceDate(value){
  if(!value)return '';
  if(value instanceof Date&&!Number.isNaN(value.getTime()))return value.toISOString().slice(0,10);
  const raw=String(value).trim();
- const match=raw.match(/^(\\d{4}-\\d{2}-\\d{2})/);
+ const match=raw.match(/^(\d{4}-\d{2}-\d{2})/);
  return match?match[1]:'';
 }
 
