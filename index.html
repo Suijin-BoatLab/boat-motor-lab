@@ -3045,8 +3045,10 @@ async function extractRacePatternTrials(){
     const hybrid=buildOneFourHybridBets(ranking);
     const fixed45=[];
     for(const a of [4,5])for(const b of [4,5])if(a!==b)for(let c=1;c<=6;c++)if(c!==a&&c!==b)fixed45.push(''+a+b+c);
-    const hybridBets=[...new Set([...fixed45,...hybrid.bets])];
-    candidates.push({user_id:cloudUser.id,race_date:date,venue_code:race.venue_code,venue_name:race.venue_name,race_no:race.race_no,pattern_type:'1_4_close',pattern_snapshot:{boat_rankings:ranking,score_gap:Math.abs(oneFour[0].score-oneFour[1].score),rule:'総合評価上位2艇が1号艇・4号艇で、評価差5点以内。機力評価・モーター傾向を含む抽出時スナップショット。',hybrid_strategy:'45-45-全8点＋2/3号艇のレース別評価6点',inside_evaluation:hybrid},test_bets:hybridBets,unit_stake_yen:100,investment_yen:hybridBets.length*100});
+    const first4or5All=[];
+    for(const first of [4,5])for(let third=1;third<=6;third++)if(third!==first&&third!==1)first4or5All.push(''+first+'1'+third);
+    const hybridBets=[...new Set([...fixed45,...hybrid.bets,...first4or5All])];
+    candidates.push({user_id:cloudUser.id,race_date:date,venue_code:race.venue_code,venue_name:race.venue_name,race_no:race.race_no,pattern_type:'1_4_close',pattern_snapshot:{boat_rankings:ranking,score_gap:Math.abs(oneFour[0].score-oneFour[1].score),rule:'総合評価上位2艇が1号艇・4号艇で、評価差5点以内。機力評価・モーター傾向を含む抽出時スナップショット。',hybrid_strategy:'45-45-全8点＋2/3号艇のレース別評価6点＋4-1-全／5-1-全8点',added_bets:first4or5All,inside_evaluation:hybrid},test_bets:hybridBets,unit_stake_yen:100,investment_yen:hybridBets.length*100});
    }
   }
   if(candidates.length){
