@@ -2006,7 +2006,7 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
  </div>
  <div class="panel" id="autoPredictionPanel">
   <h2>⚙ 全レース自動予想</h2>
-  <p class="small muted">選択日の全国開催を確認し、全レースの初回予想を順番に作成・保存します。開発用の現行予想エンジン（ハイブリッド試験 v0.2）で記録します。アプリを開いている間に処理し、途中で閉じた場合は再度開いて再開できます。</p>
+  <p class="small muted">初回予想の取得時間：毎日 5:00〜7:00（日本時間）。選択日の全国開催を確認し、全レースの初回予想を順番に作成・保存します。開発用の現行予想エンジン（ハイブリッド試験 v0.2）で記録します。アプリを開いている間に処理し、途中で閉じた場合は再度開いて再開できます。</p>
   <div class="actions"><button class="btn primary" id="autoPredictionEnqueue" type="button">全レースを自動予想キューに登録</button><button class="btn primary" id="autoPredictionRun" type="button">予想作成を手動開始・再開</button><button class="btn secondary" id="autoPredictionRefresh" type="button">状況を更新</button></div>
   <p class="small muted" id="autoPredictionStatus" aria-live="polite">ログイン後に利用できます。</p>
   <div id="autoPredictionProgress" class="empty">自動予想キューはまだありません。</div>
@@ -2751,6 +2751,14 @@ async function loadMainPredictionRaceCards(){
    .order('venue_code').order('race_no').limit(500);
   if(error)throw error;
   const rows=data||[];
+  let initialJobMap=new Map();
+  try{
+   const {data:jobRows,error:jobError}=await cloudClient.from('auto_prediction_jobs')
+    .select('venue_code,race_no,generated_at,status')
+    .eq('user_id',cloudUser.id).eq('race_date',date);
+   if(jobError)throw jobError;
+   (jobRows||[]).forEach(job=>initialJobMap.set(String(job.venue_code)+'-'+String(job.race_no),job));
+  }catch(jobMetaError){console.warn('初回予想取得時刻の取得に失敗:',jobMetaError);}
   if(!rows.length){box.innerHTML='<div class="empty">この日の初回予想はまだ保存されていません。</div>';status.textContent=date+'｜保存済み0レース';return;}
   // 保存済み予想には締切時刻を持たせず、開催スケジュールAPIの当日データと照合する。
   let schedulePayload=null,scheduleNote='';
@@ -2851,7 +2859,11 @@ async function loadMainPredictionRaceCards(){
    const cutoff=cutoffFor(x);
    const cutoffLabel=cutoff?'締切 '+cutoff.toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Tokyo'}):'締切時刻未取得';
    const resultMeta=checked?'<div class="small" style="margin-top:6px;font-weight:850;color:#64748b">結果オッズ '+resultOdds+' ／ 3連単払戻 '+(payoutAmount>0?payoutAmount.toLocaleString('ja-JP')+'円':'—')+'</div>':'';
-   return '<article style="padding:12px;margin:0 0 9px;border:1px solid #dce3ec;border-radius:11px;background:'+(checked?'#f1f3f5':'#fff')+'"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><div><b>'+esc(x.venue_name||venues[Number(x.venue_code)-1]||('場コード '+x.venue_code))+' '+Number(x.race_no)+'R</b><div class="small" style="font-weight:850;color:#3267c8;margin-top:3px">'+cutoffLabel+'</div></div><span class="small muted">' +(checked?'結果 '+esc(x.actual_order||'確定'):'結果待ち')+'</span></div>'+resultMeta+scoreHtml+'<div style="line-height:1.9">'+betHtml+'</div><p class="small muted" style="margin:7px 0 0">買い目 '+bets.length+'点／投資 '+Number(x.investment_yen??bets.length*Number(x.unit_stake_yen||100)).toLocaleString('ja-JP')+'円／払戻 '+Number(x.returned_yen||0).toLocaleString('ja-JP')+'円</p></article>';
+   const initialJob=initialJobMap.get(String(x.venue_code)+'-'+String(x.race_no));
+   const initialGeneratedAt=initialJob?.generated_at?new Date(initialJob.generated_at):null;
+   const initialTimeLabel=initialGeneratedAt&&!Number.isNaN(initialGeneratedAt.getTime())?initialGeneratedAt.toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Tokyo'}):'取得時刻未記録';
+   const initialMeta='<div class="small muted" style="margin-top:6px">初回予想取得 '+initialTimeLabel+'</div><span class="small" style="display:inline-block;margin-top:6px;padding:4px 8px;border:1px solid #d97706;border-radius:7px;color:#92400e;background:#fffbeb;font-weight:850">展示後更新待ち</span>';
+   return '<article style="padding:12px;margin:0 0 9px;border:1px solid #dce3ec;border-radius:11px;background:'+(checked?'#f1f3f5':'#fff')+'"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><div><b>'+esc(x.venue_name||venues[Number(x.venue_code)-1]||('場コード '+x.venue_code))+' '+Number(x.race_no)+'R</b><div class="small" style="font-weight:850;color:#3267c8;margin-top:3px">'+cutoffLabel+'</div></div><span class="small muted">' +(checked?'結果 '+esc(x.actual_order||'確定'):'結果待ち')+'</span></div>'+initialMeta+resultMeta+scoreHtml+'<div style="line-height:1.9">'+betHtml+'</div><p class="small muted" style="margin:7px 0 0">買い目 '+bets.length+'点／投資 '+Number(x.investment_yen??bets.length*Number(x.unit_stake_yen||100)).toLocaleString('ja-JP')+'円／払戻 '+Number(x.returned_yen||0).toLocaleString('ja-JP')+'円</p></article>';
   }).join(''):'<div class="empty">'+(selectedVenue?'選択した競艇場の予想はありません。':'表示できる予想はありません。')+'</div>';
   status.textContent=date+'｜初回予想 '+displayRows.length+' / '+totalRows+'レースを表示中'+(selectedVenue?'／'+escapeHtml(venues.find(name=>String(venueCodes[name])===selectedVenue)||'選択場'):'／全場')+'／'+(sortMode==='cutoff'?'締切時間が近い順':'場ごと')+scheduleNote+resultSyncMessage;
  }catch(e){status.textContent='保存済み予想を読み込めません：'+(e?.message||String(e));box.innerHTML='';}
