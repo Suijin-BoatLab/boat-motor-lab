@@ -7160,7 +7160,16 @@ async function loadRaceMotors(){
   return;
  }
  try{
-  const {data,error}=await cloudClient.functions.invoke('analyze-race-motors',{body:{date,venue_code:code,race_no:homeRace,wind_direction:$('analysisWindDir').value||null,wind_speed:$('analysisWindSpeed').value===''?null:Number($('analysisWindSpeed').value),wave_height:$('analysisWaveHeight').value===''?null:Number($('analysisWaveHeight').value),entry_prediction:$('analysisEntry').value.trim()||null}});
+  // Pass the active Supabase access token explicitly to the Edge Function.
+  // The signed-in UI state alone does not guarantee functions.invoke has a token.
+  let {data:{session:analysisSession},error:analysisSessionError}=await cloudClient.auth.getSession();
+  if(analysisSessionError)throw new Error('ログイン認証情報を取得できません：'+analysisSessionError.message);
+  if(!analysisSession?.access_token){
+   const refreshed=await cloudClient.auth.refreshSession();
+   if(refreshed.error||!refreshed.data?.session?.access_token)throw new Error('分析処理へ渡すログイントークンを確認できません。再ログインではなく、通信状態を確認して再試行してください。');
+   analysisSession=refreshed.data.session;
+  }
+  const {data,error}=await cloudClient.functions.invoke('analyze-race-motors',{body:{date,venue_code:code,race_no:homeRace,wind_direction:$('analysisWindDir').value||null,wind_speed:$('analysisWindSpeed').value===''?null:Number($('analysisWindSpeed').value),wave_height:$('analysisWaveHeight').value===''?null:Number($('analysisWaveHeight').value),entry_prediction:$('analysisEntry').value.trim()||null},headers:{Authorization:'Bearer '+analysisSession.access_token}});
   if(requestId!==motorRequestId)return;
   if(error){
    let detail='';try{if(typeof error?.context?.text==='function')detail=await error.context.text();else if(typeof error?.context?.body?.text==='function')detail=await error.context.body.text();}catch(_){}
