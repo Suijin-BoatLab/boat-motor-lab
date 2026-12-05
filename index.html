@@ -2004,6 +2004,10 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
  <div class="panel" id="mainPredictionRaceListPanel">
   <h2>保存済み初回予想｜レース一覧</h2>
   <p class="small muted" id="mainPredictionRaceListStatus">保存済みのレース予想を読み込んでいます。</p>
+  <div class="grid" style="margin:10px 0 14px">
+   <div class="field"><label for="mainPredictionVenueFilter">競艇場</label><select id="mainPredictionVenueFilter"><option value="">全場</option></select></div>
+   <div class="field"><label for="mainPredictionSort">並び替え</label><select id="mainPredictionSort"><option value="cutoff">締切時間が近い順</option><option value="venue">競艇場ごと</option><option value="venueCutoff">競艇場ごと・締切順</option></select></div>
+  </div>
   <div id="mainPredictionRaceCards"></div>
  </div>
 </section>
@@ -2753,12 +2757,24 @@ async function loadMainPredictionRaceCards(){
    const race=schedulePayload?.programs?.stadiums?.[String(x.venue_code)]?.races?.[String(x.race_no)];
    return raceCutoffDate(race,date);
   };
-  rows.sort((a,b)=>{
-   const at=cutoffFor(a)?.getTime()??Infinity,bt=cutoffFor(b)?.getTime()??Infinity;
-   return at-bt||Number(a.venue_code)-Number(b.venue_code)||Number(a.race_no)-Number(b.race_no);
+  const venueFilter=$('mainPredictionVenueFilter'),sortSelect=$('mainPredictionSort');
+  if(venueFilter){
+   const previous=venueFilter.value;
+   const found=[...new Map(rows.map(x=>[Number(x.venue_code),String(x.venue_name||venues[Number(x.venue_code)-1]||('場コード '+x.venue_code))])).entries()].sort((a,b)=>a[0]-b[0]);
+   venueFilter.innerHTML='<option value="">全場</option>'+found.map(([code,name])=>'<option value="'+code+'">'+escapeHtml(name)+'</option>').join('');
+   venueFilter.value=found.some(([code])=>String(code)===previous)?previous:'';
+  }
+  const cutoffTime=x=>cutoffFor(x)?.getTime()??Infinity;
+  const sortMode=sortSelect?.value||'cutoff';
+  const selectedVenue=venueFilter?.value||'';
+  let displayRows=rows.filter(x=>!selectedVenue||String(x.venue_code)===selectedVenue);
+  displayRows.sort((a,b)=>{
+   const venueDiff=Number(a.venue_code)-Number(b.venue_code);
+   if(sortMode==='venue'||sortMode==='venueCutoff')return venueDiff||(sortMode==='venueCutoff'?cutoffTime(a)-cutoffTime(b):Number(a.race_no)-Number(b.race_no))||Number(a.race_no)-Number(b.race_no);
+   return cutoffTime(a)-cutoffTime(b)||venueDiff||Number(a.race_no)-Number(b.race_no);
   });
   const esc=v=>escapeHtml(String(v??''));
-  box.innerHTML=rows.map(x=>{
+  box.innerHTML=displayRows.map(x=>{
    const scores=Array.isArray(x.input_snapshot?.boat_score_snapshots)?x.input_snapshot.boat_score_snapshots:[];
    const legacy=Array.isArray(x.boat_rankings)?x.boat_rankings:[];
    const scoreSource=scores.length?scores:legacy;
@@ -2792,9 +2808,12 @@ async function loadMainPredictionRaceCards(){
    const resultMeta=checked?'<div class="small" style="margin-top:6px;font-weight:850;color:#64748b">結果オッズ '+resultOdds+' ／ 3連単払戻 '+(payoutAmount>0?payoutAmount.toLocaleString('ja-JP')+'円':'—')+'</div>':'';
    return '<article style="padding:12px;margin:0 0 9px;border:1px solid #dce3ec;border-radius:11px;background:'+(checked?'#f1f3f5':'#fff')+'"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><div><b>'+esc(x.venue_name||venues[Number(x.venue_code)-1]||('場コード '+x.venue_code))+' '+Number(x.race_no)+'R</b><div class="small" style="font-weight:850;color:#3267c8;margin-top:3px">'+cutoffLabel+'</div></div><span class="small muted">' +(checked?'結果 '+esc(x.actual_order||'確定'):'結果待ち')+'</span></div>'+resultMeta+scoreHtml+'<div style="line-height:1.9">'+betHtml+'</div><p class="small muted" style="margin:7px 0 0">買い目 '+bets.length+'点／投資 '+Number(x.investment_yen??bets.length*Number(x.unit_stake_yen||100)).toLocaleString('ja-JP')+'円／払戻 '+Number(x.returned_yen||0).toLocaleString('ja-JP')+'円</p></article>';
   }).join('');
-  status.textContent=date+'｜初回予想 '+rows.length+'レースを締切時刻順に表示中'+scheduleNote+resultSyncMessage;
+  status.textContent=date+'｜初回予想 '+displayRows.length+' / '+rows.length+'レースを表示中'+(selectedVenue?'／場指定':'')+'／'+(sortMode==='cutoff'?'締切時間が近い順':sortMode==='venue'?'競艇場ごと':'競艇場ごと・締切順')+scheduleNote+resultSyncMessage;
  }catch(e){status.textContent='保存済み予想を読み込めません：'+(e?.message||String(e));box.innerHTML='';}
 }
+
+$('mainPredictionVenueFilter')?.addEventListener('change',loadMainPredictionRaceCards);
+$('mainPredictionSort')?.addEventListener('change',loadMainPredictionRaceCards);
 
 async function loadHoleValidationCumulative(){
  const box=$('holeValidationCumulative'),status=$('holeValidationCumulativeStatus');
