@@ -8115,7 +8115,7 @@ main .highlight,main .important{
  const fmt=n=>Number(n||0).toLocaleString('ja-JP');
  window.suijinRefreshAccess=async function(){
   const nav=$id('suijinAdminNav'); if(!nav)return;
-  if(!window.cloudClient||!window.cloudUser){admin=false;nav.classList.add('hidden');return}
+  if(!cloudClient||!cloudUser){admin=false;nav.classList.add('hidden');return}
   try{
    const {data,error}=await cloudClient.from('suijin_admins').select('user_id').eq('user_id',cloudUser.id).maybeSingle();
    admin=!error&&!!data;nav.classList.toggle('hidden',!admin);
