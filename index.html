@@ -1915,8 +1915,8 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
  <div class="panel"><h2>過去の検証履歴</h2><div id="backtestRuns">読み込み待ち</div></div>
 </section>
 <section id="shadowCompare" class="hidden">
- <h1>方式別検証｜A・B4・B1</h1>
- <p class="muted small">通常予想Aを維持したまま、B4・B1を同じレースで独立記録します。ここに表示する成績は仮想買い目による比較で、実際の購入履歴ではありません。</p>
+ <h1>方式別検証｜A・B4・B1・拡張15点</h1>
+ <p class="muted small">A・B4の10点ベースに追加5点を仮想生成し、10点・15点・追加5点単独を比較します。B1は従来どおり。拡張版は画面上だけで計算し、元データやDBは変更しません。</p>
  <div class="panel">
   <h2>検証期間</h2>
   <div class="grid">
@@ -1932,7 +1932,7 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
  </div>
  <div class="panel">
   <h2>競艇場別の比較</h2>
-  <p class="small muted">場ごとにA・B4・B1の的中率、回収率、収支を比較します。結果未確定レースは集計対象から除外します。</p>
+  <p class="small muted">場ごとにA10・A15・A追加5、B4-10・B4-15・B4追加5、B1の的中率・回収率・収支を比較します。結果未確定レースは集計対象から除外します。</p>
   <div class="tablewrap" id="shadowVenueTable"><div class="empty">データを読み込んでいます。</div></div>
  </div>
  <div class="panel">
@@ -3666,24 +3666,60 @@ async function loadShadowComparison(){
  if(!cloudClient||!cloudUser){status.textContent='ログイン後に方式別成績を確認できます。';return}
  const from=$('shadowFrom')?.value||'2026-12-05',to=$('shadowTo')?.value||'2026-12-07';
  if(from>to){status.textContent='開始日と終了日の順番を確認してください。';return}
- status.textContent='A・B4・B1の予想とレース結果を照合しています…';
+ status.textContent='A・B4・B1と拡張15点の仮想買い目を照合しています…';
  try{
-  const {data:rows,error}=await cloudClient.from('suijin_shadow_prediction_trials').select('race_date,venue_code,venue_name,race_no,variant,bet_combinations,unit_stake_yen,investment_yen').eq('user_id',cloudUser.id).gte('race_date',from).lte('race_date',to).order('race_date').order('venue_code').order('race_no');
+  const {data:sourceRows,error}=await cloudClient.from('suijin_shadow_prediction_trials').select('race_date,venue_code,venue_name,race_no,variant,bet_combinations,unit_stake_yen,investment_yen,score_snapshot').eq('user_id',cloudUser.id).gte('race_date',from).lte('race_date',to).order('race_date').order('venue_code').order('race_no');
   if(error)throw error;
   const {data:payouts,error:payoutError}=await cloudClient.from('race_payout_results').select('race_date,venue_code,race_no,result_combination,payout_yen,result_status').eq('user_id',cloudUser.id).gte('race_date',from).lte('race_date',to).eq('result_status','fetched');
   if(payoutError)throw payoutError;
   const resultMap=new Map((payouts||[]).map(x=>[x.race_date+'|'+x.venue_code+'|'+x.race_no,x]));
-  const variants=['A','B4','B1'],blank=()=>({races:0,checked:0,hits:0,bets:0,investment:0,returned:0});
+  const variants=['A10','A15','A追加5','B4-10','B4-15','B4追加5','B1'];
+  const blank=()=>({races:0,checked:0,hits:0,bets:0,investment:0,returned:0});
   const totals=Object.fromEntries(variants.map(v=>[v,blank()])),byVenue=new Map(),byDay=new Map();
   const venueNames={1:'桐生',2:'戸田',3:'江戸川',4:'平和島',5:'多摩川',6:'浜名湖',7:'蒲郡',8:'常滑',9:'津',10:'三国',11:'びわこ',12:'住之江',13:'尼崎',14:'鳴門',15:'丸亀',16:'児島',17:'宮島',18:'徳山',19:'下関',20:'若松',21:'芦屋',22:'福岡',23:'唐津',24:'大村'};
+  const normalizedCombo=value=>String(value||'').replace(/[^1-6]/g,'').slice(0,3).split('').join('-');
+  const makeExpanded=(row,kind)=>{
+   const base=Array.isArray(row.bet_combinations)?row.bet_combinations.map(normalizedCombo):[];
+   if(base.length!==10||new Set(base).size!==10)return null;
+   const scores=Array.isArray(row.score_snapshot)?row.score_snapshot:[];
+   const scoreByLane=new Map(scores.filter(x=>Number.isInteger(Number(x.lane))&&Number(x.lane)>=1&&Number(x.lane)<=6&&x.score!=null&&Number.isFinite(Number(x.score))).map(x=>[Number(x.lane),Number(x.score)]));
+   if(scoreByLane.size!==6)return null;
+   const baseSet=new Set(base),candidates=[];
+   for(let a=1;a<=6;a++)for(let b=1;b<=6;b++)for(let c=1;c<=6;c++){
+    if(a===b||a===c||b===c)continue;
+    const combo=[a,b,c].join('-');if(baseSet.has(combo))continue;
+    const high=[a,b,c].filter(lane=>scoreByLane.get(lane)>=50).length;
+    if(kind==='A'&&high<1)continue;if(kind==='B4'&&high<2)continue;
+    candidates.push({combo,score:scoreByLane.get(a)*1.25+scoreByLane.get(b)+scoreByLane.get(c)*.75});
+   }
+   candidates.sort((x,y)=>y.score-x.score||x.combo.localeCompare(y.combo));
+   const extra=candidates.slice(0,5).map(x=>x.combo);
+   if(extra.length!==5||new Set([...base,...extra]).size!==15)return null;
+   const stake=Number(row.unit_stake_yen||100);
+   return {full:{...row,variant:kind==='A'?'A15':'B415',bet_combinations:[...base,...extra],investment_yen:15*stake},extra:{...row,variant:kind==='A'?'A15_EXTRA':'B415_EXTRA',bet_combinations:extra,investment_yen:5*stake}};
+  };
+  const rows=[];
+  let excludedSix=0,excludedMissingScores=0,expandedRaces=0;
+  for(const row of sourceRows||[]){
+   if(row.variant==='B1'){rows.push({...row,variant:'B1'});continue;}
+   if(row.variant!=='A'&&row.variant!=='B4')continue;
+   const bets=Array.isArray(row.bet_combinations)?row.bet_combinations:[];
+   if(bets.length!==10){if(bets.length===6)excludedSix++;continue;}
+   const kind=row.variant,baseName=kind==='A'?'A10':'B4-10';
+   rows.push({...row,variant:baseName});
+   const built=makeExpanded(row,kind);
+   if(!built){excludedMissingScores++;continue;}
+   expandedRaces++;
+   rows.push({...built.full,variant:kind==='A'?'A15':'B4-15'});
+   rows.push({...built.extra,variant:kind==='A'?'A追加5':'B4追加5'});
+  }
   const add=(obj,row,res)=>{
    obj.races++;const bets=Array.isArray(row.bet_combinations)?row.bet_combinations:[];
    obj.bets+=bets.length;obj.investment+=Number(row.investment_yen??bets.length*Number(row.unit_stake_yen||100));
-   if(!res)return;
-   obj.checked++;
-   if(bets.includes(String(res.result_combination||''))){obj.hits++;obj.returned+=Number(res.payout_yen)||0;}
+   if(!res)return;obj.checked++;
+   if(bets.map(normalizedCombo).includes(normalizedCombo(res.result_combination))){obj.hits++;obj.returned+=Number(res.payout_yen)||0;}
   };
-  for(const row of rows||[]){
+  for(const row of rows){
    const key=row.race_date+'|'+row.venue_code+'|'+row.race_no,res=resultMap.get(key);
    if(!totals[row.variant])continue;
    add(totals[row.variant],row,res);
@@ -3693,21 +3729,18 @@ async function loadShadowComparison(){
    add(byVenue.get(venueKey)[row.variant],row,res);add(byDay.get(dayKey)[row.variant],row,res);
   }
   const yen=n=>'¥'+Math.round(n||0).toLocaleString('ja-JP'),pct=(a,b)=>b?(a/b*100).toFixed(1)+'%':'—';
-  const card=(v,x)=>'<div class="panel"><b>'+v+'</b><div class="small muted">記録 '+x.races+'レース／結果確定 '+x.checked+'</div><h2>回収率 '+pct(x.returned,x.investment)+'</h2><div class="small">的中 '+x.hits+'レース（'+pct(x.hits,x.checked)+'）</div><div class="small">投資 '+yen(x.investment)+'／払戻 '+yen(x.returned)+'</div><div class="small">収支 <b style="color:'+(x.returned-x.investment>=0?'#14865e':'#c64c4c')+'">'+yen(x.returned-x.investment)+'</b></div></div>';
+  const card=(v,x)=>'<div class="panel"><b>'+v+'</b><div class="small muted">対象 '+x.races+'レース／結果確定 '+x.checked+'</div><h2>回収率 '+pct(x.returned,x.investment)+'</h2><div class="small">的中 '+x.hits+'レース（'+pct(x.hits,x.checked)+'）</div><div class="small">投資 '+yen(x.investment)+'／払戻 '+yen(x.returned)+'</div><div class="small">収支 <b style="color:'+(x.returned-x.investment>=0?'#14865e':'#c64c4c')+'">'+yen(x.returned-x.investment)+'</b></div></div>';
   overall.innerHTML=variants.map(v=>card(v,totals[v])).join('');
-  const cols=['A','B4','B1'];
   const cell=x=>'<td>'+pct(x.returned,x.investment)+'</td><td>'+x.hits+'/'+x.checked+'</td><td>'+yen(x.returned-x.investment)+'</td>';
-  let html='<table><thead><tr><th rowspan="2">競艇場</th>'+cols.map(v=>'<th colspan="3">'+v+'</th>').join('')+'</tr><tr>'+cols.map(()=>'<th>回収率</th><th>的中</th><th>収支</th>').join('')+'</tr></thead><tbody>';
-  for(const [code,group] of [...byVenue.entries()].sort((a,b)=>a[0]-b[0]))html+='<tr><th>'+(venueNames[code]||code)+'</th>'+cols.map(v=>cell(group[v])).join('')+'</tr>';
+  let html='<table><thead><tr><th rowspan="2">競艇場</th>'+variants.map(v=>'<th colspan="3">'+v+'</th>').join('')+'</tr><tr>'+variants.map(()=>'<th>回収率</th><th>的中</th><th>収支</th>').join('')+'</tr></thead><tbody>';
+  for(const [code,group] of [...byVenue.entries()].sort((a,b)=>a[0]-b[0]))html+='<tr><th>'+(venueNames[code]||code)+'</th>'+variants.map(v=>cell(group[v])).join('')+'</tr>';
   html+='</tbody></table>';venueBox.innerHTML=byVenue.size?html:'<div class="empty">対象期間の記録はまだありません。</div>';
-  let daily='<table><thead><tr><th>日付</th>'+cols.map(v=>'<th>'+v+' 回収率</th><th>的中</th><th>収支</th>').join('')+'</tr></thead><tbody>';
-  for(const [day,group] of [...byDay.entries()].sort((a,b)=>a[0].localeCompare(b[0])))daily+='<tr><th>'+day+'</th>'+cols.map(v=>cell(group[v])).join('')+'</tr>';
+  let daily='<table><thead><tr><th>日付</th>'+variants.map(v=>'<th>'+v+' 回収率</th><th>的中</th><th>収支</th>').join('')+'</tr></thead><tbody>';
+  for(const [day,group] of [...byDay.entries()].sort((a,b)=>a[0].localeCompare(b[0])))daily+='<tr><th>'+day+'</th>'+variants.map(v=>cell(group[v])).join('')+'</tr>';
   daily+='</tbody></table>';dailyBox.innerHTML=byDay.size?daily:'<div class="empty">対象期間の記録はまだありません。</div>';
-  const missing=variants.filter(v=>!totals[v].races).join('・');
-  status.textContent='読み込み完了：'+(rows||[]).length+'件の方式別記録。払戻データ '+(payouts||[]).length+'レース。'+(missing?' 記録なし：'+missing:'')+'。結果未確定レースは回収率・的中率から除外しています。';
+  status.textContent='読み込み完了：元データ '+(sourceRows||[]).length+'件。拡張版を仮想生成 '+expandedRaces+'レース。6点ベース除外 '+excludedSix+'件、評価データ不足 '+excludedMissingScores+'件。追加5点は既存10点と重複なし。拡張版はDBに保存せず、画面上だけで集計しています。';
  }catch(e){status.textContent='読み込みエラー：'+(e?.message||String(e));overall.innerHTML='<div class="empty">成績を読み込めませんでした。</div>';}
 }
-
 async function loadDailyVenueRecovery(){
  const status=$('dailyVenueRecoveryStatus'),box=$('dailyVenueRecoveryTable'),date=$('dailyVenueRecoveryDate')?.value||'2026-12-04';
  if(!status||!box)return;
