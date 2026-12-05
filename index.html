@@ -2062,8 +2062,11 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
     <h2>☁ クラウド保存・アカウント</h2>
     <p class="small muted">メールのログインリンクで本人確認します。ログイン後、レース記録をクラウドに保存し、別の端末でも読み込めます。</p>
     <div id="cloudSignedOut">
-      <div class="field"><label for="cloudEmail">ログイン用メールアドレス</label><input id="cloudEmail" type="email" autocomplete="email" placeholder="メールアドレスを入力"></div>
-      <div class="actions"><button class="btn primary" id="cloudLogin">ログインリンクを送る</button></div>
+      <p class="small"><strong>無料会員登録・ログイン</strong><br>どなたでも無料で登録できます。新規登録が完了すると500ポイントを自動付与します。</p>
+      <div class="field"><label for="cloudEmail">メールアドレス</label><input id="cloudEmail" type="email" autocomplete="email" placeholder="メールアドレスを入力"></div>
+      <label class="small" style="display:flex;align-items:flex-start;gap:9px;margin:12px 0"><input id="cloudSignupConsent" type="checkbox" style="width:auto;margin-top:3px">利用規約およびプライバシーポリシーを確認し、同意します。</label>
+      <div class="actions"><button class="btn primary" id="cloudLogin">無料会員登録・ログイン</button></div>
+      <p class="small muted">登録済みの方も同じボタンからログインできます。</p>
     </div>
     <div id="cloudSignedIn" class="hidden">
       <p class="small" id="cloudUser"></p>
@@ -4841,12 +4844,13 @@ $('cloudBackfill').onclick=cloudBackfillExisting;
 
 $('cloudLogin').onclick=async()=>{
  const email=$('cloudEmail').value.trim();
+ if(!$('cloudSignupConsent')?.checked){cloudStatus('利用規約およびプライバシーポリシーへの同意が必要です。');return}
  if(!email||! /^\S+@\S+\.\S+$/.test(email)){cloudStatus('有効なメールアドレスを入力してください。');return}
- $('cloudLogin').disabled=true;cloudStatus('ログインリンクを送信しています…');
+ $('cloudLogin').disabled=true;cloudStatus('認証リンクを送信しています…');
  try{
   const {error}=await cloudClient.auth.signInWithOtp({email,options:{emailRedirectTo:window.location.href.split('#')[0],shouldCreateUser:true}});
   if(error)throw error;
-  cloudStatus('ログインリンクを送信しました。メールを開いてリンクをタップしてください。');
+  cloudStatus('認証リンクを送信しました。メールを開いてリンクをタップしてください。初めての方は認証完了後に会員登録され、500ポイントが付与されます。');
  }catch(err){cloudStatus('送信できませんでした：'+err.message)}
  finally{$('cloudLogin').disabled=false}
 };
