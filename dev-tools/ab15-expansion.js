@@ -11,7 +11,7 @@ export const AB15_VARIANTS = Object.freeze({
 });
 
 const validLane = n => Number.isInteger(Number(n)) && Number(n) >= 1 && Number(n) <= 6;
-const normCombo = value => String(value || "").replace(/[^1-6]/g, "").slice(0, 3);
+const normCombo = value => String(value || "").replace(/[^1-6]/g, "").slice(0, 3).split("").join("-");
 const comboScore = (lanes, scoreByLane) =>
   Number(scoreByLane.get(lanes[0]) || 0) * 1.25 +
   Number(scoreByLane.get(lanes[1]) || 0) +
