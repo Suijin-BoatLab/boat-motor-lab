@@ -1590,7 +1590,7 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
 
 </head>
 <body>
-<header><div class="brand">BOAT <span>MOTOR</span> LAB</div><div class="sub">MOTOR PERFORMANCE & RACE HISTORY</div><nav><button class="active" data-tab="home">🚩<br>開催一覧</button><button data-tab="prediction">🎯<br>予想</button><button data-tab="mainPrediction">🎯<br>本命予想</button><button data-tab="todayTest">🧪<br>穴検証</button><button data-tab="shadowCompare">📈<br>方式別検証</button><button data-tab="memberOnly">🔒<br>メンバー専用</button><button data-tab="entry">✍️<br>データ入力</button><button data-tab="analysis">📊<br>機力分析</button><button data-tab="history">🗂️<br>記録一覧</button><button data-tab="fHistory">🚩<br>F情報</button><button data-tab="backtest">🎯<br>検証</button><button data-tab="backup">☁️<br>保存・設定</button></nav></header>
+<header><div class="brand">BOAT <span>MOTOR</span> LAB</div><div class="sub">MOTOR PERFORMANCE & RACE HISTORY</div><nav><button class="active" data-tab="home">🚩<br>開催一覧</button><button data-tab="prediction">🎯<br>予想</button><button data-tab="mainPrediction">🎯<br>本命予想</button><button data-tab="todayTest">🧪<br>穴検証</button><button data-tab="shadowCompare">📈<br>方式別検証</button><button data-tab="memberOnly">🔒<br>メンバー専用</button><button data-tab="entry">✍️<br>データ入力</button><button data-tab="analysis">📊<br>機力分析</button><button data-tab="history">🗂️<br>記録一覧</button><button data-tab="fHistory">🚩<br>F情報</button><button data-tab="backtest">🎯<br>検証</button><button data-tab="backup">☁️<br>保存・設定</button><button data-tab="suijinAdmin" id="suijinAdminNav" class="hidden">👥<br>会員管理</button></nav></header>
 <main>
 <section id="home" class="home-page">
 
@@ -2021,7 +2021,39 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
   <div id="mainPredictionRaceCards"></div>
  </div>
 </section>
-<section id="memberOnly" class="hidden"></section>
+<section id="memberOnly" class="hidden">
+ <div class="panel" id="suijinWalletPanel"><h2>💎 保有ポイント</h2><div id="suijinWalletBalance" class="metric">ログイン後に表示されます</div><p class="small muted" id="suijinWalletStatus">ポイント残高を確認しています。</p></div>
+</section>
+<section id="suijinAdmin" class="hidden">
+ <h1>👥 酔神 会員管理</h1>
+ <p class="small muted">管理者専用。会員情報・ポイント配布・利用履歴を管理します。</p>
+ <div class="panel"><div class="grid">
+  <div><div class="small muted">総会員数</div><div class="metric" id="suijinAdminMemberCount">-</div></div>
+  <div><div class="small muted">ポイント残高合計</div><div class="metric" id="suijinAdminPointTotal">-</div></div>
+ </div></div>
+ <div class="panel"><h2>会員一覧</h2>
+  <div class="field"><label for="suijinMemberSearch">メール・会員IDで検索</label><input id="suijinMemberSearch" placeholder="検索"></div>
+  <div class="actions"><button class="btn secondary" id="suijinMemberReload">一覧を更新</button><button class="btn secondary" id="suijinSelectAllMembers">全員選択</button><button class="btn secondary" id="suijinClearMemberSelection">選択解除</button></div>
+  <div id="suijinMemberRows" class="small muted">会員情報を読み込んでいます。</div>
+ </div>
+ <div class="panel"><h2>ポイント配布・調整</h2>
+  <p class="small muted" id="suijinSelectedMember">対象会員を選択してください。</p>
+  <div class="grid">
+   <div class="field"><label for="suijinPointAmount">ポイント数（増減）</label><input id="suijinPointAmount" type="number" step="1" placeholder="例：500"></div>
+   <div class="field"><label for="suijinPointReason">理由</label><input id="suijinPointReason" placeholder="例：キャンペーン特典"></div>
+  </div>
+  <div class="actions"><button class="btn primary" id="suijinPointApply">選択会員へ個別付与・調整</button></div>
+  <hr>
+  <h3>一括配布</h3><p class="small muted">会員一覧で選択した複数会員へ同じポイントを付与します。</p>
+  <div class="grid">
+   <div class="field"><label for="suijinBulkAmount">配布ポイント</label><input id="suijinBulkAmount" type="number" min="1" step="1" placeholder="例：300"></div>
+   <div class="field"><label for="suijinBulkReason">配布理由</label><input id="suijinBulkReason" placeholder="例：12月キャンペーン"></div>
+  </div>
+  <div class="actions"><button class="btn primary" id="suijinBulkGrant">選択会員へ一括配布</button></div>
+  <p class="small muted" id="suijinAdminStatus" aria-live="polite"></p>
+ </div>
+ <div class="panel"><h2>選択会員のポイント履歴</h2><div id="suijinMemberTransactions" class="small muted">会員を選択すると履歴を表示します。</div></div>
+</section>
 <section id="backup" class="hidden">
   <h1>保存・データ移行</h1>
   <div class="notice hidden" id="storageRecoveryNotice" role="alert">端末内のメイン保存データを正常に読み込めませんでした。自動バックアップが残っている可能性があります。新しい記録を保存する前に「自動バックアップから復元」またはバックアップファイルの読み込みを行ってください。</div>
@@ -4614,6 +4646,7 @@ function cloudRenderAuth(){
  $('cloudSignedOut').classList.toggle('hidden',signed);
  $('cloudSignedIn').classList.toggle('hidden',!signed);
  if(signed)$('cloudUser').textContent='ログイン中：'+(cloudUser.email||'メールアドレス確認済み');
+ if(typeof suijinRefreshAccess==='function')suijinRefreshAccess();
 }
 async function cloudInit(){
  if(!window.supabase?.createClient){cloudStatus('クラウド機能を読み込めません。通信環境を確認してください。');return}
@@ -8072,3 +8105,82 @@ main .highlight,main .important{
 
 </style>
 </body></html>
+
+
+<script id="suijin-member-points-admin">
+(function(){
+ const $id=id=>document.getElementById(id);
+ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ let admin=false,members=[],selectedId=null;
+ const fmt=n=>Number(n||0).toLocaleString('ja-JP');
+ window.suijinRefreshAccess=async function(){
+  const nav=$id('suijinAdminNav'); if(!nav)return;
+  if(!window.cloudClient||!window.cloudUser){admin=false;nav.classList.add('hidden');return}
+  try{
+   const {data,error}=await cloudClient.from('suijin_admins').select('user_id').eq('user_id',cloudUser.id).maybeSingle();
+   admin=!error&&!!data;nav.classList.toggle('hidden',!admin);
+   if(admin)loadMembers();
+   loadWallet();
+  }catch(_){admin=false;nav.classList.add('hidden')}
+ };
+ async function loadWallet(){
+  const out=$id('suijinWalletBalance'),status=$id('suijinWalletStatus');
+  if(!out||!cloudClient||!cloudUser)return;
+  const {data,error}=await cloudClient.from('point_accounts').select('balance').eq('user_id',cloudUser.id).maybeSingle();
+  if(error){out.textContent='取得できません';status.textContent=error.message;return}
+  out.textContent=fmt(data?.balance||0)+' pt';status.textContent='現在の保有ポイント';
+ }
+ async function loadMembers(){
+  if(!admin||!cloudClient)return;
+  const box=$id('suijinMemberRows');box.textContent='読み込み中…';
+  const {data,error}=await cloudClient.from('suijin_members').select('user_id,email,display_name,status,created_at,point_accounts(balance)').order('created_at',{ascending:false}).limit(1000);
+  if(error){box.textContent='会員一覧を取得できません：'+error.message;return}
+  members=data||[];
+  $id('suijinAdminMemberCount').textContent=fmt(members.length)+'人';
+  $id('suijinAdminPointTotal').textContent=fmt(members.reduce((a,m)=>a+Number(m.point_accounts?.balance||0),0))+' pt';
+  renderMembers();
+ }
+ function renderMembers(){
+  const q=($id('suijinMemberSearch').value||'').toLowerCase();
+  const rows=members.filter(m=>(m.email||'').toLowerCase().includes(q)||m.user_id.toLowerCase().includes(q)||(m.display_name||'').toLowerCase().includes(q));
+  $id('suijinMemberRows').innerHTML=rows.length?'<div class="table-wrap"><table><thead><tr><th>選択</th><th>会員</th><th>登録日</th><th>残高</th><th>状態</th><th>詳細</th></tr></thead><tbody>'+rows.map(m=>'<tr><td><input type="checkbox" class="suijin-member-check" value="'+m.user_id+'" '+(selectedId===m.user_id?'checked':'')+'></td><td>'+esc(m.email||m.display_name||m.user_id.slice(0,8))+'</td><td>'+esc(new Date(m.created_at).toLocaleDateString('ja-JP'))+'</td><td>'+fmt(m.point_accounts?.balance)+' pt</td><td>'+esc(m.status)+'</td><td><button type="button" class="btn secondary suijin-member-detail" data-id="'+m.user_id+'">開く</button></td></tr>').join('')+'</tbody></table></div>':'該当する会員はいません。';
+  box.querySelectorAll('.suijin-member-detail').forEach(b=>b.onclick=()=>selectMember(b.dataset.id));
+  box.querySelectorAll('.suijin-member-check').forEach(c=>c.onchange=()=>{if(c.checked)selectedId=c.value;});
+ }
+ async function selectMember(id){
+  selectedId=id;const m=members.find(x=>x.user_id===id);
+  $id('suijinSelectedMember').textContent='対象：'+(m?.email||id)+' ／ 現在 '+fmt(m?.point_accounts?.balance)+' pt';
+  $id('suijinMemberRows').querySelectorAll('.suijin-member-check').forEach(c=>c.checked=c.value===id);
+  const out=$id('suijinMemberTransactions');out.textContent='履歴を読み込み中…';
+  const {data,error}=await cloudClient.from('point_transactions').select('transaction_type,amount,balance_after,reason,created_at').eq('user_id',id).order('created_at',{ascending:false}).limit(50);
+  if(error){out.textContent='履歴取得エラー：'+error.message;return}
+  out.innerHTML=data?.length?'<table><thead><tr><th>日時</th><th>内容</th><th>増減</th><th>残高</th><th>理由</th></tr></thead><tbody>'+data.map(t=>'<tr><td>'+esc(new Date(t.created_at).toLocaleString('ja-JP'))+'</td><td>'+esc(t.transaction_type)+'</td><td>'+fmt(t.amount)+' pt</td><td>'+fmt(t.balance_after)+' pt</td><td>'+esc(t.reason)+'</td></tr>').join('')+'</tbody></table>':'ポイント履歴はありません。';
+ }
+ async function applyOne(){
+  if(!selectedId){alert('会員を選択してください');return}
+  const amount=Number($id('suijinPointAmount').value),reason=$id('suijinPointReason').value.trim();
+  if(!Number.isInteger(amount)||amount===0||!reason){alert('ポイント数と理由を入力してください');return}
+  if(!confirm((amount>0?'+' : '')+amount+'ポイントを調整します。よろしいですか？'))return;
+  const {error}=await cloudClient.rpc('suijin_admin_adjust_points',{p_user_id:selectedId,p_amount:amount,p_reason:reason,p_idempotency_key:'admin-ui:'+crypto.randomUUID()});
+  if(error){$id('suijinAdminStatus').textContent='失敗：'+error.message;return}
+  $id('suijinAdminStatus').textContent='ポイントを更新しました。';await loadMembers();await selectMember(selectedId);await loadWallet();
+ }
+ async function bulkGrant(){
+  const ids=[...$id('suijinMemberRows').querySelectorAll('.suijin-member-check:checked')].map(x=>x.value);
+  const amount=Number($id('suijinBulkAmount').value),reason=$id('suijinBulkReason').value.trim();
+  if(!ids.length||!Number.isInteger(amount)||amount<=0||!reason){alert('会員を選択し、正のポイント数と理由を入力してください');return}
+  if(!confirm(ids.length+'人に'+amount+'ポイントずつ配布します（合計'+fmt(ids.length*amount)+'ポイント）。よろしいですか？'))return;
+  const {data,error}=await cloudClient.rpc('suijin_admin_bulk_adjust_points',{p_user_ids:ids,p_amount:amount,p_reason:reason,p_batch_key:'admin-bulk:'+crypto.randomUUID()});
+  if(error){$id('suijinAdminStatus').textContent='一括配布失敗：'+error.message;return}
+  $id('suijinAdminStatus').textContent=data+'人への一括配布が完了しました。';await loadMembers();
+ }
+ function bind(){
+  $id('suijinMemberReload').onclick=loadMembers;
+  $id('suijinMemberSearch').oninput=renderMembers;
+  $id('suijinSelectAllMembers').onclick=()=>{$id('suijinMemberRows').querySelectorAll('.suijin-member-check').forEach(c=>c.checked=true)};
+  $id('suijinClearMemberSelection').onclick=()=>{$id('suijinMemberRows').querySelectorAll('.suijin-member-check').forEach(c=>c.checked=false);selectedId=null;$id('suijinSelectedMember').textContent='対象会員を選択してください。'};
+  $id('suijinPointApply').onclick=applyOne;$id('suijinBulkGrant').onclick=bulkGrant;
+ }
+ document.addEventListener('DOMContentLoaded',bind);
+})();
+</script>
