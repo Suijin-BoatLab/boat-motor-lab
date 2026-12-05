@@ -3614,6 +3614,13 @@ async function loadShadowComparison(){
  }catch(e){status.textContent='読み込みエラー：'+(e?.message||String(e));overall.innerHTML='<div class="empty">成績を読み込めませんでした。</div>';}
 }
 $('shadowReload')?.addEventListener('click',loadShadowComparison);
+let shadowAutoRefreshTimer=null;
+if(!shadowAutoRefreshTimer){
+ shadowAutoRefreshTimer=setInterval(()=>{
+  const panel=$('shadowCompare');
+  if(panel&&!panel.classList.contains('hidden')&&cloudClient&&cloudUser)loadShadowComparison();
+ },60000);
+}
 async function loadBacktestRuns(){
  const box=$('backtestRuns');if(!box)return;
  if(!cloudClient||!cloudUser){box.textContent='検証履歴を見るにはログインしてください。';return}
