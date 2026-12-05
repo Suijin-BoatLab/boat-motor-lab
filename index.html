@@ -2444,7 +2444,7 @@ async function runAutoPredictionQueue(){
   return;
  }
  autoPredictionRunning=true;if(btn)btn.disabled=true;
- const date=$('todayTestDateFilter')?.value||$('homeDate')?.value||localDate();
+ const date=$('homeDate')?.value||$('todayTestDateFilter')?.value||localDate();
  let done=0,failed=0,skipped=0,payload=null;
  try{
   // Re-queue only jobs that failed specifically because auth/Edge transport
