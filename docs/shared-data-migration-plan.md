@@ -15,16 +15,20 @@
 
 ## Current inventory findings
 Observed in the connected Supabase project:
-- `historical_motor_entries`: approximately 297,866 rows, currently one distinct `user_id`.
-- `historical_racer_entries`: 312,520 rows, currently one distinct `user_id`.
-- `race_payout_results`: 52,084 rows, currently one distinct `user_id`.
-- `racer_master`: 1,662 rows, currently one distinct `user_id`.
+- `historical_motor_entries`: 297,866 rows, one distinct `user_id`; no duplicate `(race_date, venue_code, race_no, lane)` business keys.
+- `historical_racer_entries`: 312,562 rows, one distinct `user_id`; no duplicate `(race_date, venue_code, race_no, lane)` business keys.
+- `race_payout_results`: 52,091 rows, one distinct `user_id`; no duplicate `(race_date, venue_code, race_no)` business keys.
+- `racer_master`: 1,662 rows, one distinct `user_id`; no duplicate racer registration numbers.
 - Several existing public-oriented tables already have no `user_id`, including `historical_weather_entries`, `official_venue_status`, `race_odds_cache`, `official_series_score_snapshots`, `motor_maintenance_source_events`, `race_pattern_training_samples`, and `venue_original_exhibition_capabilities`.
 - Private analysis/operation tables include `race_prediction_trials`, `race_pattern_trials`, `prediction_method_trials`, `suijin_shadow_prediction_trials`, `auto_prediction_jobs`, `race_odds_snapshots`, and `race_records` / `race_entries`. These must not be indiscriminately globalized.
 - RLS policies on several historical tables currently restrict reads and writes to `auth.uid() = user_id`.
 - `private.is_suijin_admin()` exists and checks `public.suijin_admins`.
 - Active Supabase cron jobs invoke result, exhibition, weather, venue-status, official-series, motor-maintenance, enqueue, and worker functions. Their current behavior and schedules must be preserved unless deliberately changed after verification.
-- The deployed `suijin-daily-worker` contains a fixed `USER_ID` and writes prediction/verification data under that account. This is a critical coupling to remove from public-data ingestion while retaining admin analysis.
+- The deployed `suijin-daily-worker` contains a fixed account ID and scopes its queue, history reads, predictions, and shadow trials to that account. This worker is an admin prediction workflow, not a shared-data collector; its ownership model must be separated from canonical ingestion rather than blindly made public.
+- `auto-collect-original-exhibition` also discovers the owner by selecting the most-populated `historical_motor_entries.user_id`, then updates historical motor rows and collection-check rows under that owner. It must be redirected to canonical shared records as part of the ingestion cutover.
+- `racer_master` currently has a composite primary key `(user_id, racer_registration_no)`, so moving it to shared ownership requires a new canonical key and a reviewed upsert path.
+- Historical motor/racer unique constraints currently include `user_id`; their natural race-entry keys are already unique within the present single-owner dataset. `race_payout_results` likewise has a user-scoped unique race key.
+- Several source domains are already shared (without `user_id`) and have unique keys such as `(race_date, venue_code, race_no)` for weather and official status, and `(race_date, venue_code, race_no, odds_type)` for odds cache.
 
 ## Target data boundaries
 
@@ -94,3 +98,28 @@ Do not rely only on hiding admin UI elements. Enforce authorization in database 
 - Re-running a collection job is idempotent and does not create duplicate race facts.
 - Data freshness, failed jobs, source coverage, and retry status are visible to admin.
 - Existing public app behavior and the latest result/odds display remain intact.
+
+## Detailed audit — 2026-12-05
+
+### Verified canonical-key checks
+Read-only SQL checks returned:
+| Dataset | Rows | Distinct owners | Duplicate natural keys |
+|---|---:|---:|---:|
+| historical motor entries | 297,866 | 1 | 0 |
+| historical racer entries | 312,562 | 1 | 0 |
+| payout results | 52,091 | 1 | 0 |
+| racer master | 1,662 | 1 | 0 |
+
+These checks support an additive backfill using the candidate natural keys, but do not by themselves prove source completeness or resolve conflicting values across different source feeds.
+
+### Important ingestion dependencies
+- The original-exhibition collector currently locates the owner row dynamically from the largest owner partition and writes updates to the owner-scoped motor history. A shared-data migration must change both the target table and the collection-check ownership model.
+- The daily prediction worker is intentionally account-scoped for jobs, predictions, and A/B shadow trials. It must remain an admin workflow; do not convert its private trial tables into public shared tables.
+- Racer profile synchronization currently reads and updates `racer_master` using the authenticated caller's ID. It needs a privileged, admin-only shared profile sync path, while keeping any user-triggered profile refresh path safe until app reads have migrated.
+- Existing scheduled jobs are active for result, exhibition, weather, venue status, series score, maintenance, daily enqueue/worker, and verification. Keep their schedules untouched during the first migration phases.
+
+### Migration design decision
+Do not alter the existing historical tables in place in the first cutover. Create new canonical shared tables with explicit natural-key constraints, service-role-only writes, authenticated read-only access, and source metadata. Backfill in resumable batches, compare old/new rows and key fields, then switch application reads behind a reversible compatibility layer. Leave the old owner-scoped tables intact and read-only through the rollback period.
+
+### Environment limitation
+The connected Supabase project is the live project currently inspected. No separate staging Supabase project has been confirmed. Therefore SQL migrations and Edge Function replacements must be authored and reviewed on this Git branch first; do not apply DDL, deploy functions, or modify live cron jobs until an isolated staging project is available or a separately approved controlled test plan is established.
