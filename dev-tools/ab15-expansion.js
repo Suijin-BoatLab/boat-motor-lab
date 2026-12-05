@@ -57,6 +57,7 @@ export function buildExpanded15(baseRow, scoreSnapshot, kind) {
   if (extra.length !== 5 || new Set([...base, ...extra]).size !== 15) return null;
 
   const shared = {
+    user_id: baseRow.user_id,
     source_trial_id: baseRow.source_trial_id || null,
     race_date: baseRow.race_date,
     venue_code: baseRow.venue_code,
