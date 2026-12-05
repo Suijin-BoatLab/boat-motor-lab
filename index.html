@@ -2447,6 +2447,20 @@ async function runAutoPredictionQueue(){
  const date=$('todayTestDateFilter')?.value||$('homeDate')?.value||localDate();
  let done=0,failed=0,skipped=0,payload=null;
  try{
+  // Re-queue only jobs that failed specifically because auth/Edge transport
+  // was unavailable. Keep completed jobs and all other failures untouched.
+  const {data:recoverableAuthJobs,error:recoverableReadError}=await cloudClient.from('auto_prediction_jobs')
+   .select('id').eq('user_id',cloudUser.id).eq('race_date',date).eq('status','failed')
+   .or('last_error.ilike.%ログインが必要です%,last_error.ilike.%認証を確認できません%,last_error.ilike.%Failed to send a request to the Edge Function%,last_error.ilike.%Invalid JWT%');
+  if(recoverableReadError)throw recoverableReadError;
+  if(recoverableAuthJobs?.length){
+   const recoverIds=recoverableAuthJobs.map(x=>x.id);
+   const {error:recoverUpdateError}=await cloudClient.from('auto_prediction_jobs').update({
+    status:'queued',attempts:0,available_at:new Date().toISOString(),locked_at:null,locked_by:null,
+    last_error:'認証・通信障害からの再開待ち',updated_at:new Date().toISOString()
+   }).eq('user_id',cloudUser.id).eq('race_date',date).in('id',recoverIds).eq('status','failed');
+   if(recoverUpdateError)throw recoverUpdateError;
+  }
   const compact=date.replaceAll('-',''),year=date.slice(0,4);
   const response=await fetch('https://boatraceopenapi.github.io/api/v1/'+year+'/'+compact+'.json',{cache:'no-store'});
   if(!response.ok)throw new Error(response.status===404?'開催データがまだ公開されていないか、開催がありません。':'開催データ取得 HTTP '+response.status);
