@@ -157,6 +157,7 @@ async function fetchSourceRows(
     );
     if (spec.dated) q = q.eq("race_date", date!);
     if (sourceOwner) q = q.eq("user_id", sourceOwner);
+    for (const key of spec.key) q = q.order(key, { ascending: true });
     const { data, error } = await q.range(offset, offset + PAGE_SIZE - 1);
     if (error) throw new Error(`${spec.source} read failed: ${error.message}`);
     const batch = (data ?? []) as Row[];
@@ -173,9 +174,9 @@ async function fetchTargetDay(
     const { data, error } = await target.from(spec.target)
       .select(spec.columns.join(","))
       .eq("race_date", date)
-      .order("venue_code", { ascending: true })
-      .order("race_no", { ascending: true })
-      .order("lane", { ascending: true })
+      .order(spec.key.filter((k) => k !== "race_date")[0], { ascending: true })
+      .order(spec.key.filter((k) => k !== "race_date")[1], { ascending: true })
+      .order(spec.key.filter((k) => k !== "race_date")[2] ?? spec.key.filter((k) => k !== "race_date")[1], { ascending: true })
       .range(offset, offset + PAGE_SIZE - 1);
     if (error) throw new Error(`${spec.target} verify read failed: ${error.message}`);
     const batch = (data ?? []) as Row[];
@@ -241,14 +242,16 @@ async function processUnit(
 
   const missing: string[] = [];
   const conflicts: string[] = [];
+  const extras: string[] = [];
+  for (const key of targetByKey.keys()) if (!byKey.has(key)) extras.push(key);
   for (const [key, src] of byKey) {
     const dst = targetByKey.get(key);
     if (!dst) missing.push(key);
     else if (!sameFacts(src, dst, spec.columns)) conflicts.push(key);
   }
-  if (missing.length || conflicts.length) {
+  if (missing.length || conflicts.length || extras.length) {
     throw new Error(
-      `${checkpointKey} reconciliation failed: source=${sourceRows.length}, targetScope=${targetRows.length}, missing=${missing.length}, conflicts=${conflicts.length}. Checkpoint NOT advanced.`,
+      `${checkpointKey} reconciliation failed: source=${sourceRows.length}, targetScope=${targetRows.length}, missing=${missing.length}, conflicts=${conflicts.length}, extras=${extras.length}. Checkpoint NOT advanced.`,
     );
   }
 
