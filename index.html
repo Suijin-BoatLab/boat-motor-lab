@@ -2431,7 +2431,18 @@ const autoPredictionSleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function runAutoPredictionQueue(){
  const btn=$('autoPredictionRun'),status=$('autoPredictionStatus');
  if(autoPredictionRunning)return;
- if(!cloudClient||!cloudUser){if(status)status.textContent='自動予想にはログインが必要です。';return;}
+ if(!cloudClient){if(status)status.textContent='クラウド接続を確認できません。ログイン状態を確認してください。';return;}
+ // Refresh the session before processing queued races. Never consume retry attempts
+ // when the browser has lost its access token.
+ try{
+  const {data:{session},error:sessionError}=await cloudClient.auth.getSession();
+  if(sessionError)throw sessionError;
+  if(!session){cloudUser=null;cloudRenderAuth();if(status)status.textContent='ログイン状態が切れています。再ログイン後に「予想作成を手動開始・再開」を押してください。';return;}
+  cloudUser=session.user;
+ }catch(sessionCheckError){
+  if(status)status.textContent='ログイン状態を確認できません。通信が回復してから再度お試しください：'+(sessionCheckError?.message||String(sessionCheckError));
+  return;
+ }
  autoPredictionRunning=true;if(btn)btn.disabled=true;
  const date=$('todayTestDateFilter')?.value||$('homeDate')?.value||localDate();
  let done=0,failed=0,skipped=0,payload=null;
@@ -2483,7 +2494,15 @@ async function runAutoPredictionQueue(){
     done++;
    }catch(e){
     const msg=String(e?.message||e).slice(0,900);
-    await cloudClient.from('auto_prediction_jobs').update({status:'failed',last_error:msg,available_at:new Date(Date.now()+60000).toISOString(),updated_at:new Date().toISOString()}).eq('id',job.id);
+    const authOrTransportFailure=/ログインが必要です|認証を確認できません|Failed to send a request to the Edge Function|JWT|Invalid JWT|401|504|Load failed/i.test(msg);
+    if(authOrTransportFailure){
+     // Preserve the job as retryable and stop the queue; auth/network outages
+     // must not turn every remaining race into a permanent prediction error.
+     await cloudClient.from('auto_prediction_jobs').update({status:'queued',last_error:'認証または通信を確認できず一時停止：'+msg,available_at:new Date(Date.now()+120000).toISOString(),locked_at:null,locked_by:null,updated_at:new Date().toISOString()}).eq('id',job.id);
+     if(status)status.textContent='認証・通信エラーのため自動予想を一時停止しました。再ログイン・通信回復後に再開できます。';
+     break;
+    }
+    await cloudClient.from('auto_prediction_jobs').update({status:'failed',last_error:msg,available_at:new Date(Date.now()+60000).toISOString(),locked_at:null,locked_by:null,updated_at:new Date().toISOString()}).eq('id',job.id);
     failed++;
    }
    await loadAutoPredictionQueue(false);
