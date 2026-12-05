@@ -2978,8 +2978,8 @@ async function loadRacePatternTrials(){
   const {data,error}=await cloudClient.from('race_pattern_trials').select('*').eq('user_id',cloudUser.id).eq('race_date',date).order('venue_code').order('race_no');
   if(error)throw error;
   const list=data||[];
-  const groups=['45_attack','1_4_close'];
-  const label=t=>t==='45_attack'?'45攻撃型':'1号艇・4号艇僅差型';
+  const groups=['45_attack','1_4_close','1_4_close_selective'];
+  const label=t=>t==='45_attack'?'45攻撃型':t==='1_4_close_selective'?'1号艇・4号艇僅差型｜追加5点':'1号艇・4号艇僅差型';
   const cards=[];
   for(const type of groups){
    const a=list.filter(x=>x.pattern_type===type),checked=a.filter(x=>x.result_status==='checked'),hits=checked.filter(x=>(x.hit_combinations||[]).length);
@@ -2998,7 +2998,7 @@ async function loadRacePatternTrials(){
    const insideNote=inside?'<p class="small muted">可変6点の評価：'+inside.preferred+'号艇を優先（2号艇 '+inside.score2+'点／3号艇 '+inside.score3+'点）｜'+esc(inside.reason||'')+'</p>':'';
    return '<article class="panel pattern-race-card"><h3>'+esc(x.venue_name||('場コード '+x.venue_code))+' '+x.race_no+'R｜'+label(x.pattern_type)+'</h3><p class="small muted">抽出 '+esc(x.extracted_at)+'／状態 '+esc(x.result_status)+'／スコア差 '+esc(snap.score_gap??'—')+'点</p><div class="pattern-boat-grid">'+scoreLine+'</div>'+insideNote+'<div class="pattern-bets">'+bets+'</div><p class="small muted pattern-result">結果 '+esc(x.actual_order||'未確定')+'／払戻 '+Number(x.returned_yen||0).toLocaleString('ja-JP')+'円</p></article>';
   }).join(''):'<div class="empty">この日の候補はまだありません。「選択日の型を抽出・保存」を押してください。</div>';
-  status.textContent=date+'｜45攻撃型 '+list.filter(x=>x.pattern_type==='45_attack').length+'レース／1号艇・4号艇僅差型 '+list.filter(x=>x.pattern_type==='1_4_close').length+'レース。結果更新 '+resultUpdates+'件。通常予想とは別集計です。';
+  status.textContent=date+'｜45攻撃型 '+list.filter(x=>x.pattern_type==='45_attack').length+'レース／1号艇・4号艇僅差型 '+list.filter(x=>x.pattern_type==='1_4_close').length+'レース／追加5点 '+list.filter(x=>x.pattern_type==='1_4_close_selective').length+'レース。結果更新 '+resultUpdates+'件。通常予想とは別集計です。';
  }catch(e){status.textContent='独立検証の読み込みに失敗：'+(e?.message||String(e));}
 }
 async function extractRacePatternTrials(){
@@ -3049,6 +3049,8 @@ async function extractRacePatternTrials(){
     for(const first of [4,5])for(let third=1;third<=6;third++)if(third!==first&&third!==1)first4or5All.push(''+first+'1'+third);
     const hybridBets=[...new Set([...fixed45,...hybrid.bets,...first4or5All])];
     candidates.push({user_id:cloudUser.id,race_date:date,venue_code:race.venue_code,venue_name:race.venue_name,race_no:race.race_no,pattern_type:'1_4_close',pattern_snapshot:{boat_rankings:ranking,score_gap:Math.abs(oneFour[0].score-oneFour[1].score),rule:'総合評価上位2艇が1号艇・4号艇で、評価差5点以内。機力評価・モーター傾向を含む抽出時スナップショット。',hybrid_strategy:'45-45-全8点＋2/3号艇のレース別評価6点＋4-1-全／5-1-全8点',added_bets:first4or5All,inside_evaluation:hybrid},test_bets:hybridBets,unit_stake_yen:100,investment_yen:hybridBets.length*100});
+    const selectiveBets=['412','415','512','513','514'];
+    candidates.push({user_id:cloudUser.id,race_date:date,venue_code:race.venue_code,venue_name:race.venue_name,race_no:race.race_no,pattern_type:'1_4_close_selective',pattern_snapshot:{boat_rankings:ranking,score_gap:Math.abs(oneFour[0].score-oneFour[1].score),rule:'総合評価上位2艇が1号艇・4号艇で、評価差5点以内。追加買い目5点の独立検証。',hybrid_strategy:'追加5点：4-1-25／5-1-234',inside_evaluation:hybrid},test_bets:selectiveBets,unit_stake_yen:100,investment_yen:selectiveBets.length*100});
    }
   }
   if(candidates.length){
