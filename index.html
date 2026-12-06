@@ -1809,6 +1809,7 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
    <label>検証日 <input id="methodTrialDate" type="date"></label>
    <button class="btn primary" id="methodTrialExtract" type="button">この日の候補を抽出・保存</button>
    <button class="btn secondary" id="methodTrialReload" type="button">結果を更新</button>
+   <button class="btn secondary" id="sixHeadPostExhibitionExtract" type="button">6号艇頭・展示後パターンを抽出</button>
   </div>
   <div class="actions">
    <button class="btn secondary method-trial-filter active" data-method-filter="all" type="button">すべて</button>
@@ -8293,5 +8294,119 @@ main .highlight,main .important{
   $id('suijinPointApply').onclick=applyOne;$id('suijinBulkGrant').onclick=bulkGrant;
  }
  document.addEventListener('DOMContentLoaded',bind);
+})();
+</script>
+
+
+
+<script id="suijin-six-head-post-exhibition-patterns">
+(function(){
+ 'use strict';
+ const defs=[
+  {category:'pattern',key:'pattern_6head_course5_exhibition_top_20261206',name:'パターン⑨｜6頭・5コース展示上位型（12/6追加・事後抽出）',bets:(()=>{const a=[];for(const second of [4,2,3])for(const third of [1,2,3,4])if(second!==third)a.push('6'+second+third);return a;})(),afterExhibition:true},
+  {category:'pattern',key:'pattern_6head_course6_tilt_plus_20261206',name:'パターン⑩｜6頭・6コースチルト伸び型（12/6追加・事後抽出）',bets:(()=>{const a=[];for(const second of [3,4,2])for(const third of [2,3,4,5])if(second!==third)a.push('6'+second+third);return a;})(),afterExhibition:true}
+ ];
+ try{
+  for(const d of defs)if(!methodTrialDefinitions.some(x=>x.key===d.key))methodTrialDefinitions.push(d);
+ }catch(e){console.error('6号艇パターン定義の追加に失敗',e);}
+ const $=id=>document.getElementById(id);
+ const num=v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))?Number(v):null;
+ const rank=(rows,lane,key,ascending)=>{
+  const own=rows.find(x=>Number(x.lane)===Number(lane)),v=num(own?.[key]);
+  if(v===null)return null;
+  const vals=rows.map(x=>num(x[key])).filter(x=>x!==null);
+  if(vals.length!==6)return null;
+  return 1+vals.filter(x=>ascending?x<v:x>v).length;
+ };
+ const tiltOf=x=>{
+  const sd=x?.source_data||{},p=sd.preview||{},r=sd.racer||{};
+  return num(p.tilt_adjustment??p.tilt??sd.tilt_adjustment??r.tilt_adjustment??r.tilt);
+ };
+ async function extract(date){
+  const status=$('methodTrialStatus'),diag=$('methodTrialDiagnostics');
+  if(!window.cloudClient||!window.cloudUser){if(status)status.textContent='先にログインしてください。';return;}
+  if(!date){if(status)status.textContent='検証日を指定してください。';return;}
+  if(status)status.textContent=date+'｜6号艇頭の展示後パターンを抽出しています…';
+  const {data,error}=await cloudClient.from('historical_motor_entries')
+   .select('race_date,venue_code,venue_name,race_no,lane,racer_name,exhibition_time,exhibition_st,exhibition_st_is_f,straight_time,turn_time,lap_time,actual_course,source_data,imported_at,created_at')
+   .eq('user_id',cloudUser.id).eq('race_date',date)
+   .order('imported_at',{ascending:false}).order('created_at',{ascending:false}).limit(6000);
+  if(error)throw error;
+  const latest=new Map();
+  for(const x of data||[]){
+   const k=Number(x.venue_code)+'|'+Number(x.race_no)+'|'+Number(x.lane);
+   if(!latest.has(k))latest.set(k,x);
+  }
+  const races=new Map();
+  for(const x of latest.values()){
+   const k=Number(x.venue_code)+'|'+Number(x.race_no);
+   if(!races.has(k))races.set(k,[]);
+   races.get(k).push(x);
+  }
+  const rows=[],counts={complete:0,missing:0,course5:0,course6:0,matched5:0,matched6:0};
+  for(const boatsRaw of races.values()){
+   const boats=boatsRaw.sort((a,b)=>Number(a.lane)-Number(b.lane));
+   if(boats.length!==6||boats.some((b,i)=>Number(b.lane)!==i+1)){counts.missing++;continue;}
+   counts.complete++;
+   const six=boats.find(b=>Number(b.lane)===6);
+   const actualCourse=num(six?.actual_course);
+   const exTimes=boats.every(b=>num(b.exhibition_time)!==null&&num(b.exhibition_time)>0);
+   const exSts=boats.every(b=>num(b.exhibition_st)!==null&&num(b.exhibition_st)>0&&!b.exhibition_st_is_f);
+   const commonSnapshot=boats.map(b=>({
+    lane:Number(b.lane),racer_name:b.racer_name||null,actual_course:num(b.actual_course),
+    exhibition_time:num(b.exhibition_time),exhibition_time_rank:rank(boats,b.lane,'exhibition_time',true),
+    exhibition_st:num(b.exhibition_st),exhibition_st_rank:rank(boats,b.lane,'exhibition_st',true),
+    straight_time:num(b.straight_time),turn_time:num(b.turn_time),lap_time:num(b.lap_time),tilt:tiltOf(b)
+   }));
+   if(actualCourse===5){
+    counts.course5++;
+    const etRank=rank(boats,6,'exhibition_time',true),stRank=rank(boats,6,'exhibition_st',true);
+    if(exTimes&&exSts&&etRank!==null&&stRank!==null&&etRank<=3&&stRank<=3){
+     counts.matched5++;
+     rows.push({user_id:cloudUser.id,race_date:date,venue_code:Number(six.venue_code),venue_name:six.venue_name||'',race_no:Number(six.race_no),
+      method_category:'pattern',method_key:defs[0].key,method_name:defs[0].name,
+      condition_snapshot:{rule_version:'2026-12-06-post-exhibition-v1',extraction_stage:'post_exhibition',actual_course:5,boat6_exhibition_time_rank:etRank,boat6_exhibition_st_rank:stRank,boats:commonSnapshot,rule_note:'6号艇の実進入が5コース、展示タイム・展示STがともに6艇中3位以内。'},
+      forecast_snapshot:{source:'historical_motor_entries',stage:'post_exhibition'},test_bets:defs[0].bets,unit_stake_yen:100,investment_yen:900,result_status:'pending'});
+    }
+   }else if(actualCourse===6){
+    counts.course6++;
+    const etRank=rank(boats,6,'exhibition_time',true),tilt=tiltOf(six);
+    if(exTimes&&etRank!==null&&etRank<=3&&tilt!==null&&tilt>0){
+     counts.matched6++;
+     rows.push({user_id:cloudUser.id,race_date:date,venue_code:Number(six.venue_code),venue_name:six.venue_name||'',race_no:Number(six.race_no),
+      method_category:'pattern',method_key:defs[1].key,method_name:defs[1].name,
+      condition_snapshot:{rule_version:'2026-12-06-post-exhibition-v1',extraction_stage:'post_exhibition',actual_course:6,boat6_tilt:tilt,boat6_exhibition_time_rank:etRank,boats:commonSnapshot,rule_note:'6号艇の実進入が6コース、チルトがプラス、展示タイムが6艇中3位以内。'},
+      forecast_snapshot:{source:'historical_motor_entries',stage:'post_exhibition'},test_bets:defs[1].bets,unit_stake_yen:100,investment_yen:900,result_status:'pending'});
+    }
+   }
+  }
+  if(rows.length){
+   const {error:saveError}=await cloudClient.from('prediction_method_trials').upsert(rows,{onConflict:'user_id,race_date,venue_code,race_no,method_key',ignoreDuplicates:true});
+   if(saveError)throw saveError;
+  }
+  if(diag)diag.textContent='6号艇・展示後抽出｜6艇データ完備 '+counts.complete+'R／不足 '+counts.missing+'R／6号艇5コース '+counts.course5+'R→条件一致 '+counts.matched5+'R／6号艇6コース '+counts.course6+'R→条件一致 '+counts.matched6+'R。展示ST欠損・Fは5コース型の判定対象外。';
+  if(status)status.textContent=date+'｜6号艇頭の新規候補 '+rows.length+'件を独立保存しました（既存候補は上書きしません）。';
+  if(typeof loadPredictionMethodTrials==='function')await loadPredictionMethodTrials();
+ }
+ const btn=$('sixHeadPostExhibitionExtract');
+ if(btn)btn.addEventListener('click',async()=>{
+  const date=$('methodTrialDate')?.value||$('homeDate')?.value;
+  btn.disabled=true;
+  try{await extract(date);}catch(e){const st=$('methodTrialStatus');if(st)st.textContent='6号艇パターン抽出に失敗：'+(e?.message||String(e));}
+  finally{btn.disabled=false;}
+ });
+ // 既存の全パターン抽出ボタンでも、展示データの取得・更新後に6号艇型を続けて抽出する。
+ try{
+  const original=extractPredictionMethodTrials;
+  if(typeof original==='function'&&!original.__sixHeadWrapped){
+   const wrapped=async function(){
+    await original();
+    const date=$('methodTrialDate')?.value||$('homeDate')?.value;
+    try{await extract(date);}catch(e){const d=$('methodTrialDiagnostics');if(d)d.textContent+='／6号艇パターン抽出エラー：'+(e?.message||String(e));}
+   };
+   wrapped.__sixHeadWrapped=true;
+   extractPredictionMethodTrials=wrapped;
+  }
+ }catch(e){console.warn('6号艇パターンの自動連携を設定できませんでした',e);}
 })();
 </script>
