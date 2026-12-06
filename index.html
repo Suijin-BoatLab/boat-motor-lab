@@ -4423,18 +4423,26 @@ async function loadSavedPredictionDetail(date,code,raceNo){
  const status=$('savedPredictionDetailStatus'),preBox=$('savedPredictionPreCard'),postBox=$('savedPredictionPostCard');
  if(!cloudClient||!cloudUser){status.textContent='保存済み予想の比較にはログインが必要です。';return;}
  try{
-  const {data,error}=await cloudClient.from('race_prediction_trials').select('engine_version,priority_type,boat_rankings,input_snapshot,bet_combinations,unit_stake_yen,investment_yen,result_status,actual_order,actual_payout_yen,returned_yen,created_at').eq('user_id',cloudUser.id).eq('race_date',date).eq('venue_code',code).eq('race_no',raceNo).in('engine_version',['standard_pre_exhibition_v1','standard_post_exhibition_v1','standard_v1']).order('created_at',{ascending:true});
+  const {data,error}=await cloudClient.from('race_prediction_trials').select('engine_version,priority_type,boat_rankings,input_snapshot,bet_combinations,unit_stake_yen,investment_yen,result_status,actual_order,actual_payout_combination,actual_payout_yen,returned_yen,hit_combinations,created_at').eq('user_id',cloudUser.id).eq('race_date',date).eq('venue_code',code).eq('race_no',raceNo).in('engine_version',['standard_pre_exhibition_v1','standard_post_exhibition_v1','standard_v1']).order('created_at',{ascending:true});
   if(error)throw error;
   const rows=data||[];
   const pre=rows.find(x=>x.engine_version==='standard_pre_exhibition_v1')||rows.find(x=>x.engine_version==='standard_v1');
-  const post=rows.find(x=>x.engine_version==='standard_post_exhibition_v1');
+  // 同一レースに再評価レコードが複数ある場合、未確定の古い行ではなく結果確定済みの最新行を優先表示する。
+  const postRows=rows.filter(x=>x.engine_version==='standard_post_exhibition_v1');
+  const post=postRows.slice().sort((a,b)=>{
+   const checkedDiff=(b.result_status==='checked'?1:0)-(a.result_status==='checked'?1:0);
+   if(checkedDiff)return checkedDiff;
+   return String(b.created_at||'').localeCompare(String(a.created_at||''));
+  })[0]||null;
   const esc=v=>escapeHtml(String(v??''));
   const card=(label,row)=>{
    if(!row)return '<h2>'+label+'</h2><div class="notice">まだ記録されていません</div>';
    const bets=Array.isArray(row.bet_combinations)?row.bet_combinations:[];
    const scores=Array.isArray(row.input_snapshot?.boat_score_snapshots)?row.input_snapshot.boat_score_snapshots:(Array.isArray(row.boat_rankings)?row.boat_rankings:[]);
    const scoreHtml=scores.length?'<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0">'+scores.slice().sort((a,b)=>Number(a.lane)-Number(b.lane)).map(x=>'<div style="padding:8px;border:1px solid var(--line);border-radius:8px"><b>'+esc(x.lane)+'号艇</b><div>'+(x.score==null?'—':esc(x.score)+'点')+'</div></div>').join('')+'</div>':'<p class="small muted">6艇スコアの保存情報なし</p>';
-   return '<h2>'+label+'</h2><p class="small muted">'+(row.engine_version==='standard_v1'?'既存の初回記録':'保存済み')+'</p>'+scoreHtml+'<h3>買い目 '+bets.length+'点</h3><div style="line-height:2">'+(bets.length?bets.map(b=>'<span style="display:inline-block;padding:6px 8px;margin:3px;border-radius:7px;background:#263746;color:#e8f7ff;font-weight:850">'+esc(String(b).replace(/[^1-6]/g,'').split('').join('-'))+'</span>').join(''):'買い目未保存')+'</div><p class="small muted">投資 '+Number(row.investment_yen??bets.length*Number(row.unit_stake_yen||100)).toLocaleString('ja-JP')+'円 ／ 結果 '+esc(row.actual_order||'未確定')+' ／ 払戻 '+Number(row.returned_yen||row.actual_payout_yen||0).toLocaleString('ja-JP')+'円</p>';
+   const resultLabel=row.result_status==='checked'?(row.actual_order||row.actual_payout_combination||'結果確定'):row.result_status==='cancelled'?'中止':'未確定';
+   const returned=Number(row.returned_yen??0);
+   return '<h2>'+label+'</h2><p class="small muted">'+(row.engine_version==='standard_v1'?'既存の初回記録':'保存済み')+' ／ '+(row.result_status==='checked'?'結果確定':row.result_status==='cancelled'?'中止':'結果待ち')+'</p>'+scoreHtml+'<h3>買い目 '+bets.length+'点</h3><div style="line-height:2">'+(bets.length?bets.map(b=>'<span style="display:inline-block;padding:6px 8px;margin:3px;border-radius:7px;background:#263746;color:#e8f7ff;font-weight:850">'+esc(String(b).replace(/[^1-6]/g,'').split('').join('-'))+'</span>').join(''):'買い目未保存')+'</div><p class="small muted">投資 '+Number(row.investment_yen??bets.length*Number(row.unit_stake_yen||100)).toLocaleString('ja-JP')+'円 ／ 結果 '+esc(resultLabel)+' ／ 払戻 '+returned.toLocaleString('ja-JP')+'円'+(Array.isArray(row.hit_combinations)&&row.hit_combinations.length?' ／ 的中買い目 '+row.hit_combinations.map(b=>esc(String(b).replace(/[^1-6]/g,'').split('').join('-'))).join('・'):'')+'</p>';
   };
   preBox.innerHTML=card('展示前・初回予想',pre);
   postBox.innerHTML=card('展示後・再評価',post);
