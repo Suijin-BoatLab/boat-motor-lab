@@ -1600,6 +1600,17 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
 .dashboard-hit-empty{padding:10px 8px;color:#9aa8b8;font-size:12px;font-weight:700}
 @media(max-width:380px){.dashboard-hit-row{grid-template-columns:27px minmax(0,1fr) auto;gap:6px;padding:7px}.dashboard-hit-race{font-size:12px}.dashboard-hit-combo{font-size:10px}.dashboard-hit-payout{font-size:13px}}
 </style>
+<style id="suijin-dashboard-upcoming-races-style">
+.suijin-upcoming-panel{min-width:0}
+.dashboard-upcoming-races{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin:9px 0 4px}
+.dashboard-upcoming-row{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;min-height:48px;padding:7px 10px;border:1px solid #285465;border-radius:9px;background:linear-gradient(100deg,#142b38,#101923);color:#f1f6fb;text-align:left;cursor:pointer}
+.dashboard-upcoming-main{min-width:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dashboard-upcoming-race{font-size:13px;font-weight:900;white-space:nowrap}
+.dashboard-upcoming-cutoff{font-size:11px;font-weight:750;color:#a9bfce;white-space:nowrap}
+.dashboard-upcoming-countdown{font-size:14px;font-weight:950;color:#39e5fa;white-space:nowrap;text-align:right}
+.dashboard-upcoming-empty{padding:10px 8px;color:#9aa8b8;font-size:12px;font-weight:700}
+@media(max-width:380px){.dashboard-upcoming-row{gap:5px;padding:7px}.dashboard-upcoming-race{font-size:12px}.dashboard-upcoming-cutoff{font-size:10px}.dashboard-upcoming-countdown{font-size:12px}}
+</style>
 </head>
 <body>
 <header><div class="brand">BOAT <span>MOTOR</span> LAB</div><div class="sub">MOTOR PERFORMANCE & RACE HISTORY</div><nav><button class="active" data-tab="home">🚩<br>開催一覧</button><button data-tab="prediction">🎯<br>予想</button><button data-tab="mainPrediction">🎯<br>本命予想</button><button data-tab="todayTest">🧪<br>穴検証</button><button data-tab="shadowCompare">📈<br>方式別検証</button><button data-tab="memberOnly">🔒<br>メンバー専用</button><button data-tab="entry">✍️<br>データ入力</button><button data-tab="analysis">📊<br>機力分析</button><button data-tab="history">🗂️<br>記録一覧</button><button data-tab="fHistory">🚩<br>F情報</button><button data-tab="backtest">🎯<br>検証</button><button data-tab="backup">☁️<br>保存・設定</button></nav></header>
@@ -1626,9 +1637,9 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
     <div id="dashboardHitTop3" class="dashboard-hit-top3" aria-live="polite"><div class="dashboard-hit-empty">本日の的中データを読み込んでいます…</div></div>
     <button type="button" class="suijin-home-link" data-home-action="mainPrediction">本命予想の集計を見る　›</button>
    </div>
-   <div class="suijin-home-panel">
+   <div class="suijin-home-panel suijin-upcoming-panel">
     <div class="suijin-home-panel-title">直近の狙い目レース</div>
-    <p>保存された予想レースをチェック</p>
+    <div id="dashboardUpcomingRaces" class="dashboard-upcoming-races" aria-live="polite"><div class="dashboard-upcoming-empty">締切時刻を確認しています…</div></div>
     <button type="button" class="suijin-home-link" data-home-action="mainPrediction">狙い目レースを開く　›</button>
    </div>
   </div>
@@ -8145,6 +8156,91 @@ main .highlight,main .important{
   const dashboard=document.getElementById('suijinDashboard');
   if(dashboard)dashboard.addEventListener('click',event=>{
    if(event.target.closest('[data-home-action]'))setTimeout(loadDashboardHitTop3,0);
+  });
+ });
+})();
+</script>
+<script id="suijin-dashboard-upcoming-races-logic">
+(function(){
+ const target=()=>document.getElementById('dashboardUpcomingRaces');
+ const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+ let busy=false,refreshTimer=null,lastItems=[];
+ function countdown(cutoff,now){
+  const minutes=Math.max(0,Math.ceil((cutoff.getTime()-now.getTime())/60000));
+  if(minutes<60)return 'あと'+minutes+'分';
+  const hours=Math.floor(minutes/60),rest=minutes%60;
+  return 'あと'+hours+'時間'+(rest?rest+'分':'');
+ }
+ function render(items){
+  const el=target();if(!el)return;
+  if(!items.length){
+   el.innerHTML='<div class="dashboard-upcoming-empty">現在、締切前の保存済み予想レースはありません。</div>';
+   return;
+  }
+  const now=new Date();
+  el.innerHTML=items.map(item=>{
+   const time=item.cutoff.toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit',hour12:false});
+   return '<button type="button" class="dashboard-upcoming-row" data-home-action="mainPrediction"><span class="dashboard-upcoming-main"><strong class="dashboard-upcoming-race">'+esc(item.venue)+' '+item.raceNo+'R</strong><span class="dashboard-upcoming-cutoff">締切 '+time+'</span></span><strong class="dashboard-upcoming-countdown">'+countdown(item.cutoff,now)+'</strong></button>';
+  }).join('');
+ }
+ async function loadDashboardUpcomingRaces(){
+  const el=target();if(!el||busy)return;
+  if(!cloudClient||!cloudUser){
+   el.innerHTML='<div class="dashboard-upcoming-empty">ログインすると保存済み予想の締切順を表示します。</div>';
+   return;
+  }
+  busy=true;
+  try{
+   const date=typeof localDate==='function'?localDate():new Date().toLocaleDateString('sv-SE');
+   const {data,error}=await cloudClient.from('race_prediction_trials')
+    .select('engine_version,venue_code,venue_name,race_no,result_status,bet_combinations')
+    .eq('user_id',cloudUser.id).eq('race_date',date)
+    .in('engine_version',['standard_pre_exhibition_v1','standard_v1'])
+    .order('venue_code').order('race_no').limit(500);
+   if(error)throw error;
+   const candidates=(data||[]).filter(row=>row.result_status!=='checked'&&row.result_status!=='cancelled'&&Array.isArray(row.bet_combinations)&&row.bet_combinations.length>0);
+   if(!candidates.length){lastItems=[];render([]);return;}
+   const compact=date.replaceAll('-','');
+   const response=await fetch('https://boatraceopenapi.github.io/api/v1/'+date.slice(0,4)+'/'+compact+'.json',{cache:'no-store'});
+   if(!response.ok)throw new Error('公式締切時刻を取得できません（'+response.status+'）');
+   const official=await response.json(),stadiums=official?.programs?.stadiums||{};
+   const now=new Date(),byRace=new Map();
+   for(const row of candidates){
+    const stadium=stadiums[String(row.venue_code)];
+    const race=stadium?.races?.[String(row.race_no)];
+    const cutoff=typeof raceCutoffDate==='function'?raceCutoffDate(race,date):null;
+    if(!cutoff||cutoff.getTime()<=now.getTime())continue;
+    const venue=row.venue_name||((typeof venues!=='undefined'&&venues[Number(row.venue_code)-1])||('場コード '+row.venue_code));
+    const key=String(row.venue_code)+'-'+String(row.race_no);
+    const old=byRace.get(key);
+    if(!old||row.engine_version==='standard_pre_exhibition_v1')byRace.set(key,{venue,raceNo:Number(row.race_no),cutoff});
+   }
+   lastItems=[...byRace.values()].sort((a,b)=>a.cutoff-b.cutoff).slice(0,3);
+   render(lastItems);
+  }catch(error){
+   el.innerHTML='<div class="dashboard-upcoming-empty">締切順を取得できません：'+esc(error?.message||String(error))+'</div>';
+  }finally{busy=false;}
+ }
+ window.loadDashboardUpcomingRaces=loadDashboardUpcomingRaces;
+ window.addEventListener('load',async()=>{
+  try{
+   if(typeof cloudInitPromise!=='undefined'&&!cloudInitPromise)cloudInitPromise=cloudInit();
+   if(typeof cloudInitPromise!=='undefined'&&cloudInitPromise)await cloudInitPromise;
+  }catch(_){}
+  loadDashboardUpcomingRaces();
+ });
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadDashboardUpcomingRaces();});
+ setInterval(()=>{
+  const home=document.getElementById('home');
+  if(home&&!home.classList.contains('hidden')){
+   if(lastItems.length)render(lastItems);
+   loadDashboardUpcomingRaces();
+  }
+ },60000);
+ document.addEventListener('DOMContentLoaded',()=>{
+  const dashboard=document.getElementById('suijinDashboard');
+  if(dashboard)dashboard.addEventListener('click',event=>{
+   if(event.target.closest('[data-home-action]'))setTimeout(loadDashboardUpcomingRaces,0);
   });
  });
 })();
