@@ -8231,7 +8231,7 @@ main .highlight,main .important{
     const source=row.method_category==='logic'?'ロジック':row.method_category==='pattern'?'パターン':'穴検証';
     add(row,source);
    }
-   const patternLabels={45_attack:'45攻撃型',1_4_close:'1号艇・4号艇僅差型'};
+   const patternLabels={'45_attack':'45攻撃型','1_4_close':'1号艇・4号艇僅差型'};
    for(const row of (patternResult.data||[]))add(row,'穴検証｜'+(patternLabels[row.pattern_type]||row.pattern_type||'保存パターン'));
    const bestByRace=new Map();
    for(const row of candidates){
