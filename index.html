@@ -3182,6 +3182,7 @@ const methodTrialDefinitions=[
  {category:'pattern',key:'pattern_35_link_1206',name:'35連動型（12/6追加）',bets:(()=>{const a=[];for(let third=1;third<=6;third++)if(third!==3&&third!==5)a.push('35'+third,'53'+third);return a;})()},
  {category:'pattern',key:'pattern_35_link_reverse_1206',name:'35連動型・逆転（12/6追加）',bets:(()=>{const a=[];for(let third=1;third<=6;third++)if(third!==3&&third!==5)a.push('53'+third,'35'+third);return a;})()},
  {category:'pattern',key:'pattern_35_branch',name:'パターン⑥｜35-35分岐型',bets:(()=>{const a=[];for(const first of [3,5])for(const second of [5,3])if(first!==second)for(let third=1;third<=6;third++)if(third!==first&&third!==second)a.push(''+first+second+third);for(let third=1;third<=6;third++)if(third!==5&&third!==1)a.push('51'+third);return [...new Set(a)];})()}
+ {category:'pattern',key:'pattern_3course_attack_1206',name:'3コース攻撃型（12/6追加）',bets:(()=>{const a=[];for(let third=1;third<=6;third++)if(third!==3&&third!==4){a.push('34'+third,'43'+third);}return a;})()},
 ];
 let methodTrialFilter='all';
 const methodEsc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -3261,6 +3262,12 @@ function methodTrialMatch(def,boats){
   return def.key==='pattern_35_link_1206'?(st3<st5&&ex5<ex3):(st5<st3&&ex3<ex5);
  }
  if(def.key==='pattern_35_branch'){
+  if(def.key==='pattern_3course_attack_1206'){
+   const b3=by.get(3);if(!b3)return false;
+   const course3=b3?.attackProfile?.course?.['3']||b3?.attackProfile?.course?.[3]||{};
+   const attackRate=Number(course3.makuri_rate),wins=Number(course3.starts);
+   return Number.isFinite(attackRate)&&attackRate>=80&&Number.isFinite(wins)&&wins>0;
+  }
   const b3=by.get(3),b5=by.get(5);if(!b3||!b5)return false;
   const pct=(b,course,keys)=>{
    const roots=[b?.attackProfile?.course?.[String(course)],b?.attackProfile?.course?.[course],b?.attackProfile,b?.decisionMethodStats?.[course],b?.courseStats?.[course],b];
@@ -3476,7 +3483,8 @@ async function extractPredictionMethodTrials(){
    for(const def of methodTrialDefinitions){
     const needsOnly45Pair=def.key==='pattern_45_link_1206'||def.key==='pattern_45_link_reverse_1206';
     const needsOnly35Pair=def.key==='pattern_35_link_1206'||def.key==='pattern_35_link_reverse_1206';
-    if(!hasEarly&&!needsOnly45Pair&&!needsOnly35Pair)continue;
+     const needsOnlyCourse3Attack=def.key==='pattern_3course_attack_1206';
+    if(!hasEarly&&!needsOnly45Pair&&!needsOnly35Pair&&!needsOnlyCourse3Attack)continue;
     if(def.afterRace&&!boats.some(b=>Number.isFinite(b.actualSt)&&b.actualSt>0&&b.finishRank>0&&b.decisionMethod))continue;
     if(def.afterExhibition&&['lapTime','turnTime','straightTime'].filter(k=>boats.filter(b=>isNum(b[k])&&Number(b[k])>0).length>=4).length<2){counts.exhibitionWait++;continue;}
     // Pattern ⑥ can be evaluated from early metrics when they already identify a standout;
@@ -3508,6 +3516,7 @@ async function extractPredictionMethodTrials(){
      def.key==='pattern_45_link_reverse_1206'?'5号艇の平均STが4号艇より速く、4号艇の展示タイムが5号艇より速い。モーター2連率は比較記録のみ（4・5号艇の2連率を保存）':
      def.key==='pattern_35_link_1206'?'3号艇の平均STが5号艇より速く、5号艇の展示タイムが3号艇より速い（12/6追加）':
      def.key==='pattern_35_link_reverse_1206'?'5号艇の平均STが3号艇より速く、3号艇の展示タイムが5号艇より速い（12/6追加）':
+      def.key==='pattern_3course_attack_1206'?'3号艇選手の過去180日間・実3コース1着時の決まり手構成で、まくり＋まくり差しが80％以上。買い目は3-4-全／4-3-全（3・4号艇を3着から除外）（12/6追加）':
      def.key==='pattern_4_start_gap_3_score'?'初回予想の平均ST：4号艇が3号艇より0.03秒以上速く、4号艇の総合評価が3号艇を上回る':
      '過去180日決まり手率と初回予想評価・平均ST・取得済み展示タイム／直線／回り足を照合';
     const laneMap=exhibitionByRace.get(Number(race.venue_code)+'|'+Number(race.race_no))||new Map();
