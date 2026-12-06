@@ -7177,7 +7177,7 @@ async function loadRaceMotors(){
     trialSaveError=error;trialSaved=!error;
    }
    const saveLabel=$('hybridTrialSaveStatus');
-   if(saveLabel)saveLabel.textContent=trialSaveError?"試験記録の保存失敗："+trialSaveError.message:existingTrial&&trialSaved?"既存の初回判定を保持し、買い目10点を追加保存しました。":existingTrial?"既存の初回予想を保持（"+existingTrial.priority_type+"／A "+existingTrial.a_material_score+"点・B "+existingTrial.b_material_score+"点）。":"（'+(hasExhibitionData?'展示後':'展示前')+'）予想・6艇スコア内訳・評価材料を保存しました。";
+   if(saveLabel)saveLabel.textContent=trialSaveError?"試験記録の保存失敗："+trialSaveError.message:existingTrial&&trialSaved?(hasExhibitionData?"既存の展示後予想に買い目を追加保存しました。":"既存の初回予想に買い目を追加保存しました。"):existingTrial?(hasExhibitionData?"既存の展示後予想を保持しました。":"既存の初回予想を保持しました。"):(hasExhibitionData?"展示後予想・6艇スコア内訳・評価材料を保存しました。":"展示前の初回予想・6艇スコア内訳・評価材料を保存しました。");
    if(trialSaveError)console.warn("Prediction trial save failed",trialSaveError);
    const {data:stageRows,error:stageRowsError}=await cloudClient.from("race_prediction_trials").select("engine_version,boat_rankings,bet_combinations,investment_yen,created_at").eq("user_id",cloudUser.id).eq("race_date",date).eq("venue_code",code).eq("race_no",homeRace).in("engine_version",["standard_pre_exhibition_v1","standard_post_exhibition_v1"]);
    if(!stageRowsError){
