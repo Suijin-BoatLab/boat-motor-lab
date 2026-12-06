@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - v13-final-candidate
+      - development
   workflow_dispatch:
 
 permissions:
