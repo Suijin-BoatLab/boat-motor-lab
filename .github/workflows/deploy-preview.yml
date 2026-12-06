@@ -1,9 +1,9 @@
-name: Deploy BOAT MOTOR LAB preview
+name: Deploy BOAT MOTOR LAB development preview
 
 on:
   push:
     branches:
-      - v13-final-candidate
+      - development
   workflow_dispatch:
 
 permissions:
@@ -22,7 +22,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout preview branch
+      - name: Checkout development branch
         uses: actions/checkout@v4
       - name: Enable GitHub Pages
         uses: actions/configure-pages@v5
@@ -32,6 +32,6 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: .
-      - name: Publish preview
+      - name: Publish development preview
         id: deployment
         uses: actions/deploy-pages@v4
