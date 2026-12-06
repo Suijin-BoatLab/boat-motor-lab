@@ -2122,6 +2122,12 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
 <footer>BOAT MOTOR LAB v20 · レース別機力分析 / データは入力者の確認を前提とした分析用記録です</footer>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+/* Capture the first startup failure before the large application script executes. */
+window.__bmlBootError=null;
+window.addEventListener('error',function(e){window.__bmlBootError={message:e.message||'JavaScript error',file:e.filename||'inline script',line:e.lineno||0,column:e.colno||0};},{capture:true});
+window.addEventListener('unhandledrejection',function(e){window.__bmlBootError={message:e.reason?.message||String(e.reason||'Unhandled rejection'),file:'promise',line:0,column:0};});
+</script>
+<script>
 const localDate=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
 var scheduleRequestId=0;
 const venues=['桐生','戸田','江戸川','平和島','多摩川','浜名湖','蒲郡','常滑','津','三国','びわこ','住之江','尼崎','鳴門','丸亀','児島','宮島','徳山','下関','若松','芦屋','福岡','唐津','大村'];
@@ -7506,7 +7512,7 @@ window.addEventListener('error',function(event){
     if(typeof bootScheduleOnce==='function') bootScheduleOnce(); else window.loadSchedule();
    }catch(e){if(status)status.textContent='開催一覧の起動エラー：'+(e&&e.message||String(e));}
   }else if(status){
-   status.textContent='起動エラー：開催一覧のスクリプトを初期化できませんでした。ページを再読み込みしてください。';
+   const e=window.__bmlBootError;status.textContent=e?'起動エラー：'+e.message+'（'+e.file+':'+e.line+':'+e.column+'）':'起動エラー：開催一覧のスクリプトを初期化できませんでした。JavaScriptの初期化が完了していません。';
   }
  };
  if(document.readyState==='complete')setTimeout(run,0);
