@@ -8324,7 +8324,7 @@ main .highlight,main .important{
  };
  async function extract(date){
   const status=$('methodTrialStatus'),diag=$('methodTrialDiagnostics');
-  if(!window.cloudClient||!window.cloudUser){if(status)status.textContent='先にログインしてください。';return;}
+  if(typeof cloudClient==='undefined'||!cloudClient||typeof cloudUser==='undefined'||!cloudUser){if(status)status.textContent='先にログインしてください。';return;}
   if(!date){if(status)status.textContent='検証日を指定してください。';return;}
   if(status)status.textContent=date+'｜6号艇頭の展示後パターンを抽出しています…';
   const {data,error}=await cloudClient.from('historical_motor_entries')
@@ -8349,7 +8349,7 @@ main .highlight,main .important{
    if(boats.length!==6||boats.some((b,i)=>Number(b.lane)!==i+1)){counts.missing++;continue;}
    counts.complete++;
    const six=boats.find(b=>Number(b.lane)===6);
-   const actualCourse=num(six?.actual_course);
+   const sixPreview=six?.source_data?.preview||{},actualCourse=num(six?.actual_course??sixPreview.actual_course??sixPreview.course_number??sixPreview.entry_course);
    const exTimes=boats.every(b=>num(b.exhibition_time)!==null&&num(b.exhibition_time)>0);
    const exSts=boats.every(b=>num(b.exhibition_st)!==null&&num(b.exhibition_st)>0&&!b.exhibition_st_is_f);
    const commonSnapshot=boats.map(b=>({
