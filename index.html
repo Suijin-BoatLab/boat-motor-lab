@@ -3402,7 +3402,7 @@ async function extractPredictionMethodTrials(){
    }
    try{
     const {data,error}=await cloudClient.from('historical_motor_entries')
-     .select('venue_code,race_no,lane,exhibition_time,straight_time,turn_time,lap_time,half_lap_time')
+     .select('venue_code,race_no,lane,exhibition_time,straight_time,turn_time,lap_time,half_lap_time,source_data')
      .eq('user_id',cloudUser.id).eq('race_date',date).limit(3000);
     if(error)throw error;exhibitionRows=data||[];
     originalByRace.clear();
