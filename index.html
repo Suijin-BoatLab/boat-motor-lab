@@ -3738,8 +3738,8 @@ async function loadShadowComparison(){
   let html='<table><thead><tr><th rowspan="2">競艇場</th>'+displayVariants.map(v=>'<th colspan="3">'+v+'</th>').join('')+'</tr><tr>'+displayVariants.map(()=>'<th>回収率</th><th>的中</th><th>収支</th>').join('')+'</tr></thead><tbody>';
   for(const [code,group] of [...byVenue.entries()].sort((a,b)=>a[0]-b[0]))html+='<tr><th>'+(venueNames[code]||code)+'</th>'+displayVariants.map(v=>cell(group[v])).join('')+'</tr>';
   html+='</tbody></table>';venueBox.innerHTML=byVenue.size?html:'<div class="empty">対象期間の記録はまだありません。</div>';
-  let daily='<table><thead><tr><th>日付</th>'+variants.map(v=>'<th>'+v+' 回収率</th><th>的中</th><th>収支</th>').join('')+'</tr></thead><tbody>';
-  for(const [day,group] of [...byDay.entries()].sort((a,b)=>a[0].localeCompare(b[0])))daily+='<tr><th>'+day+'</th>'+variants.map(v=>cell(group[v])).join('')+'</tr>';
+  let daily='<table><thead><tr><th>日付</th>'+displayVariants.map(v=>'<th>'+v+' 回収率</th><th>的中</th><th>収支</th>').join('')+'</tr></thead><tbody>';
+  for(const [day,group] of [...byDay.entries()].sort((a,b)=>a[0].localeCompare(b[0])))daily+='<tr><th>'+day+'</th>'+displayVariants.map(v=>cell(group[v])).join('')+'</tr>';
   daily+='</tbody></table>';dailyBox.innerHTML=byDay.size?daily:'<div class="empty">対象期間の記録はまだありません。</div>';
   status.textContent='読み込み完了：元データ '+(sourceRows||[]).length+'件。拡張版を仮想生成 '+expandedRaces+'レース。6点ベース除外 '+excludedSix+'件、評価データ不足 '+excludedMissingScores+'件。追加5点は既存10点と重複なし。拡張版はDBに保存せず、画面上だけで集計しています。';
  }catch(e){status.textContent='読み込みエラー：'+(e?.message||String(e));overall.innerHTML='<div class="empty">成績を読み込めませんでした。</div>';}
