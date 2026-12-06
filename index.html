@@ -3501,6 +3501,7 @@ async function extractPredictionMethodTrials(){
      averageSt:Number(b.averageSt??b.average_st??raw.start_st),
      recent10AvgSt:(recent10ByName.get(name)||[]).length>=10?(recent10ByName.get(name).reduce((sum,v)=>sum+v,0)/10):null,
      motor2Rate:Number(ex?.source_data?.racer?.motor_top_2_percent??motor2ByVenueMotor.get(Number(race.venue_code)+'|'+Number(ex?.motor_number))??raw.motor_top_2_percent??b.motor2Rate),
+     tilt:Number(b.tilt??b.tiltAdjustment??raw.tilt??raw.tilt_adjustment??ex?.source_data?.racer?.tilt_adjustment??ex?.source_data?.racer?.tilt??ex?.source_data?.tilt),
      courseFit:Number(b.courseFit??raw.course_fit_delta??courseComponent?.score),
      attackProfile:{...(b.attackProfile||{}),course:courseStats},
      exhibitionTime:ex?.exhibition_time??preview?.exhibition_time??b.exhibitionTime,
