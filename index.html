@@ -8208,6 +8208,13 @@ main .highlight,main .important{
    for(const row of candidates){
     const stadium=stadiums[String(row.venue_code)];
     const race=stadium?.races?.[String(row.race_no)];
+    const venueLabel=row.venue_name||((typeof venues!=='undefined'&&venues[Number(row.venue_code)-1])||('場コード '+row.venue_code));
+    const officialStatus=typeof getVenueOfficialStatus==='function'?getVenueOfficialStatus(stadium,venueLabel):null;
+    if(officialStatus&&['開催中止','中止順延','順延','開催なし'].includes(officialStatus.status))continue;
+    if(officialStatus?.status==='一部中止'){
+     const stop=String(officialStatus.status_detail||'').match(/(\d+)R以降中止/);
+     if(stop&&Number(row.race_no)>=Number(stop[1]))continue;
+    }
     const cutoff=typeof raceCutoffDate==='function'?raceCutoffDate(race,date):null;
     if(!cutoff||cutoff.getTime()<=now.getTime())continue;
     const venue=row.venue_name||((typeof venues!=='undefined'&&venues[Number(row.venue_code)-1])||('場コード '+row.venue_code));
