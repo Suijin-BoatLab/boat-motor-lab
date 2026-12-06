@@ -4439,7 +4439,7 @@ async function loadSavedPredictionDetail(date,code,raceNo){
    status.textContent='展示後予想が未保存のため、自動で再評価しています…';
    try{
     $('analysisRaceDate').value=date;
-    $('analysisRaceVenue').value=Object.keys(venueCodes).find(name=>Number(venueCodes[name])===Number(code))||'';
+    $('analysisRaceVenue').value=savedPredictionDetailContext?.venue||'';
     $('analysisRaceNo').value=String(raceNo);
     predictionTrialCapture=true;
     await runAnalysisForSelectedRace();
