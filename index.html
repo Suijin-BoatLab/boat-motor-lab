@@ -2866,6 +2866,24 @@ async function loadMainPredictionRaceCards(){
   box.onclick=event=>{const card=event.target.closest('[data-open-main-prediction-race="1"]');if(card&&box.contains(card))openMainPredictionRace(card);};
   box.onkeydown=event=>{if(event.key!=='Enter'&&event.key!==' ')return;const card=event.target.closest('[data-open-main-prediction-race="1"]');if(card&&box.contains(card)){event.preventDefault();openMainPredictionRace(card);}};
   status.textContent=date+'｜初回予想 '+displayRows.length+' / '+rows.length+'レースを表示中'+(selectedVenue?'／場指定':'')+'／'+(sortMode==='cutoff'?'締切時間が近い順':'場ごと')+scheduleNote+resultSyncMessage;
+  const jump=window.__bmlDashboardRaceJump;
+  if(jump&&jump.date===date){
+   const targetCard=[...box.querySelectorAll('[data-open-main-prediction-race="1"]')].find(card=>card.dataset.raceDate===jump.date&&card.dataset.raceVenue===jump.venue&&Number(card.dataset.raceNo)===Number(jump.raceNo));
+   if(targetCard){
+    window.__bmlDashboardRaceJump=null;
+    setTimeout(()=>{
+     targetCard.scrollIntoView({behavior:'smooth',block:'center'});
+     targetCard.style.transition='box-shadow .25s,border-color .25s';
+     targetCard.style.border='2px solid #22dff5';
+     targetCard.style.boxShadow='0 0 0 3px rgba(34,223,245,.18),0 0 20px rgba(34,223,245,.22)';
+     setTimeout(()=>{targetCard.style.border='1px solid #dce3ec';targetCard.style.boxShadow='';},2200);
+    },120);
+   }else{
+    const message='選択したレースの予想カードが見つかりませんでした。日付と保存状況を確認してください。';
+    status.textContent=message;
+    window.__bmlDashboardRaceJump=null;
+   }
+  }
  }catch(e){status.textContent='保存済み予想を読み込めません：'+(e?.message||String(e));box.innerHTML='';}
 }
 
@@ -8180,7 +8198,7 @@ main .highlight,main .important{
   const now=new Date();
   el.innerHTML=items.map(item=>{
    const time=item.cutoff.toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit',hour12:false});
-   return '<button type="button" class="dashboard-upcoming-row" data-home-action="mainPrediction"><span class="dashboard-upcoming-main"><strong class="dashboard-upcoming-race">'+esc(item.venue)+' '+item.raceNo+'R</strong><span class="dashboard-upcoming-cutoff">締切 '+time+'</span></span><strong class="dashboard-upcoming-countdown">'+countdown(item.cutoff,now)+'</strong></button>';
+   return '<button type="button" class="dashboard-upcoming-row" data-dashboard-race-jump="1" data-race-date="'+esc(item.date)+'" data-race-venue="'+esc(item.venue)+'" data-race-no="'+Number(item.raceNo)+'"><span class="dashboard-upcoming-main"><strong class="dashboard-upcoming-race">'+esc(item.venue)+' '+item.raceNo+'R</strong><span class="dashboard-upcoming-cutoff">締切 '+time+'</span></span><strong class="dashboard-upcoming-countdown">'+countdown(item.cutoff,now)+'</strong></button>';
   }).join('');
  }
  async function loadDashboardUpcomingRaces(){
@@ -8220,7 +8238,7 @@ main .highlight,main .important{
     const venue=row.venue_name||((typeof venues!=='undefined'&&venues[Number(row.venue_code)-1])||('場コード '+row.venue_code));
     const key=String(row.venue_code)+'-'+String(row.race_no);
     const old=byRace.get(key);
-    if(!old||row.engine_version==='standard_pre_exhibition_v1')byRace.set(key,{venue,raceNo:Number(row.race_no),cutoff});
+    if(!old||row.engine_version==='standard_pre_exhibition_v1')byRace.set(key,{date,venue,raceNo:Number(row.race_no),cutoff});
    }
    lastItems=[...byRace.values()].sort((a,b)=>a.cutoff-b.cutoff).slice(0,3);
    render(lastItems);
@@ -8247,6 +8265,15 @@ main .highlight,main .important{
  document.addEventListener('DOMContentLoaded',()=>{
   const dashboard=document.getElementById('suijinDashboard');
   if(dashboard)dashboard.addEventListener('click',event=>{
+   const raceButton=event.target.closest('[data-dashboard-race-jump="1"]');
+   if(raceButton&&dashboard.contains(raceButton)){
+    const date=raceButton.dataset.raceDate,venue=raceButton.dataset.raceVenue,raceNo=Number(raceButton.dataset.raceNo);
+    window.__bmlDashboardRaceJump={date,venue,raceNo};
+    const homeDateInput=document.getElementById('homeDate');
+    if(homeDateInput&&date)homeDateInput.value=date;
+    if(typeof showTab==='function')showTab('mainPrediction');
+    return;
+   }
    if(event.target.closest('[data-home-action]'))setTimeout(loadDashboardUpcomingRaces,0);
   });
  });
