@@ -3376,7 +3376,7 @@ async function extractPredictionMethodTrials(){
    if(!laneMap)return true;
    // 45連動型の判定に必要な4・5号艇の展示タイムも取得対象に含める。
    const lane4=laneMap.get(4),lane5=laneMap.get(5);
-   if(!lane4||!lane5||!isNum(lane4.exhibition_time)||!isNum(lane5.exhibition_time))return true;
+   if(!lane4||!lane5||![lane4.exhibition_time,lane5.exhibition_time].every(v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))&&Number(v)>0))return true;
    for(let lane=1;lane<=6;lane++){
     const x=laneMap.get(lane);
     if(!x||![x.lap_time,x.half_lap_time,x.straight_time,x.turn_time].some(v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))))return true;
