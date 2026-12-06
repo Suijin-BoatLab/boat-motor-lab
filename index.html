@@ -8271,6 +8271,10 @@ main .highlight,main .important{
     window.__bmlDashboardRaceJump={date,venue,raceNo};
     const homeDateInput=document.getElementById('homeDate');
     if(homeDateInput&&date)homeDateInput.value=date;
+    const venueFilter=document.getElementById('mainPredictionVenueFilter');
+    if(venueFilter)venueFilter.value='';
+    const sortSelect=document.getElementById('mainPredictionSort');
+    if(sortSelect)sortSelect.value='cutoff';
     if(typeof showTab==='function')showTab('mainPrediction');
     return;
    }
