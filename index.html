@@ -3166,7 +3166,8 @@ const methodTrialDefinitions=[
  {category:'pattern',key:'pattern_35_linked_20261206',name:'35連動型（12/6追加）',bets:['351','352','354','356','531','532','534','536']},
  {category:'pattern',key:'pattern_35_reverse_20261206',name:'35連動型・逆転（12/6追加）',bets:['531','532','534','536','351','352','354','356']},
  {category:'pattern',key:'pattern_3course_attack_20261206',name:'3コース攻撃型（12/6追加）',bets:['341','342','345','346','431','432','435','436']},
- {category:'pattern',key:'pattern_6head_5course_exhibition_top3_20261206',name:'6頭・5コース展示上位型（12/6追加・事後抽出）',bets:['641','642','643','621','623','624','631','632','634'],afterRace:true,afterExhibition:true}
+ {category:'pattern',key:'pattern_6head_5course_exhibition_top3_20261206',name:'6頭・5コース展示上位型（12/6追加・事後抽出）',bets:['641','642','643','621','623','624','631','632','634'],afterRace:true,afterExhibition:true},
+ {category:'pattern',key:'pattern_6head_6course_tilt_plus_20261206',name:'6頭・6コースチルト伸び型（12/6追加・事後抽出）',bets:['632','634','635','642','643','645','652','653','654'],afterRace:true,afterExhibition:true}
 ];
 let methodTrialFilter='all';
 const methodEsc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -3223,6 +3224,15 @@ function methodTrialMatch(def,boats){
   const timeRank=1+boats.filter(b=>Number(b.exhibitionTime)<Number(b6.exhibitionTime)).length;
   const stRank=1+boats.filter(b=>Number(b.exhibitionSt)<Number(b6.exhibitionSt)).length;
   return timeRank<=3&&stRank<=3;
+ }
+ if(def.key==='pattern_6head_6course_tilt_plus_20261206'){
+  const b6=by.get(6);if(!b6||Number(b6.actualCourse)!==6)return false;
+  const tilt=Number(b6.tilt);
+  if(!Number.isFinite(tilt)||tilt<=0)return false;
+  const complete=boats.length===6&&boats.every(b=>Number.isFinite(Number(b.exhibitionTime))&&Number(b.exhibitionTime)>0);
+  if(!complete)return false;
+  const timeRank=1+boats.filter(b=>Number(b.exhibitionTime)<Number(b6.exhibitionTime)).length;
+  return timeRank<=3;
  }
  if(def.key==='pattern_4_start_5_follow'){
   const b4=by.get(4),b5=by.get(5);if(!b4||!b5)return false;
@@ -3557,6 +3567,7 @@ async function extractPredictionMethodTrials(){
      def.key==='pattern_35_reverse_20261206'?'5号艇の平均STが3号艇より速く、3号艇の展示タイムが5号艇より速い。買い目は5-3-全と3-5-全（3・5号艇を3着から除外）の合計8点':
      def.key==='pattern_3course_attack_20261206'?'3号艇選手の3コース決まり手率（まくり＋まくり差し）が80％以上。買い目は3-4-全と4-3-全（3・4号艇を3着から除外）の合計8点':
      def.key==='pattern_6head_5course_exhibition_top3_20261206'?'6号艇の実進入コースが5コース。6艇すべての展示タイム・展示STが揃い、6号艇が両方とも上位3位以内。買い目は6-4-1/2/3、6-2-1/3/4、6-3-1/2/4の合計9点':
+     def.key==='pattern_6head_6course_tilt_plus_20261206'?'6号艇の実進入コースが6コース、チルトがプラス、6艇すべての展示タイムが揃い、6号艇が上位3位以内。買い目は6-3-2/4/5、6-4-2/3/5、6-5-2/3/4の合計9点':
      '過去180日決まり手率と初回予想評価・平均ST・取得済み展示タイム／直線／回り足を照合';
     const laneMap=exhibitionByRace.get(Number(race.venue_code)+'|'+Number(race.race_no))||new Map();
     rows.push({user_id:cloudUser.id,race_date:date,venue_code:Number(race.venue_code),venue_name:race.venue_name||'',race_no:Number(race.race_no),method_category:def.category,method_key:def.key,method_name:def.name,
