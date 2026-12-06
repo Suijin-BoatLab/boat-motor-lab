@@ -3298,8 +3298,8 @@ async function extractPredictionMethodTrials(){
     let offset=0;const batch=1000;
     while(true){
      const {data,error}=await cloudClient.from('historical_racer_entries')
-      .select('racer_name,actual_course,decision_method,race_date,actual_st,actual_st_is_f')
-      .eq('user_id',cloudUser.id).in('racer_name',names).gte('race_date',fromDate).lt('race_date',date).order('race_date',{ascending:false})
+      .select('racer_name,actual_course,decision_method,race_date,race_no,actual_st,actual_st_is_f')
+      .eq('user_id',cloudUser.id).in('racer_name',names).gte('race_date',fromDate).lt('race_date',date).order('race_date',{ascending:false}).order('race_no',{ascending:false})
       .range(offset,offset+batch-1);
      if(error)throw error;
      const page=data||[];historyRows+=page.length;
@@ -3344,7 +3344,7 @@ async function extractPredictionMethodTrials(){
   let exhibitionRows=[],exhibitionError='',collectorSaved=0,collectorNotPublished=0,collectorNoData=0,collectorUnsupported=0,collectorErrors=0,collectorChecked=0;
   try{
    const {data,error}=await cloudClient.from('historical_motor_entries')
-    .select('venue_code,race_no,lane,exhibition_time,straight_time,turn_time,lap_time,half_lap_time,source_data')
+    .select('venue_code,race_no,lane,motor_number,exhibition_time,straight_time,turn_time,lap_time,half_lap_time,source_data')
     .eq('user_id',cloudUser.id).eq('race_date',date).limit(3000);
    if(error)throw error;exhibitionRows=data||[];
   }catch(e){exhibitionError=e?.message||String(e);}
@@ -3385,7 +3385,7 @@ async function extractPredictionMethodTrials(){
    }
    try{
     const {data,error}=await cloudClient.from('historical_motor_entries')
-     .select('venue_code,race_no,lane,exhibition_time,straight_time,turn_time,lap_time,half_lap_time,source_data')
+     .select('venue_code,race_no,lane,motor_number,exhibition_time,straight_time,turn_time,lap_time,half_lap_time,source_data')
      .eq('user_id',cloudUser.id).eq('race_date',date).limit(3000);
     if(error)throw error;exhibitionRows=data||[];
     originalByRace.clear();
@@ -3397,6 +3397,24 @@ async function extractPredictionMethodTrials(){
    }catch(e){exhibitionError=exhibitionError|| (e?.message||String(e));}
   }
   const exhibitionByRace=originalByRace;
+  // Motor 2連率は開催当日のBOATCAST展示行に含まれない場合があるため、対象日より前の最新保存値を艇番ではなく場・モーター番号で補完する。
+  const motor2ByVenueMotor=new Map();
+  try{
+   const fromDate=new Date(date+'T12:00:00Z');fromDate.setUTCDate(fromDate.getUTCDate()-7);
+   let offset=0;const pageSize=1000;
+   while(true){
+    const {data,error}=await cloudClient.from('historical_motor_entries').select('venue_code,motor_number,race_date,source_data')
+     .eq('user_id',cloudUser.id).gte('race_date',fromDate.toISOString().slice(0,10)).lt('race_date',date)
+     .order('race_date',{ascending:false}).range(offset,offset+pageSize-1);
+    if(error)throw error;
+    const page=data||[];
+    for(const row of page){
+     const rate=Number(row.source_data?.racer?.motor_top_2_percent),key=Number(row.venue_code)+'|'+Number(row.motor_number);
+     if(Number.isFinite(rate)&&!motor2ByVenueMotor.has(key))motor2ByVenueMotor.set(key,rate);
+    }
+    if(page.length<pageSize)break;offset+=pageSize;
+   }
+  }catch(e){exhibitionError=exhibitionError||('モーター2連率の前日保存値取得エラー：'+(e?.message||String(e)));}
 
   const rows=[],counts={usable:0,earlyReady:0,exhibitionReady:0,historyMissing:0,exhibitionMissing:0,conditionMiss:0,sampleOnly:0,exhibitionWait:0};
   const matchedByDefinition={};
@@ -3423,7 +3441,7 @@ async function extractPredictionMethodTrials(){
      motorScore:Number(b.motorScore??b.motor_score??raw.motor_score),
      averageSt:Number(b.averageSt??b.average_st??raw.start_st),
      recent10AvgSt:(recent10ByName.get(name)||[]).length>=10?(recent10ByName.get(name).reduce((sum,v)=>sum+v,0)/10):null,
-     motor2Rate:Number(ex?.source_data?.racer?.motor_top_2_percent??raw.motor_top_2_percent??b.motor2Rate),
+     motor2Rate:Number(ex?.source_data?.racer?.motor_top_2_percent??motor2ByVenueMotor.get(Number(race.venue_code)+'|'+Number(ex?.motor_number))??raw.motor_top_2_percent??b.motor2Rate),
      courseFit:Number(b.courseFit??raw.course_fit_delta??courseComponent?.score),
      attackProfile:{...(b.attackProfile||{}),course:courseStats},
      exhibitionTime:ex?.exhibition_time??preview?.exhibition_time??b.exhibitionTime,
