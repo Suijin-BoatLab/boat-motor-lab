@@ -1588,6 +1588,18 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
 }
 </style>
 
+<style id="suijin-dashboard-hit-top3-style">
+.suijin-hit-top-panel{min-width:0}
+.dashboard-hit-top3{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin:9px 0 4px}
+.dashboard-hit-row{display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;gap:9px;min-height:43px;padding:7px 10px;border:1px solid #285465;border-radius:9px;background:linear-gradient(100deg,#142b38,#101923)}
+.dashboard-hit-rank{font-size:15px;font-weight:950;color:#56eaff;text-align:center}
+.dashboard-hit-main{min-width:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dashboard-hit-race{font-size:13px;font-weight:900;color:#f1f6fb;white-space:nowrap}
+.dashboard-hit-combo{font-size:11px;font-weight:750;color:#9fb4c3;white-space:nowrap}
+.dashboard-hit-payout{font-size:15px;font-weight:950;color:#39e5fa;white-space:nowrap;text-align:right}
+.dashboard-hit-empty{padding:10px 8px;color:#9aa8b8;font-size:12px;font-weight:700}
+@media(max-width:380px){.dashboard-hit-row{grid-template-columns:27px minmax(0,1fr) auto;gap:6px;padding:7px}.dashboard-hit-race{font-size:12px}.dashboard-hit-combo{font-size:10px}.dashboard-hit-payout{font-size:13px}}
+</style>
 </head>
 <body>
 <header><div class="brand">BOAT <span>MOTOR</span> LAB</div><div class="sub">MOTOR PERFORMANCE & RACE HISTORY</div><nav><button class="active" data-tab="home">🚩<br>開催一覧</button><button data-tab="prediction">🎯<br>予想</button><button data-tab="mainPrediction">🎯<br>本命予想</button><button data-tab="todayTest">🧪<br>穴検証</button><button data-tab="shadowCompare">📈<br>方式別検証</button><button data-tab="memberOnly">🔒<br>メンバー専用</button><button data-tab="entry">✍️<br>データ入力</button><button data-tab="analysis">📊<br>機力分析</button><button data-tab="history">🗂️<br>記録一覧</button><button data-tab="fHistory">🚩<br>F情報</button><button data-tab="backtest">🎯<br>検証</button><button data-tab="backup">☁️<br>保存・設定</button></nav></header>
@@ -1609,9 +1621,9 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
    <button type="button" class="suijin-menu-tile" data-home-action="backup"><span class="suijin-menu-icon">⚙</span><strong>設定</strong></button>
   </div>
   <div class="suijin-home-panels">
-   <div class="suijin-home-panel">
-    <div class="suijin-home-panel-title">本日の成績</div>
-    <p>予想結果・的中率・回収率を確認</p>
+   <div class="suijin-home-panel suijin-hit-top-panel">
+    <div class="suijin-home-panel-title">本日の高配当的中 TOP3</div>
+    <div id="dashboardHitTop3" class="dashboard-hit-top3" aria-live="polite"><div class="dashboard-hit-empty">本日の的中データを読み込んでいます…</div></div>
     <button type="button" class="suijin-home-link" data-home-action="mainPrediction">本命予想の集計を見る　›</button>
    </div>
    <div class="suijin-home-panel">
@@ -8070,4 +8082,71 @@ main .highlight,main .important{
 #racecards .race-odds-reference .race-odds-l5{background:#ffeb3b!important;color:#202124!important}
 #racecards .race-odds-reference .race-odds-l6{background:#009e83!important;color:#fff!important}
 </style>
+<script id="suijin-dashboard-hit-top3-logic">
+(function(){
+ const box=()=>document.getElementById('dashboardHitTop3');
+ const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+ let busy=false,lastDate='';
+ async function loadDashboardHitTop3(){
+  const target=box();
+  if(!target||busy)return;
+  const date=typeof localDate==='function'?localDate():new Date().toLocaleDateString('sv-SE');
+  if(!cloudClient||!cloudUser){
+   target.innerHTML='<div class="dashboard-hit-empty">ログインすると本日の的中ランキングを表示します。</div>';
+   return;
+  }
+  busy=true;
+  try{
+   const {data,error}=await cloudClient.from('race_prediction_trials')
+    .select('engine_version,race_date,venue_code,venue_name,race_no,result_status,actual_order,actual_payout_combination,actual_payout_yen,hit_combinations')
+    .eq('user_id',cloudUser.id).eq('race_date',date).eq('result_status','checked')
+    .in('engine_version',['standard_pre_exhibition_v1','standard_v1'])
+    .order('actual_payout_yen',{ascending:false}).limit(300);
+   if(error)throw error;
+   const bestByRace=new Map();
+   for(const row of (data||[])){
+    const hits=Array.isArray(row.hit_combinations)?row.hit_combinations:[];
+    const payout=Number(row.actual_payout_yen)||0;
+    if(!hits.length||payout<=0)continue;
+    const key=String(row.venue_code)+'-'+String(row.race_no);
+    const old=bestByRace.get(key);
+    if(!old||payout>Number(old.actual_payout_yen||0))bestByRace.set(key,row);
+   }
+   const ranked=[...bestByRace.values()].sort((a,b)=>(Number(b.actual_payout_yen)||0)-(Number(a.actual_payout_yen)||0)).slice(0,3);
+   if(!ranked.length){
+    target.innerHTML='<div class="dashboard-hit-empty">本日の的中はまだありません。結果確定に合わせて自動更新します。</div>';
+   }else{
+    const medals=['🥇','🥈','🥉'];
+    target.innerHTML=ranked.map((row,index)=>{
+     const venue=row.venue_name||((typeof venues!=='undefined'&&venues[Number(row.venue_code)-1])||('場コード '+row.venue_code));
+     const combo=String(row.actual_payout_combination||row.actual_order||'').replace(/[^1-6]/g,'').split('').join('-')||'買い目的中';
+     return '<div class="dashboard-hit-row"><span class="dashboard-hit-rank">'+medals[index]+'</span><div class="dashboard-hit-main"><span class="dashboard-hit-race">'+esc(venue)+' '+Number(row.race_no)+'R</span><span class="dashboard-hit-combo">'+esc(combo)+'</span></div><strong class="dashboard-hit-payout">'+Number(row.actual_payout_yen).toLocaleString('ja-JP')+'円</strong></div>';
+    }).join('');
+   }
+   lastDate=date;
+  }catch(error){
+   target.innerHTML='<div class="dashboard-hit-empty">ランキングを取得できません：'+esc(error?.message||String(error))+'</div>';
+  }finally{busy=false;}
+ }
+ window.loadDashboardHitTop3=loadDashboardHitTop3;
+ window.addEventListener('load',async()=>{
+  try{
+   if(typeof cloudInitPromise!=='undefined'&&!cloudInitPromise)cloudInitPromise=cloudInit();
+   if(typeof cloudInitPromise!=='undefined'&&cloudInitPromise)await cloudInitPromise;
+  }catch(_){}
+  loadDashboardHitTop3();
+ });
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadDashboardHitTop3();});
+ setInterval(()=>{
+  const home=document.getElementById('home');
+  if(home&&!home.classList.contains('hidden'))loadDashboardHitTop3();
+ },60000);
+ document.addEventListener('DOMContentLoaded',()=>{
+  const dashboard=document.getElementById('suijinDashboard');
+  if(dashboard)dashboard.addEventListener('click',event=>{
+   if(event.target.closest('[data-home-action]'))setTimeout(loadDashboardHitTop3,0);
+  });
+ });
+})();
+</script>
 </body></html>
