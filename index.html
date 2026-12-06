@@ -3160,8 +3160,8 @@ const methodTrialDefinitions=[
  {category:'pattern',key:'pattern_same_day_multi_exhibition_leaders',name:'パターン④｜当日展示・複数項目最速型',bets:[],afterExhibition:true},
  {category:'pattern',key:'pattern_4_start_gap_3_score',name:'パターン⑤｜4号艇スタート優位＋3号艇低スコア型',bets:(()=>{const a=[];for(const second of [1,5])for(let third=1;third<=6;third++)if(third!==4&&third!==second)a.push('4'+second+third);return a;})()},
  {category:'pattern',key:'pattern_35_branch',name:'パターン⑥｜35-35分岐型',bets:(()=>{const a=[];for(const first of [3,5])for(const second of [5,3])if(first!==second)for(let third=1;third<=6;third++)if(third!==first&&third!==second)a.push(''+first+second+third);for(let third=1;third<=6;third++)if(third!==5&&third!==1)a.push('51'+third);return [...new Set(a)];})()},
- {category:'pattern',key:'pattern_56_5_first_20261206',name:'パターン⑦｜56・5号艇先着型（12/6追加）',bets:['561','562','563','564']},
- {category:'pattern',key:'pattern_56_6_reversal_20261206',name:'パターン⑧｜56・6号艇逆転型（12/6追加）',bets:['651','652','653','654']}
+ {category:'pattern',key:'pattern_56_5_first_20261206',name:'パターン⑦｜56・5号艇先着型（12/6追加・事後抽出）',bets:['561','562','563','564'],afterExhibition:true},
+ {category:'pattern',key:'pattern_56_6_reversal_20261206',name:'パターン⑧｜56・6号艇逆転型（12/6追加・事後抽出）',bets:['651','652','653','654'],afterExhibition:true}
 ];
 let methodTrialFilter='all';
 const methodEsc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -3472,7 +3472,7 @@ async function extractPredictionMethodTrials(){
    for(const def of methodTrialDefinitions){
     if(!hasEarly)continue;
     if(def.afterRace&&!boats.some(b=>Number.isFinite(b.actualSt)&&b.actualSt>0&&b.finishRank>0&&b.decisionMethod))continue;
-    if(def.afterExhibition&&['lapTime','turnTime','straightTime'].filter(k=>boats.filter(b=>isNum(b[k])&&Number(b[k])>0).length>=4).length<2){counts.exhibitionWait++;continue;}
+    if(def.afterExhibition&&def.key==='pattern_same_day_multi_exhibition_leaders'&&['lapTime','turnTime','straightTime'].filter(k=>boats.filter(b=>isNum(b[k])&&Number(b[k])>0).length>=4).length<2){counts.exhibitionWait++;continue;}
     // Pattern ⑥ can be evaluated from early metrics when they already identify a standout;
     // otherwise defer its decision until exhibition/straight/turn measurements arrive.
     if(def.key==='pattern_35_branch'&&!boats.some(b=>(isNum(b.exhibitionTime)&&Number(b.exhibitionTime)>0)||isNum(b.straightTime)||isNum(b.turnTime))){
