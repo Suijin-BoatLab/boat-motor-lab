@@ -4438,11 +4438,17 @@ async function loadSavedPredictionDetail(date,code,raceNo){
    if(note)note.textContent='当日展示データを確認し、展示後予想を自動作成しています…';
    status.textContent='展示後予想が未保存のため、自動で再評価しています…';
    try{
-    $('analysisRaceDate').value=date;
-    $('analysisRaceVenue').value=savedPredictionDetailContext?.venue||'';
-    $('analysisRaceNo').value=String(raceNo);
+    const venue=savedPredictionDetailContext?.venue||'';
+    const compact=date.replaceAll('-',''),year=date.slice(0,4);
+    const response=await fetch('https://boatraceopenapi.github.io/api/v1/'+year+'/'+compact+'.json',{cache:'no-store'});
+    if(!response.ok)throw new Error('開催データ取得エラー（'+response.status+'）');
+    const payload=await response.json();
+    const race=payload?.programs?.stadiums?.[String(code)]?.races?.[String(raceNo)];
+    if(!race)throw new Error(venue+' '+raceNo+'Rの出走データが見つかりません。');
+    homePayload=payload;homeVenue=venue;homeRace=Number(raceNo);
+    $('homeDate').value=date;$('homeDateLabel').textContent=date;
     predictionTrialCapture=true;
-    await runAnalysisForSelectedRace();
+    try{await loadRaceMotors();}finally{predictionTrialCapture=false;}
     const {data:refreshed,error:refreshError}=await cloudClient.from('race_prediction_trials')
      .select('engine_version').eq('user_id',cloudUser.id).eq('race_date',date).eq('venue_code',code).eq('race_no',raceNo)
      .eq('engine_version','standard_post_exhibition_v1').maybeSingle();
