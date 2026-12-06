@@ -1831,7 +1831,7 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
   <div class="panel" id="savedPredictionPreCard"><h2>展示前・初回予想</h2><p class="small muted">読み込み中</p></div>
   <div class="panel" id="savedPredictionPostCard"><h2>展示後・再評価</h2><p class="small muted">読み込み中</p></div>
  </div>
- <div class="actions" style="margin-top:14px"><button class="btn primary" id="savedPredictionDetailReevaluate">展示後の再評価を開く</button></div>
+ <p class="small muted" id="savedPredictionAutoEvalNote">展示後予想は当日展示データを確認して自動反映します。</p>
 </section>
 <section id="racePredictionWorkspace" class="hidden">
  <div class="racecard-toolbar"><button class="btn secondary" id="predictionBackToSchedule">← 戻る</button><span class="muted small">レース別ワークスペース</span></div>
@@ -4258,7 +4258,7 @@ async function runAnalysisForSelectedRace(){
 $('runAnalysisRace').onclick=runAnalysisForSelectedRace;
 $('targetsBack').onclick=()=>showTab('home');
 $('savedPredictionDetailBack').onclick=()=>showTab('mainPrediction');
-$('savedPredictionDetailReevaluate').onclick=()=>{if(savedPredictionDetailContext){const c=savedPredictionDetailContext;openRacePredictionWorkspace(c.date,c.venue,c.raceNo,'mainPrediction');}};
+
 $('predictionBackToSchedule').onclick=()=>showTab(predictionWorkspaceReturnTab);
 $('refreshTargets').onclick=renderTargetRaces;
 setInterval(async()=>{if(document.visibilityState==='visible'&&$('homeDate').value===localDate()){await loadOfficialVenueStatus(localDate());renderVenues();}},300000);
@@ -4400,6 +4400,7 @@ function predictionRaceKey(date,venue,raceNo){return [date,venue,Number(raceNo)]
 function readPredictionStore(key){try{const x=JSON.parse(localStorage.getItem(key)||'{}');return x&&typeof x==='object'?x:{}}catch(_){return {}}}
 let predictionWorkspaceReturnTab='racecards';
 let savedPredictionDetailContext=null;
+let savedPredictionAutoEvalBusy=false;
 function openSavedPredictionDetail(date,venue,raceNo){
  const n=Number(raceNo),code=Number(venueCodes[venue]);
  if(!date||!venue||!Number.isInteger(n)||n<1||n>12||!Number.isInteger(code))return;
@@ -4431,6 +4432,39 @@ async function loadSavedPredictionDetail(date,code,raceNo){
   preBox.innerHTML=card('展示前・初回予想',pre);
   postBox.innerHTML=card('展示後・再評価',post);
   status.textContent='保存済み '+rows.length+'件を確認しました。初回予想と展示後予想は別レコードです。';
+  if(!post&&!savedPredictionAutoEvalBusy){
+   savedPredictionAutoEvalBusy=true;
+   const note=$('savedPredictionAutoEvalNote');
+   if(note)note.textContent='当日展示データを確認し、展示後予想を自動作成しています…';
+   status.textContent='展示後予想が未保存のため、自動で再評価しています…';
+   try{
+    $('analysisRaceDate').value=date;
+    $('analysisRaceVenue').value=Object.keys(venueCodes).find(name=>Number(venueCodes[name])===Number(code))||'';
+    $('analysisRaceNo').value=String(raceNo);
+    predictionTrialCapture=true;
+    await runAnalysisForSelectedRace();
+    const {data:refreshed,error:refreshError}=await cloudClient.from('race_prediction_trials')
+     .select('engine_version').eq('user_id',cloudUser.id).eq('race_date',date).eq('venue_code',code).eq('race_no',raceNo)
+     .eq('engine_version','standard_post_exhibition_v1').maybeSingle();
+    if(refreshError)throw refreshError;
+    if(refreshed){
+     if(note)note.textContent='展示後予想を自動取得して表示しました。';
+     await loadSavedPredictionDetail(date,code,raceNo);
+    }else{
+     if(note)note.textContent='当日展示データが不足しているため、展示後予想はまだ作成できません。展示タイム等の公開・取得後に再度開くと自動確認します。';
+     status.textContent='展示後予想は未作成です。当日展示データが必要な項目数に達していません。';
+    }
+   }catch(autoError){
+    if(note)note.textContent='展示後予想の自動取得に失敗しました：'+(autoError?.message||String(autoError));
+    status.textContent='展示後予想の自動取得に失敗しました：'+(autoError?.message||String(autoError));
+   }finally{
+    predictionTrialCapture=false;
+    savedPredictionAutoEvalBusy=false;
+   }
+  }else if(post){
+   const note=$('savedPredictionAutoEvalNote');
+   if(note)note.textContent='展示後予想は保存済みです。レース詳細を開くと自動表示します。';
+  }
  }catch(e){status.textContent='予想データを読み込めません：'+(e?.message||String(e));}
 }
 function openRacePredictionWorkspace(date,venue,raceNo,returnTab='racecards'){predictionWorkspaceReturnTab=returnTab;
