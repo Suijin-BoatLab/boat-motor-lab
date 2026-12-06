@@ -7104,7 +7104,7 @@ async function loadRaceMotors(){
   const exhibitionRanks=motorRank('exhibition_time'),straightRanks=motorRank('straight_time'),turnRanks=motorRank('turn_time'),motorTypes=new Map();
   for(const boat of boats){const er=exhibitionRanks.get(boat.lane),sr=straightRanks.get(boat.lane),tr=turnRanks.get(boat.lane);motorTypes.set(boat.lane,er==null||sr==null||tr==null?'判定保留':sr<=Math.min(er,tr)-1?'伸び型':tr<=Math.min(er,sr)-1?'出足型':'バランス型');}
   const exhibitionKeys=['exhibition_time','lap_time','straight_time','turn_time','exhibition_st'];
-  const currentValue=(boat,key)=>key==='exhibition_st'?(boat.current?.exhibition_st?.isF?null:num(boat.current?.exhibition_st?.value)):num(boat.current?.[key]);
+  const currentValue=(boat,key)=>{const raw=key==='exhibition_st'?(boat.current?.exhibition_st?.isF?null:boat.current?.exhibition_st?.value):boat.current?.[key];if(raw===null||raw===undefined||raw==='')return null;const value=Number(raw);return Number.isFinite(value)?value:null;};
   const exhibitionCoverage=exhibitionKeys.map(key=>({key,count:boats.filter(b=>currentValue(b,key)!==null).length})).filter(x=>x.count>=4);
   const hasExhibitionData=exhibitionCoverage.length>=3&&boats.filter(b=>exhibitionCoverage.filter(x=>currentValue(b,x.key)!==null).length>=2).length>=4;
   const engineVersion=hasExhibitionData?'standard_post_exhibition_v1':'standard_pre_exhibition_v1';
