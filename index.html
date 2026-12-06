@@ -2851,9 +2851,15 @@ async function loadMainPredictionRaceCards(){
   const sortMode=sortSelect?.value||'cutoff';
   const selectedVenue=venueFilter?.value||'';
   let displayRows=rows.filter(x=>!selectedVenue||String(x.venue_code)===selectedVenue);
+  const sortNow=Date.now();
+  const raceHasEnded=x=>x.result_status==='checked'||x.result_status==='cancelled'||cutoffTime(x)<=sortNow;
   displayRows.sort((a,b)=>{
    const venueDiff=Number(a.venue_code)-Number(b.venue_code);
    if(sortMode==='venue')return venueDiff||Number(a.race_no)-Number(b.race_no);
+   // 締切前のレースを先に締切時刻順で表示し、終了済みレースはその後ろへ移動。
+   // 終了済みグループ内も締切時刻の早い順に並べる。
+   const endedDiff=Number(raceHasEnded(a))-Number(raceHasEnded(b));
+   if(endedDiff)return endedDiff;
    return cutoffTime(a)-cutoffTime(b)||venueDiff||Number(a.race_no)-Number(b.race_no);
   });
   const esc=v=>escapeHtml(String(v??''));
