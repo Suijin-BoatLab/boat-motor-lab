@@ -3476,7 +3476,7 @@ async function extractPredictionMethodTrials(){
    if(boats.some(b=>!historyByName.has(b.name)))counts.historyMissing++;
 
    for(const def of methodTrialDefinitions){
-    if(!hasEarly)continue;
+    if(!hasEarly&&def.key!=='pattern_45_linked_20261206')continue;
     if(def.afterRace&&!boats.some(b=>Number.isFinite(b.actualSt)&&b.actualSt>0&&b.finishRank>0&&b.decisionMethod))continue;
     if(def.afterExhibition&&['lapTime','turnTime','straightTime'].filter(k=>boats.filter(b=>isNum(b[k])&&Number(b[k])>0).length>=4).length<2){counts.exhibitionWait++;continue;}
     // Pattern ⑥ can be evaluated from early metrics when they already identify a standout;
