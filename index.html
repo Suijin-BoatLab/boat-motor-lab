@@ -3211,7 +3211,8 @@ function methodTrialMatch(def,boats){
  }
  if(def.key==='pattern_3course_attack_20261206'){
   const b3=by.get(3);if(!b3)return false;
-  const rate=Number(b3.course3DecisiveRate??b3.course3WinningMethodRate??b3.course3AttackRate);
+  const course3=b3.attackProfile?.course?.['3']||b3.attackProfile?.course?.[3]||{};
+  const rate=Number(course3.makuri_rate);
   return Number.isFinite(rate)&&rate>=80;
  }
  if(def.key==='pattern_4_start_5_follow'){
