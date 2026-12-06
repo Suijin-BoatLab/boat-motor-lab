@@ -5,6 +5,7 @@ on:
     branches:
       - v13-final-candidate
       - fix/start-rank-ties
+      - fix/post-exhibition-auto-daily-stats
   workflow_dispatch:
 
 permissions:
