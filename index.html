@@ -2715,11 +2715,11 @@ async function loadMainPredictionRaceCards(){
  box.innerHTML='';
  try{
   const {data,error}=await cloudClient.from('race_prediction_trials')
-   .select('id,venue_code,venue_name,race_no,boat_rankings,input_snapshot,bet_combinations,investment_yen,unit_stake_yen,result_status,actual_order,actual_payout_combination,hit_combinations,returned_yen')
+   .select('id,engine_version,venue_code,venue_name,race_no,boat_rankings,input_snapshot,bet_combinations,investment_yen,unit_stake_yen,result_status,actual_order,actual_payout_combination,hit_combinations,returned_yen')
    .eq('user_id',cloudUser.id).eq('race_date',date)
    .order('venue_code').order('race_no').limit(500);
   if(error)throw error;
-  const rows=data||[];
+  const rows=(data||[]).filter(x=>x.engine_version!=='standard_post_exhibition_v1');
   if(!rows.length){box.innerHTML='<div class="empty">この日の初回予想はまだ保存されていません。</div>';status.textContent=date+'｜保存済み0レース';return;}
   // 保存済み予想には締切時刻を持たせず、開催スケジュールAPIの当日データと照合する。
   let schedulePayload=null,scheduleNote='';
