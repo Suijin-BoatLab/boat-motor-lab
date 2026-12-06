@@ -3685,9 +3685,14 @@ async function loadShadowComparison(){
  if(from>to){status.textContent='開始日と終了日の順番を確認してください。';return}
  status.textContent='A・B4・B1の基本成績と拡張成績を照合しています…';
  try{
-  const {data:loadedRows,error}=await cloudClient.from('suijin_shadow_prediction_trials').select('id,user_id,race_date,venue_code,venue_name,race_no,variant,engine_version,bet_combinations,unit_stake_yen,investment_yen,score_snapshot,source_trial_id').eq('user_id',cloudUser.id).gte('race_date',from).lte('race_date',to).order('race_date').order('venue_code').order('race_no');
-  if(error)throw error;
-  let rows=loadedRows||[];
+  const loadedRows=[];
+  for(let offset=0;;offset+=1000){
+   const {data:page,error}=await cloudClient.from('suijin_shadow_prediction_trials').select('id,user_id,race_date,venue_code,venue_name,race_no,variant,engine_version,bet_combinations,unit_stake_yen,investment_yen,score_snapshot,source_trial_id').eq('user_id',cloudUser.id).gte('race_date',from).lte('race_date',to).order('race_date').order('venue_code').order('race_no').range(offset,offset+999);
+   if(error)throw error;
+   loadedRows.push(...(page||[]));
+   if(!page||page.length<1000)break;
+  }
+  let rows=loadedRows;
   const existingExpansion=new Map(rows.filter(x=>['A追加5','B4追加5'].includes(x.variant)).map(x=>[x.race_date+'|'+x.venue_code+'|'+x.race_no+'|'+x.variant,x]));
   const expansionPayload=[];
   const permutations=(lanes)=>{
