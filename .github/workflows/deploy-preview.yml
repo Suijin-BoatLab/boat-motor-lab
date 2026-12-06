@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - v13-final-candidate
+      - fix/start-rank-ties
   workflow_dispatch:
 
 permissions:
@@ -22,7 +23,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout preview branch
+      - name: Checkout selected deployment branch
         uses: actions/checkout@v4
       - name: Enable GitHub Pages
         uses: actions/configure-pages@v5
