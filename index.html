@@ -2627,15 +2627,19 @@ async function loadMainPredictionCumulative(){
   const all=[];let offset=0;const batchSize=1000;
   while(true){
    const {data,error}=await cloudClient.from('race_prediction_trials')
-    .select('race_date,bet_combinations,result_status,hit_combinations,investment_yen,returned_yen,unit_stake_yen')
+    .select('engine_version,race_date,bet_combinations,result_status,hit_combinations,investment_yen,returned_yen,unit_stake_yen')
     .eq('user_id',cloudUser.id).gte('race_date','2026-12-02')
+    .in('engine_version',['standard_pre_exhibition_v1','standard_post_exhibition_v1','standard_v1'])
     .order('race_date').range(offset,offset+batchSize-1);
    if(error)throw error;
    const page=data||[];all.push(...page);
    if(page.length<batchSize)break;
    offset+=batchSize;
   }
-  const active=all.filter(x=>x.result_status!=='cancelled').map(x=>({...x,race_date:normalizeRaceDate(x.race_date)}));
+  const normalized=all.filter(x=>x.result_status!=='cancelled').map(x=>({...x,race_date:normalizeRaceDate(x.race_date)}));
+  // 初回予想と展示後再評価は別集計。既存 standard_v1 は旧形式の初回記録として扱う。
+  const active=normalized.filter(x=>x.engine_version!=='standard_post_exhibition_v1');
+  const postActive=normalized.filter(x=>x.engine_version==='standard_post_exhibition_v1');
   const summarize=rows=>{
    const checked=rows.filter(x=>x.result_status==='checked');
    const hits=checked.filter(x=>Array.isArray(x.hit_combinations)&&x.hit_combinations.length>0);
@@ -2659,7 +2663,7 @@ async function loadMainPredictionCumulative(){
   status.textContent='2026/12/02以降｜全レース初回予想 '+values.races+'件を集計。独立パターン・ロジック検証の成績は含みません。';
 
   if(dailyBox&&dailyStatus){
-   const dates=[...new Set(active.map(x=>normalizeRaceDate(x.race_date)).filter(Boolean))].sort().reverse();
+   const dates=[...new Set([...active,...postActive].map(x=>normalizeRaceDate(x.race_date)).filter(Boolean))].sort().reverse();
    const dateSelect=$('mainPredictionDailyDate');
    if(!dates.length){
     if(dateSelect)dateSelect.innerHTML='<option value="">日付データなし</option>';
@@ -2677,10 +2681,10 @@ async function loadMainPredictionCumulative(){
      const previous=dateSelect.value;
      dateSelect.innerHTML=dates.map(date=>'<option value="'+date+'">'+esc(date.replace(/-/g,'/'))+'</option>').join('');
      dateSelect.value=dates.includes(previous)?previous:dates[0];
-     dateSelect.onchange=()=>renderMainPredictionDailyDate(active,dates,dateSelect.value,summarize,metricHtml,money,rate,esc,dailyBox,dailyStatus);
+     dateSelect.onchange=()=>renderMainPredictionDailyDate(active,postActive,dates,dateSelect.value,summarize,metricHtml,money,rate,esc,dailyBox,dailyStatus);
     }
     const selectedDate=dateSelect?.value||dates[0];
-    renderMainPredictionDailyDate(active,dates,selectedDate,summarize,metricHtml,money,rate,esc,dailyBox,dailyStatus);
+    renderMainPredictionDailyDate(active,postActive,dates,selectedDate,summarize,metricHtml,money,rate,esc,dailyBox,dailyStatus);
    }
   }
  }catch(e){
@@ -2689,7 +2693,7 @@ async function loadMainPredictionCumulative(){
  }
 }
 
-function renderMainPredictionDailyDate(active,dates,date,summarize,metricHtml,money,rate,esc,dailyBox,dailyStatus){
+function renderMainPredictionDailyDate(active,postActive,dates,date,summarize,metricHtml,money,rate,esc,dailyBox,dailyStatus){
  if(!date||!dates.includes(date)){
   dailyBox.innerHTML='<div class="empty">表示できる日付がありません。</div>';
   dailyStatus.textContent='日付を選択してください。';
@@ -2698,12 +2702,13 @@ function renderMainPredictionDailyDate(active,dates,date,summarize,metricHtml,mo
  const dayRows=active.filter(x=>x.race_date===date);
  const day=summarize(dayRows);
  const through=summarize(active.filter(x=>x.race_date<=date));
+ const postDay=summarize(postActive.filter(x=>x.race_date===date));
  const label=date.replace(/-/g,'/');
  dailyBox.innerHTML='<section class="main-daily-entry"><div class="main-daily-date">'+esc(label)+'</div><div class="main-daily-columns">'+
   '<div class="main-daily-block"><h3>当日成績</h3><div class="main-daily-metrics">'+metricHtml(day)+'</div><p class="main-daily-meta">対象 '+day.races+'R ／ 的中 '+day.hits+'R・結果確定 '+day.checked+'R<br>払戻金額 '+money(day.returned)+'</p></div>'+
   '<div class="main-daily-block cumulative"><h3>その日までの累計</h3><div class="main-daily-metrics">'+metricHtml(through)+'</div><p class="main-daily-meta">対象 '+through.races+'R ／ 的中 '+through.hits+'R・結果確定 '+through.checked+'R<br>総払戻金額 '+money(through.returned)+'</p></div>'+
-  '</div></section>';
- dailyStatus.textContent='表示中：'+label+'｜全 '+dates.length+'日から選択。結果未確定レースは的中率の分母から除外し、中止レースは集計対象外です。';
+  '</div><div class="main-daily-block post-reassessment" style="margin-top:10px"><h3>展示後・再評価後の当日成績</h3><div class="main-daily-metrics">'+metricHtml(postDay)+'</div><p class="main-daily-meta">再評価済み '+postDay.races+'R ／ 的中 '+postDay.hits+'R・結果確定 '+postDay.checked+'R<br>払戻金額 '+money(postDay.returned)+'<br><span class="small muted">初回予想とは別集計。展示後の買い目・投資額・結果だけを反映します。</span></p></div></section>';
+ dailyStatus.textContent='表示中：'+label+'｜全 '+dates.length+'日から選択。初回予想と展示後再評価は別集計。結果未確定レースは的中率の分母から除外し、中止レースは集計対象外です。';
 }
 
 async function loadMainPredictionRaceCards(){
