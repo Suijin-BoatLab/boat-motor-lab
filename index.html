@@ -1611,7 +1611,31 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
 .dashboard-upcoming-empty{padding:10px 8px;color:#9aa8b8;font-size:12px;font-weight:700}
 @media(max-width:380px){.dashboard-upcoming-row{gap:5px;padding:7px}.dashboard-upcoming-race{font-size:12px}.dashboard-upcoming-cutoff{font-size:10px}.dashboard-upcoming-countdown{font-size:12px}}
 </style>
-</head>
+<style id="suijin-shadow-expanded-cards-style">
+#shadowOverall{display:block!important;min-width:0}
+.shadow-basic-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 12px}
+.shadow-expanded-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 12px}
+.shadow-result-card{min-width:0;border:1px solid #2a9db4;border-radius:14px;padding:11px 10px;background:linear-gradient(155deg,#172735,#101722 72%);color:#eef5fb;box-shadow:0 0 12px rgba(0,211,240,.10)}
+.shadow-result-card.expanded{border:1px solid #9a4cff;box-shadow:0 0 14px rgba(154,76,255,.22);padding:13px 11px}
+.shadow-result-title{font-size:18px;font-weight:950;line-height:1.2;overflow-wrap:anywhere}
+.shadow-result-card.expanded .shadow-result-title{font-size:19px;color:#f0dfff}
+.shadow-result-caption{font-size:10px;line-height:1.35;font-weight:800;color:#aab9c8;margin:4px 0 10px;overflow-wrap:anywhere}
+.shadow-result-card.expanded .shadow-result-caption{color:#d4baff}
+.shadow-result-meta{font-size:10px;line-height:1.55;font-weight:750;color:#b6c2d0;overflow-wrap:anywhere}
+.shadow-result-rate{display:flex;align-items:baseline;justify-content:space-between;gap:3px;border-bottom:1px solid #294457;padding:7px 0;margin:3px 0 6px;font-size:11px;font-weight:850}
+.shadow-result-rate b{font-size:20px;color:#35e5f7;letter-spacing:-.5px;white-space:nowrap}
+.shadow-result-card.expanded .shadow-result-rate b{font-size:21px}
+.shadow-result-rate em{font-size:9px;font-style:normal;font-weight:900;white-space:nowrap}
+.shadow-result-rate em.positive{color:#20d88c}
+.shadow-result-rate em.negative{color:#ff7188}
+.shadow-result-detail{font-size:10px;line-height:1.55;font-weight:750;color:#d4deea;overflow-wrap:anywhere;margin-top:3px}
+.shadow-result-detail small{font-size:9px;color:#9eacbc}
+.shadow-expansion-note{border:1px solid #137d99;border-radius:12px;padding:12px;background:#0d1e2a;color:#dcecf5;font-size:11px;line-height:1.65}
+.shadow-expansion-note b{color:#48e8fa;font-size:13px}
+.shadow-expansion-note ul{padding-left:18px;margin:7px 0 0}
+.shadow-expansion-note li{margin:3px 0}
+@media(max-width:390px){.shadow-basic-grid{gap:6px}.shadow-result-card{padding:9px 7px}.shadow-result-title{font-size:16px}.shadow-result-rate{font-size:10px}.shadow-result-rate b{font-size:17px}.shadow-result-detail,.shadow-result-meta{font-size:9px}.shadow-result-card.expanded{padding:10px 8px}.shadow-result-card.expanded .shadow-result-rate b{font-size:18px}}
+</style></head>
 <body>
 <header><div class="brand">BOAT <span>MOTOR</span> LAB</div><div class="sub">MOTOR PERFORMANCE & RACE HISTORY</div><nav><button class="active" data-tab="home">🚩<br>開催一覧</button><button data-tab="prediction">🎯<br>予想</button><button data-tab="mainPrediction">🎯<br>本命予想</button><button data-tab="todayTest">🧪<br>穴検証</button><button data-tab="shadowCompare">📈<br>方式別検証</button><button data-tab="memberOnly">🔒<br>メンバー専用</button><button data-tab="entry">✍️<br>データ入力</button><button data-tab="analysis">📊<br>機力分析</button><button data-tab="history">🗂️<br>記録一覧</button><button data-tab="fHistory">🚩<br>F情報</button><button data-tab="backtest">🎯<br>検証</button><button data-tab="backup">☁️<br>保存・設定</button></nav></header>
 <main>
@@ -3661,8 +3685,47 @@ async function loadShadowComparison(){
  if(from>to){status.textContent='開始日と終了日の順番を確認してください。';return}
  status.textContent='A・B4・B1の基本成績と拡張成績を照合しています…';
  try{
-  const {data:rows,error}=await cloudClient.from('suijin_shadow_prediction_trials').select('race_date,venue_code,venue_name,race_no,variant,bet_combinations,unit_stake_yen,investment_yen').eq('user_id',cloudUser.id).gte('race_date',from).lte('race_date',to).order('race_date').order('venue_code').order('race_no');
+  const {data:loadedRows,error}=await cloudClient.from('suijin_shadow_prediction_trials').select('id,user_id,race_date,venue_code,venue_name,race_no,variant,engine_version,bet_combinations,unit_stake_yen,investment_yen,score_snapshot,source_trial_id').eq('user_id',cloudUser.id).gte('race_date',from).lte('race_date',to).order('race_date').order('venue_code').order('race_no');
   if(error)throw error;
+  let rows=loadedRows||[];
+  const existingExpansion=new Map(rows.filter(x=>['A追加5','B4追加5'].includes(x.variant)).map(x=>[x.race_date+'|'+x.venue_code+'|'+x.race_no+'|'+x.variant,x]));
+  const expansionPayload=[];
+  const permutations=(lanes)=>{
+   const out=[];
+   for(const a of lanes)for(const b of lanes)if(b!==a)for(const d of lanes)if(d!==a&&d!==b)out.push([a,b,d]);
+   return out;
+  };
+  for(const base of rows.filter(x=>['A','B4'].includes(x.variant)&&Array.isArray(x.bet_combinations)&&x.bet_combinations.length===10&&Array.isArray(x.score_snapshot)&&x.score_snapshot.length===6)){
+   const scoreByLane=new Map(base.score_snapshot.map(x=>[Number(x.lane),Number(x.score)]));
+   if([...scoreByLane.values()].some(x=>!Number.isFinite(x)))continue;
+   const minimumTop=base.variant==='A'?1:2;
+   const used=new Set(base.bet_combinations.map(x=>String(x).replace(/\s/g,'')));
+   const candidates=permutations([1,2,3,4,5,6]).map(combo=>{
+    const topCount=combo.filter(lane=>(scoreByLane.get(lane)||0)>=50).length;
+    return {combo,key:combo.join('-'),topCount,total:combo.reduce((sum,lane)=>sum+(scoreByLane.get(lane)||0),0),scores:combo.map(lane=>scoreByLane.get(lane)||0).sort((a,b)=>b-a)};
+   }).filter(x=>x.topCount>=minimumTop&&!used.has(x.key))
+    .sort((a,b)=>b.total-a.total||b.topCount-a.topCount||b.scores[0]-a.scores[0]||b.scores[1]-a.scores[1]||b.scores[2]-a.scores[2]||a.key.localeCompare(b.key))
+    .slice(0,5);
+   if(candidates.length!==5)continue;
+   const variant=base.variant==='A'?'A追加5':'B4追加5';
+   const key=base.race_date+'|'+base.venue_code+'|'+base.race_no+'|'+variant;
+   const bets=candidates.map(x=>x.key);
+   const existing=existingExpansion.get(key);
+   if(existing&&existing.engine_version==='shadow_score50_expand5_v1'&&JSON.stringify(existing.bet_combinations)===JSON.stringify(bets))continue;
+   expansionPayload.push({user_id:cloudUser.id,race_date:base.race_date,venue_code:base.venue_code,venue_name:base.venue_name,race_no:base.race_no,variant,engine_version:'shadow_score50_expand5_v1',bet_combinations:bets,unit_stake_yen:100,investment_yen:500,score_snapshot:base.score_snapshot,source_trial_id:base.id});
+  }
+  let generatedExpansionCount=0;
+  for(let i=0;i<expansionPayload.length;i+=100){
+   const batch=expansionPayload.slice(i,i+100);
+   const {error:saveError}=await cloudClient.from('suijin_shadow_prediction_trials').upsert(batch,{onConflict:'user_id,race_date,venue_code,race_no,variant'});
+   if(saveError)throw saveError;
+   generatedExpansionCount+=batch.length;
+  }
+  if(expansionPayload.length){
+   const byKey=new Map(rows.map(x=>[x.race_date+'|'+x.venue_code+'|'+x.race_no+'|'+x.variant,x]));
+   for(const item of expansionPayload)byKey.set(item.race_date+'|'+item.venue_code+'|'+item.race_no+'|'+item.variant,item);
+   rows=[...byKey.values()];
+  }
   const {data:payouts,error:payoutError}=await cloudClient.from('race_payout_results').select('race_date,venue_code,race_no,result_combination,payout_yen,result_status').eq('user_id',cloudUser.id).gte('race_date',from).lte('race_date',to).eq('result_status','fetched');
   if(payoutError)throw payoutError;
   const resultMap=new Map((payouts||[]).map(x=>[x.race_date+'|'+x.venue_code+'|'+x.race_no,x]));
@@ -3733,8 +3796,10 @@ async function loadShadowComparison(){
    }
   }
   const yen=n=>'¥'+Math.round(n||0).toLocaleString('ja-JP'),pct=(a,b)=>b?(a/b*100).toFixed(1)+'%':'—';
-  const card=(v,x,caption='')=>'<div class="panel"><b>'+v+'</b>'+(caption?'<div class="small muted">'+caption+'</div>':'')+'<div class="small muted">対象 '+x.races+'レース／結果確定 '+x.checked+'レース</div><h2>回収率 '+pct(x.returned,x.investment)+'</h2><div class="small">的中 '+x.hits+'レース（'+pct(x.hits,x.checked)+'）</div><div class="small">購入点数 '+x.bets.toLocaleString('ja-JP')+'点</div><div class="small">購入金額 '+yen(x.investment)+'</div><div class="small">払戻金額 '+yen(x.returned)+'</div><div class="small">収支 <b style="color:'+(x.returned-x.investment>=0?'#14865e':'#c64c4c')+'">'+yen(x.returned-x.investment)+'</b></div></div>';
-  overall.innerHTML=variants.map(v=>card(v,totals[v],v==='A拡張'?'A基本＋A追加5の合算':v==='B4拡張'?'B4基本＋B4追加5の合算':'基本パターン')).join('');
+  const profitColor=x=>x.returned-x.investment>=0?'#20c997':'#ff7188';
+  const basicCard=(v,x)=>'<article class="shadow-result-card basic"><div class="shadow-result-title">'+v+'</div><div class="shadow-result-caption">基本パターン</div><div class="shadow-result-meta">対象 '+x.races+'レース</div><div class="shadow-result-meta">確定 '+x.checked+'レース</div><div class="shadow-result-rate"><span>回収率</span><b>'+pct(x.returned,x.investment)+'</b></div><div class="shadow-result-detail">的中 '+x.hits+'レース（'+pct(x.hits,x.checked)+'）</div><div class="shadow-result-detail">購入点数 '+x.bets.toLocaleString('ja-JP')+'点</div><div class="shadow-result-detail">購入金額 '+yen(x.investment)+'</div><div class="shadow-result-detail">払戻金額 '+yen(x.returned)+'</div><div class="shadow-result-detail">収支 <b style="color:'+profitColor(x)+'">'+yen(x.returned-x.investment)+'</b></div></article>';
+  const expandedCard=(v,x,base)=>{const extraBets=Math.max(0,x.bets-base.bets),extraInvestment=Math.max(0,x.investment-base.investment),delta=(x.investment?x.returned/x.investment*100:0)-(base.investment?base.returned/base.investment*100:0);return '<article class="shadow-result-card expanded"><div class="shadow-result-title">'+v+'</div><div class="shadow-result-caption">（'+(v==='A拡張'?'A':'B4')+'基本＋追加5点）</div><div class="shadow-result-meta">対象 '+x.races+'レース</div><div class="shadow-result-meta">確定 '+x.checked+'レース</div><div class="shadow-result-rate"><span>回収率</span><b>'+pct(x.returned,x.investment)+'</b><em class="'+(delta>=0?'positive':'negative')+'">'+(delta>=0?'↑ +':'↓ ')+delta.toFixed(1)+'pt</em></div><div class="shadow-result-detail">的中 '+x.hits+'レース（'+pct(x.hits,x.checked)+'）</div><div class="shadow-result-detail">購入点数 '+x.bets.toLocaleString('ja-JP')+'点 <small>（基本 '+base.bets.toLocaleString('ja-JP')+'＋追加 '+extraBets.toLocaleString('ja-JP')+'）</small></div><div class="shadow-result-detail">購入金額 '+yen(x.investment)+' <small>（追加 '+yen(extraInvestment)+'）</small></div><div class="shadow-result-detail">払戻金額 '+yen(x.returned)+'</div><div class="shadow-result-detail">収支 <b style="color:'+profitColor(x)+'">'+yen(x.returned-x.investment)+'</b></div></article>';};
+  overall.innerHTML='<div class="shadow-basic-grid">'+basicCard('A',totals.A)+basicCard('B4',totals.B4)+basicCard('B1',totals.B1)+'</div><div class="shadow-expanded-grid">'+expandedCard('A拡張',totals['A拡張'],totals.A)+expandedCard('B4拡張',totals['B4拡張'],totals.B4)+'</div><div class="shadow-expansion-note"><b>ⓘ 拡張方式の仕様</b><ul><li>A拡張：Aの基本10点＋評価50点以上の艇を1艇以上含む未採用買い目を5点追加</li><li>B4拡張：B4の基本10点＋評価50点以上の艇を2艇以上含む未採用買い目を5点追加</li><li>追加5点は条件を満たす買い目から評価点合計が高い順に選定。基本6点のレースは追加対象外</li></ul></div>';
   const cell=x=>'<td>'+pct(x.returned,x.investment)+'</td><td>'+x.hits+'/'+x.checked+'</td><td>'+yen(x.returned-x.investment)+'</td>';
   let html='<table><thead><tr><th rowspan="2">競艇場</th>'+variants.map(v=>'<th colspan="3">'+v+'</th>').join('')+'</tr><tr>'+variants.map(()=>'<th>回収率</th><th>的中</th><th>収支</th>').join('')+'</tr></thead><tbody>';
   for(const [code,group] of [...byVenue.entries()].sort((a,b)=>a[0]-b[0]))html+='<tr><th>'+(venueNames[code]||code)+'</th>'+variants.map(v=>cell(group[v]||blank())).join('')+'</tr>';
@@ -3766,7 +3831,7 @@ async function loadShadowComparison(){
   if(dailyVenueBox)dailyVenueBox.innerHTML=byDayVenue.size?dailyVenue:'<div class="empty">対象期間の記録はまだありません。</div>';
   const missing=variants.filter(v=>!totals[v].races).join('・');
   const extMissing=[!sourceRows['A追加5'].length?'A追加5':null,!sourceRows['B4追加5'].length?'B4追加5':null].filter(Boolean).join('・');
-  status.textContent='読み込み完了：'+(rows||[]).length+'件の方式別記録。払戻データ '+(payouts||[]).length+'レース。'+(missing?' 記録なし：'+missing+'。':'')+(extMissing?' 追加データなし：'+extMissing+'。':'')+'拡張カードは基本＋追加分をレース単位で合算しています。';
+  status.textContent='読み込み完了：'+rows.length+'件の方式別記録。今回、追加5点を'+generatedExpansionCount+'レース分生成・保存。払戻データ '+(payouts||[]).length+'レース。'+(missing?' 記録なし：'+missing+'。':'')+(extMissing?' 追加データなし：'+extMissing+'。':'')+'拡張カードは基本＋追加分をレース単位で合算しています。';
  }catch(e){status.textContent='読み込みエラー：'+(e?.message||String(e));overall.innerHTML='<div class="empty">成績を読み込めませんでした。</div>';}
 }
 async function loadDailyVenueRecovery(){
