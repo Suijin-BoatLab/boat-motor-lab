@@ -2724,7 +2724,8 @@ async function loadMainPredictionRaceCards(){
    .eq('user_id',cloudUser.id).eq('race_date',date)
    .order('venue_code').order('race_no').limit(500);
   if(error)throw error;
-  const rows=(data||[]).filter(x=>x.engine_version!=='standard_post_exhibition_v1');
+  const allRows=data||[];
+  const rows=allRows.filter(x=>x.engine_version!=='standard_post_exhibition_v1');
   if(!rows.length){box.innerHTML='<div class="empty">この日の初回予想はまだ保存されていません。</div>';status.textContent=date+'｜保存済み0レース';return;}
   // 保存済み予想には締切時刻を持たせず、開催スケジュールAPIの当日データと照合する。
   let schedulePayload=null,scheduleNote='';
@@ -2742,7 +2743,8 @@ async function loadMainPredictionRaceCards(){
    if(resultResponse.ok){
     const official=await resultResponse.json(),stadiums=official?.programs?.stadiums||{};
     const normResult=value=>String(value??'').replace(/[^1-6]/g,'');
-    for(const trial of rows){
+    // 初回予想と展示後再評価の両方に公式結果を照合し、各レコードを独立して更新する。
+    for(const trial of allRows){
      if(trial.result_status==='checked'||trial.result_status==='cancelled')continue;
      const result=stadiums[String(trial.venue_code)]?.races?.[String(trial.race_no)]?.result;
      if(!result||typeof result!=='object')continue;
