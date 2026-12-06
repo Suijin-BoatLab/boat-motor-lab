@@ -2905,12 +2905,14 @@ async function loadMainPredictionRaceCards(){
    const previewRacers=officialRace?.preview?.racers||{};
    const exhibitionValues=Array.from({length:6},(_,i)=>Number(previewRacers[String(i+1)]?.exhibition_time));
    const exhibitionReady=exhibitionValues.every(v=>Number.isFinite(v)&&v>0);
-   const progressLabel=checked?'結果確定':exhibitionReady?'展示後予想を表示できます':'展示データ待ち';
+   const officialResultAvailable=Object.keys(officialResult.racers||{}).length>=3&&(Array.isArray(officialResult.payouts?.trifecta)?officialResult.payouts.trifecta.length>0:Object.keys(officialResult.payouts?.trifecta||{}).length>0);
+   const canOpenInline=!cancelled&&(exhibitionReady||checked||officialResultAvailable);
+   const progressLabel=checked||officialResultAvailable?'結果確定':exhibitionReady?'展示後予想を表示できます':'展示データ待ち';
    const progressStyle=checked?'border:1px solid #16a34a;color:#166534;background:#f0fdf4':exhibitionReady?'border:1px solid #06b6d4;color:#0e7490;background:#ecfeff':'border:1px solid #d97706;color:#92400e;background:#fffbeb';
    const initialMeta='<div class="small muted" style="margin-top:6px">初回予想取得 '+initialTimeLabel+'</div><span class="small" style="display:inline-block;margin-top:6px;padding:4px 8px;border-radius:7px;font-weight:850;'+progressStyle+'">'+progressLabel+'</span>';
-   const postExButton=exhibitionReady&&!checked?'<button type="button" style="display:block;width:100%;margin-top:10px;padding:11px 14px;border:1px solid #0891b2;border-radius:9px;background:#083344;color:#67e8f9;font-weight:900;pointer-events:none">タップして展示後予想・合成オッズを表示</button>':'';
-   const postExInline=exhibitionReady&&!checked?'<div data-post-ex-inline class="hidden" style="margin-top:12px;padding:12px;border:1px solid #0891b2;border-radius:11px;background:rgba(3,35,49,.58)"></div>':'';
-   return '<article '+(exhibitionReady&&!checked?'data-open-post-exhibition="'+esc(x.venue_code)+'" data-race-no="'+Number(x.race_no)+'" role="button" tabindex="0" aria-expanded="false" style="cursor:pointer;':'style="')+'padding:12px;margin:0 0 9px;border:1px solid #dce3ec;border-radius:11px;background:'+(checked?'#f1f3f5':'#fff')+'"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><div><b>'+esc(x.venue_name||venues[Number(x.venue_code)-1]||('場コード '+x.venue_code))+' '+Number(x.race_no)+'R</b><div class="small" style="font-weight:850;color:#3267c8;margin-top:3px">'+cutoffLabel+'</div></div><span class="small muted">' +(checked?'結果 '+esc(x.actual_order||'確定'):'結果待ち')+'</span></div>'+initialMeta+postExButton+resultMeta+scoreHtml+'<div style="line-height:1.9">'+betHtml+'</div><p class="small muted" style="margin:7px 0 0">買い目 '+bets.length+'点／投資 '+Number(x.investment_yen??bets.length*Number(x.unit_stake_yen||100)).toLocaleString('ja-JP')+'円／払戻 '+Number(x.returned_yen||0).toLocaleString('ja-JP')+'円</p>'+postExInline+'</article>';
+   const postExButton=canOpenInline?'<div class="small" style="margin-top:8px;color:#9ca3af;font-weight:850">タップしてレース詳細・展示後予想を開く →</div>':'';
+   const postExInline=canOpenInline?'<div data-post-ex-inline class="hidden" style="margin-top:12px;padding:12px;border:1px solid #0891b2;border-radius:11px;background:rgba(3,35,49,.58)"></div>':'';
+   return '<article '+(canOpenInline?'data-open-post-exhibition="'+esc(x.venue_code)+'" data-race-no="'+Number(x.race_no)+'" role="button" tabindex="0" aria-expanded="false" style="cursor:pointer;':'style="')+'padding:12px;margin:0 0 9px;border:1px solid #dce3ec;border-radius:11px;background:'+(checked?'#f1f3f5':'#fff')+'"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><div><b>'+esc(x.venue_name||venues[Number(x.venue_code)-1]||('場コード '+x.venue_code))+' '+Number(x.race_no)+'R</b><div class="small" style="font-weight:850;color:#3267c8;margin-top:3px">'+cutoffLabel+'</div></div><span class="small muted">' +(checked?'結果 '+esc(x.actual_order||'確定'):'結果待ち')+'</span></div>'+initialMeta+postExButton+resultMeta+scoreHtml+'<div style="line-height:1.9">'+betHtml+'</div><p class="small muted" style="margin:7px 0 0">買い目 '+bets.length+'点／投資 '+Number(x.investment_yen??bets.length*Number(x.unit_stake_yen||100)).toLocaleString('ja-JP')+'円／払戻 '+Number(x.returned_yen||0).toLocaleString('ja-JP')+'円</p>'+postExInline+'</article>';
   }).join(''):'<div class="empty">'+(selectedVenue?'選択した競艇場の予想はありません。':'表示できる予想はありません。')+'</div>';
   status.textContent=date+'｜初回予想 '+displayRows.length+' / '+totalRows+'レースを表示中'+(selectedVenue?'／'+escapeHtml(venues.find(name=>String(venueCodes[name])===selectedVenue)||'選択場'):'／全場')+'／'+(sortMode==='cutoff'?'締切時間が近い順':'場ごと')+scheduleNote+resultSyncMessage;
  }catch(e){status.textContent='保存済み予想を読み込めません：'+(e?.message||String(e));box.innerHTML='';}
@@ -2924,7 +2926,8 @@ async function togglePostExhibitionInline(article){
  const opening=panel.classList.contains('hidden');
  if(!opening){panel.classList.add('hidden');article.setAttribute('aria-expanded','false');return;}
  panel.classList.remove('hidden');article.setAttribute('aria-expanded','true');
- if(panel.dataset.loaded==='true')return;
+ // レース終了後の確定結果・締切時オッズも再取得するため、開くたびに更新する。
+ panel.dataset.loaded='false';
  if(inlinePostExhibitionBusy){panel.innerHTML='<p class="small muted">別のレースの展示後予想を処理中です。完了してからもう一度タップしてください。</p>';return;}
  inlinePostExhibitionBusy=true;
  panel.innerHTML='<p class="small muted">展示後のデータを読み込み、6艇を再評価しています…</p>';
@@ -2939,28 +2942,48 @@ async function togglePostExhibitionInline(article){
   if(!race)throw new Error(venue+' '+raceNo+'Rのデータが見つかりません。');
   const preview=race.preview||{},previewRacers=preview.racers||{};
   const exhibition=Array.from({length:6},(_,i)=>Number(previewRacers[String(i+1)]?.exhibition_time));
-  if(!exhibition.every(v=>Number.isFinite(v)&&v>0))throw new Error('展示タイムが6艇分そろっていません。展示公開後にもう一度お試しください。');
-  homePayload=payload;homeVenue=venue;homeRace=raceNo;$('homeDate').value=date;
-  $('analysisWindDir').value=windLabel(preview.wind_direction_number)||'';
-  $('analysisWindSpeed').value=preview.wind_speed??'';
-  $('analysisWaveHeight').value=preview.wave_height??'';
-  $('analysisEntry').value=Array.from({length:6},(_,i)=>previewRacers[String(i+1)]?.course_number??i+1).join('');
-  predictionTrialCapture=false;
-  window.__BML_LAST_RACE_ANALYSIS__=null;
-  await loadRaceMotors();
-  const snapshot=window.__BML_LAST_RACE_ANALYSIS__;
-  if(!snapshot||snapshot.date!==date||snapshot.venue!==venue||snapshot.raceNo!==raceNo)throw new Error($('raceAnalysisStatus')?.textContent||'展示後の再評価結果を取得できませんでした。');
-  const bets=Array.isArray(snapshot.bets)?snapshot.bets:[];
+  const exhibitionReady=exhibition.every(v=>Number.isFinite(v)&&v>0);
+  const officialResult=race.result||{};
+  const resultRacers=officialResult.racers&&typeof officialResult.racers==='object'?Object.values(officialResult.racers):[];
+  const ranked=resultRacers.map(r=>({lane:Number(r?.lane_number??r?.boat_number??r?.lane),place:Number(r?.place_number)})).filter(r=>r.lane>=1&&r.lane<=6&&r.place>=1&&r.place<=6).sort((a,b)=>a.place-b.place);
+  const rawPayouts=officialResult.payouts?.trifecta;
+  const payoutRows=Array.isArray(rawPayouts)?rawPayouts:Object.entries(rawPayouts||{}).map(([combination,value])=>({combination,...(typeof value==='object'&&value!==null?value:{amount:value})}));
+  const validPayouts=payoutRows.filter(p=>String(p?.combination??p?.bet??'').replace(/[^1-6]/g,'').length===3&&Number(p?.amount)>0);
+  const actualCombination=ranked.length>=3?ranked.slice(0,3).map(r=>r.lane).join('-'):(validPayouts[0]?.combination||'').replace(/[^1-6]/g,'').split('').join('-');
+  const resultHtml=ranked.length>=3||validPayouts.length?'<section style="margin-top:12px;padding:11px;border:1px solid #16a34a;border-radius:9px;background:rgba(20,83,45,.18)"><h4 style="margin:0 0 7px;color:#86efac">確定結果</h4><div style="font-size:22px;font-weight:950;color:#f8fafc">'+(actualCombination||'着順確認中')+'</div>'+(validPayouts.length?validPayouts.map(p=>'<div class="small" style="margin-top:5px;color:#bbf7d0">3連単 '+String(p.combination).replace(/[^1-6]/g,'').split('').join('-')+' ／ 払戻 '+Number(p.amount).toLocaleString('ja-JP')+'円</div>').join(''):'<div class="small muted">払戻情報はまだ公開されていません。</div>')+'</section>':'';
+  let snapshot=null,bets=[];
+  if(exhibitionReady){
+   homePayload=payload;homeVenue=venue;homeRace=raceNo;$('homeDate').value=date;
+   $('analysisWindDir').value=windLabel(preview.wind_direction_number)||'';
+   $('analysisWindSpeed').value=preview.wind_speed??'';
+   $('analysisWaveHeight').value=preview.wave_height??'';
+   $('analysisEntry').value=Array.from({length:6},(_,i)=>previewRacers[String(i+1)]?.course_number??i+1).join('');
+   predictionTrialCapture=false;window.__BML_LAST_RACE_ANALYSIS__=null;
+   await loadRaceMotors();
+   snapshot=window.__BML_LAST_RACE_ANALYSIS__;
+   if(!snapshot||snapshot.date!==date||snapshot.venue!==venue||snapshot.raceNo!==raceNo)throw new Error($('raceAnalysisStatus')?.textContent||'展示後の再評価結果を取得できませんでした。');
+   bets=Array.isArray(snapshot.bets)?snapshot.bets:[];
+  }else if(!ranked.length&&!validPayouts.length){
+   throw new Error('展示データも確定結果もまだ取得できません。');
+  }
   const scoreHtml=snapshot.boatRankings.slice().sort((a,b)=>a.lane-b.lane).map(x=>'<div style="padding:9px;border:1px solid #236579;border-radius:8px;background:#0b2634"><b>'+x.lane+'号艇</b><div style="font-size:20px;font-weight:900;color:#67e8f9">'+(Number.isFinite(x.score)?x.score+'点':'—')+'</div></div>').join('');
   const betHtml=bets.length?bets.map(b=>'<span style="display:inline-block;margin:4px;padding:8px 10px;border:1px solid #35556a;border-radius:8px;background:#1c3343;color:#e0f2fe;font-weight:900">'+String(b).replace(/[^1-6]/g,'').split('').join('-')+'</span>').join(''):'<span class="small muted">買い目を生成できませんでした。</span>';
-  panel.innerHTML='<section><h3 style="margin:0 0 9px;color:#67e8f9">展示後の再評価｜'+venue+' '+raceNo+'R</h3><div class="small muted" style="margin-bottom:8px">展示タイム6艇確認済み｜評価と買い目は今回の展示データから再計算</div><h4 style="margin:10px 0 6px">展示後・6艇総合評価</h4><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px">'+scoreHtml+'</div><h4 style="margin:12px 0 6px">展示後の買い目（'+bets.length+'点）</h4><div>'+betHtml+'</div><div data-post-ex-odds style="margin-top:12px;padding:11px;border:1px solid #0e7490;border-radius:9px"><h4 style="margin:0 0 8px;color:#67e8f9">買い目別オッズ・合成オッズ</h4><p class="small muted">最新の3連単オッズを取得しています…</p></div></section>';
+  panel.innerHTML='<section><h3 style="margin:0 0 9px;color:#67e8f9">'+(exhibitionReady?'展示後の再評価':'レース結果')+'｜'+venue+' '+raceNo+'R</h3>'+(exhibitionReady?'<div class="small muted" style="margin-bottom:8px">展示タイム6艇確認済み｜評価と買い目は今回の展示データから再計算</div><h4 style="margin:10px 0 6px">展示後・6艇総合評価</h4><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px">'+scoreHtml+'</div><h4 style="margin:12px 0 6px">展示後の買い目（'+bets.length+'点）</h4><div>'+betHtml+'</div>':'')+resultHtml+'<div data-post-ex-odds style="margin-top:12px;padding:11px;border:1px solid #0e7490;border-radius:9px"><h4 style="margin:0 0 8px;color:#67e8f9">買い目別オッズ・合成オッズ</h4><p class="small muted">締切時オッズを確認しています…</p></div></section>';
   const oddsBox=panel.querySelector('[data-post-ex-odds]');
   try{
    const endpoint=SUPABASE_URL+'/functions/v1/get-race-odds?date='+encodeURIComponent(compact)+'&venue='+encodeURIComponent(String(venueCode).padStart(2,'0'))+'&race='+encodeURIComponent(String(raceNo))+'&type=3t';
+   let oddsPayload=null,raw=null,oddsSourceLabel='最新オッズ';
    const oddsResponse=await fetch(endpoint,{method:'GET',cache:'no-store',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Accept:'application/json'}});
-   const oddsPayload=await oddsResponse.json();
-   if(!oddsResponse.ok||!oddsPayload?.success||!oddsPayload?.odds?.trifecta)throw new Error(oddsPayload?.error||'3連単オッズを取得できませんでした。');
-   const raw=oddsPayload.odds.trifecta;
+   const livePayload=await oddsResponse.json().catch(()=>null);
+   if(oddsResponse.ok&&livePayload?.success&&livePayload?.odds?.trifecta){oddsPayload=livePayload;raw=livePayload.odds.trifecta;}
+   if(!raw&&cloudClient&&cloudUser){
+    const {data:snapshots,error:snapshotError}=await cloudClient.from('race_odds_snapshots').select('payload,source,official_updated_at,is_closing_snapshot,created_at').eq('user_id',cloudUser.id).eq('race_date',date).eq('venue_code',venueCode).eq('race_no',raceNo).eq('odds_type','3t').order('is_closing_snapshot',{ascending:false}).order('created_at',{ascending:false}).limit(5);
+    if(snapshotError)throw snapshotError;
+    const saved=(snapshots||[]).find(row=>row?.payload?.odds?.trifecta);
+    if(saved){oddsPayload=saved.payload;raw=saved.payload.odds.trifecta;oddsSourceLabel=saved.is_closing_snapshot?'締切時保存オッズ':'保存済みオッズ';}
+   }
+   if(!raw)throw new Error(livePayload?.error||'最新オッズ・締切時保存オッズともに見つかりませんでした。');
+
    const oddsRows=Array.isArray(raw)?raw:Object.entries(raw).map(([combination,value])=>({combination,...(typeof value==='object'&&value!==null?value:{odds:value})}));
    const normalize=value=>String(value??'').replace(/[^1-6]/g,'');
    const matched=bets.map(b=>{
@@ -2971,7 +2994,7 @@ async function togglePostExhibitionInline(article){
    const available=matched.filter(x=>x.odds),allAvailable=matched.length>0&&available.length===matched.length;
    const inverseSum=allAvailable?available.reduce((sum,x)=>sum+1/x.odds,0):0;
    const combined=inverseSum>0?1/inverseSum:null;
-   oddsBox.innerHTML='<h4 style="margin:0 0 8px;color:#67e8f9">買い目別オッズ・合成オッズ</h4><div style="display:flex;flex-wrap:wrap;gap:6px">'+matched.map(x=>'<span style="padding:7px 9px;border:1px solid #35556a;border-radius:8px;background:#1c3343;color:#e0f2fe;font-weight:850">'+x.combo.split('').join('-')+'｜'+(x.odds?x.odds.toFixed(1)+'倍':'未取得')+'</span>').join('')+'</div><p style="margin:10px 0 0;font-size:19px;font-weight:900;color:#67e8f9">合成オッズ：'+(combined?combined.toFixed(2)+'倍':'算出保留（オッズ '+available.length+'/'+matched.length+'点取得）')+'</p><p class="small muted" style="margin:6px 0 0">全買い目のオッズが取得できた場合のみ合成オッズを確定表示します。</p>';
+   oddsBox.innerHTML='<h4 style="margin:0 0 8px;color:#67e8f9">買い目別オッズ・合成オッズ</h4><div class="small muted" style="margin-bottom:7px">'+oddsSourceLabel+'</div><div style="display:flex;flex-wrap:wrap;gap:6px">'+matched.map(x=>'<span style="padding:7px 9px;border:1px solid #35556a;border-radius:8px;background:#1c3343;color:#e0f2fe;font-weight:850">'+x.combo.split('').join('-')+'｜'+(x.odds?x.odds.toFixed(1)+'倍':'未取得')+'</span>').join('')+'</div><p style="margin:10px 0 0;font-size:19px;font-weight:900;color:#67e8f9">合成オッズ：'+(combined?combined.toFixed(2)+'倍':'算出保留（オッズ '+available.length+'/'+matched.length+'点取得）')+'</p><p class="small muted" style="margin:6px 0 0">全買い目のオッズが取得できた場合のみ合成オッズを確定表示します。</p>';
   }catch(oddsError){oddsBox.innerHTML='<h4 style="margin:0 0 8px;color:#67e8f9">買い目別オッズ・合成オッズ</h4><p class="small muted">オッズ取得エラー：'+escapeHtml(oddsError?.message||String(oddsError))+'</p>';}
   panel.dataset.loaded='true';
  }catch(error){
