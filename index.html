@@ -3181,7 +3181,7 @@ const methodTrialDefinitions=[
  {category:'pattern',key:'pattern_45_link_reverse_1206',name:'45連動型・逆転（12/6追加）',bets:(()=>{const a=[];for(let third=1;third<=6;third++)if(third!==4&&third!==5){a.push('54'+third,'45'+third);}return a;})()},
  {category:'pattern',key:'pattern_35_link_1206',name:'35連動型（12/6追加）',bets:(()=>{const a=[];for(let third=1;third<=6;third++)if(third!==3&&third!==5)a.push('35'+third,'53'+third);return a;})()},
  {category:'pattern',key:'pattern_35_link_reverse_1206',name:'35連動型・逆転（12/6追加）',bets:(()=>{const a=[];for(let third=1;third<=6;third++)if(third!==3&&third!==5)a.push('53'+third,'35'+third);return a;})()},
- {category:'pattern',key:'pattern_35_branch',name:'パターン⑥｜35-35分岐型',bets:(()=>{const a=[];for(const first of [3,5])for(const second of [5,3])if(first!==second)for(let third=1;third<=6;third++)if(third!==first&&third!==second)a.push(''+first+second+third);for(let third=1;third<=6;third++)if(third!==5&&third!==1)a.push('51'+third);return [...new Set(a)];})()}
+ {category:'pattern',key:'pattern_35_branch',name:'パターン⑥｜35-35分岐型',bets:(()=>{const a=[];for(const first of [3,5])for(const second of [5,3])if(first!==second)for(let third=1;third<=6;third++)if(third!==first&&third!==second)a.push(''+first+second+third);for(let third=1;third<=6;third++)if(third!==5&&third!==1)a.push('51'+third);return [...new Set(a)];})()},
  {category:'pattern',key:'pattern_3course_attack_1206',name:'3コース攻撃型（12/6追加）',bets:(()=>{const a=[];for(let third=1;third<=6;third++)if(third!==3&&third!==4){a.push('34'+third,'43'+third);}return a;})()},
 ];
 let methodTrialFilter='all';
