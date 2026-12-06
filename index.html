@@ -3361,7 +3361,7 @@ async function extractPredictionMethodTrials(){
   let exhibitionRows=[],exhibitionError='',collectorSaved=0,collectorNotPublished=0,collectorNoData=0,collectorUnsupported=0,collectorErrors=0,collectorChecked=0;
   try{
    const {data,error}=await cloudClient.from('historical_motor_entries')
-    .select('venue_code,race_no,lane,exhibition_time,straight_time,turn_time,lap_time,half_lap_time')
+    .select('venue_code,race_no,lane,exhibition_time,straight_time,turn_time,lap_time,half_lap_time,source_data')
     .eq('user_id',cloudUser.id).eq('race_date',date).limit(3000);
    if(error)throw error;exhibitionRows=data||[];
   }catch(e){exhibitionError=e?.message||String(e);}
@@ -3442,6 +3442,7 @@ async function extractPredictionMethodTrials(){
      courseFit:Number(b.courseFit??raw.course_fit_delta??courseComponent?.score),
      attackProfile:{...(b.attackProfile||{}),course:courseStats},
      exhibitionTime:ex?.exhibition_time??preview?.exhibition_time??b.exhibitionTime,
+     motorTop2Rate:Number(b.motorTop2Rate??b.motor_top_2_percent??raw.motor_top_2_percent??ex?.source_data?.racer?.motor_top_2_percent??ex?.source_data?.motor_top_2_percent)||null,
      straightTime:ex?.straight_time??b.straightTime,
      turnTime:ex?.turn_time??b.turnTime,
      lapTime:ex?.lap_time??b.lapTime,
@@ -3461,7 +3462,8 @@ async function extractPredictionMethodTrials(){
    if(boats.some(b=>!historyByName.has(b.name)))counts.historyMissing++;
 
    for(const def of methodTrialDefinitions){
-    if(!hasEarly)continue;
+    const needsOnly45Pair=def.key==='pattern_45_link_1206'||def.key==='pattern_45_link_reverse_1206';
+    if(!hasEarly&&!needsOnly45Pair)continue;
     if(def.afterRace&&!boats.some(b=>Number.isFinite(b.actualSt)&&b.actualSt>0&&b.finishRank>0&&b.decisionMethod))continue;
     if(def.afterExhibition&&['lapTime','turnTime','straightTime'].filter(k=>boats.filter(b=>isNum(b[k])&&Number(b[k])>0).length>=4).length<2){counts.exhibitionWait++;continue;}
     // Pattern ⑥ can be evaluated from early metrics when they already identify a standout;
@@ -3490,12 +3492,12 @@ async function extractPredictionMethodTrials(){
      def.key==='pattern_same_day_multi_exhibition_leaders'?'当日オリジナル展示の1周・回り足・直線のうち、同じ艇が2項目以上で最速（展示後検証）':
      def.key==='pattern_4_start_fast_motor1'?'初回予想の平均STとモーター評価：4号艇が平均ST最速、1号艇のモーター評価が全艇最上位':
      def.key==='pattern_45_link_1206'?'4号艇の平均STが5号艇より速く、5号艇の展示タイムが4号艇より速い。モーター2連率は比較記録のみ':
-     def.key==='pattern_45_link_reverse_1206'?'5号艇の平均STが4号艇より速く、4号艇の展示タイムが5号艇より速い。モーター2連率は比較記録のみ':
+     def.key==='pattern_45_link_reverse_1206'?'5号艇の平均STが4号艇より速く、4号艇の展示タイムが5号艇より速い。モーター2連率は比較記録のみ（4・5号艇の2連率を保存）':
      def.key==='pattern_4_start_gap_3_score'?'初回予想の平均ST：4号艇が3号艇より0.03秒以上速く、4号艇の総合評価が3号艇を上回る':
      '過去180日決まり手率と初回予想評価・平均ST・取得済み展示タイム／直線／回り足を照合';
     const laneMap=exhibitionByRace.get(Number(race.venue_code)+'|'+Number(race.race_no))||new Map();
     rows.push({user_id:cloudUser.id,race_date:date,venue_code:Number(race.venue_code),venue_name:race.venue_name||'',race_no:Number(race.race_no),method_category:def.category,method_key:def.key,method_name:def.name,
-     condition_snapshot:{rule_version:'2026-12-04-v4',data_sources:{forecast:'race_prediction_trials.input_snapshot.boat_score_snapshots / boat_rankings',history:'historical_racer_entries 180日・実コース別＋開催日結果',exhibition:'collect-original-exhibition → historical_motor_entries（開催日・場・レース・艇番）'},boats:boats.map(b=>({lane:b.lane,name:b.name,overallScore:b.overallScore,motorScore:b.motorScore,averageSt:b.averageSt,motorTop2Rate:Number(b.motorTop2Rate??b.motor_top_2_percent??b.raw_inputs?.motor_top_2_percent)||null,actualSt:b.actualSt,finishRank:b.finishRank,decisionMethod:b.decisionMethod,courseFit:b.courseFit,attackProfile:b.attackProfile,exhibitionTime:b.exhibitionTime,straightTime:b.straightTime,turnTime:b.turnTime,lapTime:b.lapTime})),rule_note:ruleNote},
+     condition_snapshot:{rule_version:'2026-12-06-45-link-v2',data_sources:{forecast:'race_prediction_trials.input_snapshot.boat_score_snapshots / boat_rankings',history:'historical_racer_entries 180日・実コース別＋開催日結果',exhibition:'collect-original-exhibition → historical_motor_entries（開催日・場・レース・艇番）'},boats:boats.map(b=>({lane:b.lane,name:b.name,overallScore:b.overallScore,motorScore:b.motorScore,averageSt:b.averageSt,motorTop2Rate:Number(b.motorTop2Rate??b.motor_top_2_percent??b.raw_inputs?.motor_top_2_percent)||null,actualSt:b.actualSt,finishRank:b.finishRank,decisionMethod:b.decisionMethod,courseFit:b.courseFit,attackProfile:b.attackProfile,exhibitionTime:b.exhibitionTime,straightTime:b.straightTime,turnTime:b.turnTime,lapTime:b.lapTime})),rule_note:ruleNote},
      forecast_snapshot:{engine_version:snap.version||snap.engine_version||race.engine_version||'saved_first_forecast',original_bets:race.bet_combinations||[],boat_count:boats.length,data_status:{early_ready:hasEarly,exhibition_ready:hasExhibition}},
      test_bets:bets,unit_stake_yen:Number(race.unit_stake_yen)||100,investment_yen:bets.length*(Number(race.unit_stake_yen)||100),result_status:'pending'});
    }
