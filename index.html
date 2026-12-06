@@ -1875,7 +1875,7 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
   <div class="notice" id="methodTrialDiagnostics" aria-live="polite">抽出時にデータ充足状況を表示します。</div>
   <div class="venue-grid" id="methodTrialSummary"></div>
   <div id="methodTrialRows"></div>
-  <div class="notice">初期登録：ロジック①「3号艇優位型」／ロジック②「内3艇・差し＋まくり差し型」／パターン①「4号艇スタート一撃＋5号艇連動型」。2号艇1着固定型は買い目範囲と抽出条件が未確定のため、参考仮説として自動購入集計には含めません。展示・直線・回り足の保存値がない場合は、その条件を満たした扱いにしません。</div>
+  <div class="notice">初期登録：ロジック①「3号艇優位型」／ロジック②「内3艇・差し＋まくり差し型」／パターン①「4号艇スタート一撃＋5号艇連動型」。2号艇1着固定型は買い目範囲と抽出条件が未確定のため、参考仮説として自動購入集計には含めません。展示・直線・回り足の保存値がない場合は、その条件を満たした扱いにしません。パターン⑦「56・5号艇先着型（12/6追加）」とパターン⑧「56・6号艇逆転型（12/6追加）」を追加。候補は独立保存し、結果確定後に自動照合します。</div>
  </div>
 </section>
 <section id="savedPredictionDetail" class="hidden">
@@ -3548,7 +3548,7 @@ async function extractPredictionMethodTrials(){
      '過去180日決まり手率と初回予想評価・平均ST・取得済み展示タイム／直線／回り足を照合';
     const laneMap=exhibitionByRace.get(Number(race.venue_code)+'|'+Number(race.race_no))||new Map();
     rows.push({user_id:cloudUser.id,race_date:date,venue_code:Number(race.venue_code),venue_name:race.venue_name||'',race_no:Number(race.race_no),method_category:def.category,method_key:def.key,method_name:def.name,
-     condition_snapshot:{rule_version:'2026-12-06-45-link-v2',data_sources:{forecast:'race_prediction_trials.input_snapshot.boat_score_snapshots / boat_rankings',history:'historical_racer_entries 180日・実コース別＋開催日結果',exhibition:'collect-original-exhibition → historical_motor_entries（開催日・場・レース・艇番）'},boats:boats.map(b=>({lane:b.lane,name:b.name,overallScore:b.overallScore,motorScore:b.motorScore,averageSt:b.averageSt,recent10AvgSt:b.recent10AvgSt,motor2Rate:b.motor2Rate,motorTop2Rate:Number(b.motorTop2Rate??b.motor_top_2_percent??b.raw_inputs?.motor_top_2_percent)||null,actualSt:b.actualSt,finishRank:b.finishRank,decisionMethod:b.decisionMethod,courseFit:b.courseFit,attackProfile:b.attackProfile,exhibitionTime:b.exhibitionTime,straightTime:b.straightTime,turnTime:b.turnTime,lapTime:b.lapTime})),rule_note:ruleNote},
+     condition_snapshot:{rule_version:'2026-12-06-56-attack-v1',data_sources:{forecast:'race_prediction_trials.input_snapshot.boat_score_snapshots / boat_rankings',history:'historical_racer_entries 180日・実コース別＋開催日結果',exhibition:'collect-original-exhibition → historical_motor_entries（開催日・場・レース・艇番）'},boats:boats.map(b=>({lane:b.lane,name:b.name,overallScore:b.overallScore,motorScore:b.motorScore,averageSt:b.averageSt,recent10AvgSt:b.recent10AvgSt,motor2Rate:b.motor2Rate,motorTop2Rate:Number(b.motorTop2Rate??b.motor_top_2_percent??b.raw_inputs?.motor_top_2_percent)||null,actualSt:b.actualSt,finishRank:b.finishRank,decisionMethod:b.decisionMethod,courseFit:b.courseFit,attackProfile:b.attackProfile,exhibitionTime:b.exhibitionTime,straightTime:b.straightTime,turnTime:b.turnTime,lapTime:b.lapTime})),rule_note:ruleNote},
      forecast_snapshot:{engine_version:snap.version||snap.engine_version||race.engine_version||'saved_first_forecast',original_bets:race.bet_combinations||[],boat_count:boats.length,data_status:{early_ready:hasEarly,exhibition_ready:hasExhibition}},
      test_bets:bets,unit_stake_yen:Number(race.unit_stake_yen)||100,investment_yen:bets.length*(Number(race.unit_stake_yen)||100),result_status:'pending'});
    }
