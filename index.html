@@ -3709,7 +3709,7 @@ async function loadShadowComparison(){
     const topCount=combo.filter(lane=>(scoreByLane.get(lane)||0)>=50).length;
     return {combo,key:combo.join('-'),topCount,total:combo.reduce((sum,lane)=>sum+(scoreByLane.get(lane)||0),0),scores:combo.map(lane=>scoreByLane.get(lane)||0).sort((a,b)=>b-a)};
    }).filter(x=>x.topCount>=minimumTop&&!used.has(x.key))
-    .sort((a,b)=>b.total-a.total||b.topCount-a.topCount||b.scores[0]-a.scores[0]||b.scores[1]-a.scores[1]||b.scores[2]-a.scores[2]||a.key.localeCompare(b.key))
+    .sort((a,b)=>b.total-a.total||a.key.localeCompare(b.key))
     .slice(0,5);
    if(candidates.length!==5)continue;
    const variant=base.variant==='A'?'A追加5':'B4追加5';
