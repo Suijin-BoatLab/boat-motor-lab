@@ -1635,6 +1635,11 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
 .shadow-expansion-note ul{padding-left:18px;margin:7px 0 0}
 .shadow-expansion-note li{margin:3px 0}
 @media(max-width:390px){.shadow-basic-grid{gap:6px}.shadow-result-card{padding:9px 7px}.shadow-result-title{font-size:16px}.shadow-result-rate{font-size:10px}.shadow-result-rate b{font-size:17px}.shadow-result-detail,.shadow-result-meta{font-size:9px}.shadow-result-card.expanded{padding:10px 8px}.shadow-result-card.expanded .shadow-result-rate b{font-size:18px}}
+</style><style id="suijin-dashboard-hit-source-tags">
+.dashboard-hit-main{row-gap:4px}
+.dashboard-hit-sources{display:flex;flex-wrap:wrap;gap:4px;flex-basis:100%;min-width:0}
+.dashboard-hit-source{display:inline-flex;align-items:center;border:1px solid #286d7d;border-radius:999px;padding:2px 6px;background:rgba(13,56,70,.7);color:#65eaff;font-size:9px;font-weight:850;line-height:1.25;white-space:nowrap}
+@media(max-width:380px){.dashboard-hit-source{font-size:8px;padding:2px 5px}}
 </style></head>
 <body>
 <header><div class="brand">BOAT <span>MOTOR</span> LAB</div><div class="sub">MOTOR PERFORMANCE & RACE HISTORY</div><nav><button class="active" data-tab="home">🚩<br>開催一覧</button><button data-tab="prediction">🎯<br>予想</button><button data-tab="mainPrediction">🎯<br>本命予想</button><button data-tab="todayTest">🧪<br>穴検証</button><button data-tab="shadowCompare">📈<br>方式別検証</button><button data-tab="memberOnly">🔒<br>メンバー専用</button><button data-tab="entry">✍️<br>データ入力</button><button data-tab="analysis">📊<br>機力分析</button><button data-tab="history">🗂️<br>記録一覧</button><button data-tab="fHistory">🚩<br>F情報</button><button data-tab="backtest">🎯<br>検証</button><button data-tab="backup">☁️<br>保存・設定</button></nav></header>
@@ -8196,30 +8201,62 @@ main .highlight,main .important{
   }
   busy=true;
   try{
-   const {data,error}=await cloudClient.from('race_prediction_trials')
-    .select('engine_version,race_date,venue_code,venue_name,race_no,result_status,actual_order,actual_payout_combination,actual_payout_yen,hit_combinations')
-    .eq('user_id',cloudUser.id).eq('race_date',date).eq('result_status','checked')
-    .in('engine_version',['standard_pre_exhibition_v1','standard_v1'])
-    .order('actual_payout_yen',{ascending:false}).limit(300);
-   if(error)throw error;
-   const bestByRace=new Map();
-   for(const row of (data||[])){
+   const [mainResult,methodResult,patternResult]=await Promise.all([
+    cloudClient.from('race_prediction_trials')
+     .select('engine_version,race_date,venue_code,venue_name,race_no,result_status,actual_order,actual_payout_combination,actual_payout_yen,hit_combinations')
+     .eq('user_id',cloudUser.id).eq('race_date',date).eq('result_status','checked')
+     .in('engine_version',['standard_pre_exhibition_v1','standard_v1'])
+     .order('actual_payout_yen',{ascending:false}).limit(300),
+    cloudClient.from('prediction_method_trials')
+     .select('race_date,venue_code,venue_name,race_no,method_category,method_name,result_status,actual_order,actual_payout_combination,actual_payout_yen,hit_combinations')
+     .eq('user_id',cloudUser.id).eq('race_date',date).eq('result_status','checked')
+     .order('actual_payout_yen',{ascending:false}).limit(500),
+    cloudClient.from('race_pattern_trials')
+     .select('race_date,venue_code,venue_name,race_no,pattern_type,result_status,actual_order,actual_payout_combination,actual_payout_yen,hit_combinations')
+     .eq('user_id',cloudUser.id).eq('race_date',date).eq('result_status','checked')
+     .order('actual_payout_yen',{ascending:false}).limit(300)
+   ]);
+   if(mainResult.error)throw mainResult.error;
+   if(methodResult.error)throw methodResult.error;
+   if(patternResult.error)throw patternResult.error;
+   const candidates=[];
+   const add=(row,source)=>{
     const hits=Array.isArray(row.hit_combinations)?row.hit_combinations:[];
     const payout=Number(row.actual_payout_yen)||0;
-    if(!hits.length||payout<=0)continue;
+    if(!hits.length||payout<=0)return;
+    candidates.push({...row,_source:source,_payout:payout});
+   };
+   for(const row of (mainResult.data||[]))add(row,'本命予想');
+   for(const row of (methodResult.data||[])){
+    const source=row.method_category==='logic'?'ロジック':row.method_category==='pattern'?'パターン':'穴検証';
+    add(row,source);
+   }
+   const patternLabels={45_attack:'45攻撃型',1_4_close:'1号艇・4号艇僅差型'};
+   for(const row of (patternResult.data||[]))add(row,'穴検証｜'+(patternLabels[row.pattern_type]||row.pattern_type||'保存パターン'));
+   const bestByRace=new Map();
+   for(const row of candidates){
     const key=String(row.venue_code)+'-'+String(row.race_no);
     const old=bestByRace.get(key);
-    if(!old||payout>Number(old.actual_payout_yen||0))bestByRace.set(key,row);
+    if(!old){
+     bestByRace.set(key,{...row,_sources:[row._source]});
+     continue;
+    }
+    if(!old._sources.includes(row._source))old._sources.push(row._source);
+    if(row._payout>old._payout){
+     const sources=old._sources;
+     bestByRace.set(key,{...row,_sources:sources});
+    }
    }
-   const ranked=[...bestByRace.values()].sort((a,b)=>(Number(b.actual_payout_yen)||0)-(Number(a.actual_payout_yen)||0)).slice(0,3);
+   const ranked=[...bestByRace.values()].sort((a,b)=>b._payout-a._payout).slice(0,3);
    if(!ranked.length){
-    target.innerHTML='<div class="dashboard-hit-empty">本日の的中はまだありません。結果確定に合わせて自動更新します。</div>';
+    target.innerHTML='<div class="dashboard-hit-empty">本日の的中はまだありません。ロジック・パターン・穴検証の結果も確定に合わせて自動反映します。</div>';
    }else{
     const medals=['🥇','🥈','🥉'];
     target.innerHTML=ranked.map((row,index)=>{
      const venue=row.venue_name||((typeof venues!=='undefined'&&venues[Number(row.venue_code)-1])||('場コード '+row.venue_code));
      const combo=String(row.actual_payout_combination||row.actual_order||'').replace(/[^1-6]/g,'').split('').join('-')||'買い目的中';
-     return '<div class="dashboard-hit-row"><span class="dashboard-hit-rank">'+medals[index]+'</span><div class="dashboard-hit-main"><span class="dashboard-hit-race">'+esc(venue)+' '+Number(row.race_no)+'R</span><span class="dashboard-hit-combo">'+esc(combo)+'</span></div><strong class="dashboard-hit-payout">'+Number(row.actual_payout_yen).toLocaleString('ja-JP')+'円</strong></div>';
+     const sourceTags=(row._sources||[row._source]).map(source=>'<span class="dashboard-hit-source">'+esc(source)+'</span>').join('');
+     return '<div class="dashboard-hit-row"><span class="dashboard-hit-rank">'+medals[index]+'</span><div class="dashboard-hit-main"><span class="dashboard-hit-race">'+esc(venue)+' '+Number(row.race_no)+'R</span><span class="dashboard-hit-combo">'+esc(combo)+'</span><span class="dashboard-hit-sources">'+sourceTags+'</span></div><strong class="dashboard-hit-payout">'+row._payout.toLocaleString('ja-JP')+'円</strong></div>';
     }).join('');
    }
    lastDate=date;
