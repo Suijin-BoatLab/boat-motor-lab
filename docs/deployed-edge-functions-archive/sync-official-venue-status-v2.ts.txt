@@ -1,0 +1,20 @@
+// Snapshot of production deployed source; captured 2026-12-07
+// Function: sync-official-venue-status
+// Version: 2
+// Supabase source SHA-256: 87089c2f2a7fe11ad8b7aa75b666b3afa9c479113366020d250a5d08ba04291d
+// Archive only. This file is not in supabase/functions and must not be deployed directly.
+
+import postgres from "npm:postgres@3.4.5";
+import * as cheerio from "npm:cheerio@1.0.0";
+const headers={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type, x-cron-token","Access-Control-Allow-Methods":"POST, OPTIONS"};
+const names:Record<number,string>={1:"桐生",2:"戸田",3:"江戸川",4:"平和島",5:"多摩川",6:"浜名湖",7:"蒲郡",8:"常滑",9:"津",10:"三国",11:"びわこ",12:"住之江",13:"尼崎",14:"鳴門",15:"丸亀",16:"児島",17:"宮島",18:"徳山",19:"下関",20:"若松",21:"芦屋",22:"福岡",23:"唐津",24:"大村"};
+function jstDate(){return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}
+function classify(t:string){const x=t.replace(/\s+/g," ").trim();if(/中止順延/.test(x))return{status:"中止順延",detail:"中止順延"};const part=x.match(/\d+R以降中止/);if(part)return{status:"一部中止",detail:part[0]};if(/中止/.test(x))return{status:"開催中止",detail:"中止"};if(/順延/.test(x))return{status:"順延",detail:"順延"};if(/発売中/.test(x)){const m=x.match(/\d+R以降発売中/);return{status:"発売中",detail:m?.[0]??"発売中"};}if(/発売終了|本日終了/.test(x))return{status:"発売終了",detail:"発売終了"};return{status:"確認中",detail:"公式ページの進行状況を判読できません"};}
+Deno.serve(async(req:Request)=>{const reply=(x:unknown,s=200)=>new Response(JSON.stringify(x),{status:s,headers:{...headers,"Content-Type":"application/json"}});if(req.method==="OPTIONS")return new Response("ok",{headers});if(req.method!=="POST")return reply({error:"POST only"},405);const db=Deno.env.get("SUPABASE_DB_URL")??"";if(!db)return reply({error:"DB connection missing"},500);const sql=postgres(db,{max:1,connect_timeout:10});try{
+ const token=req.headers.get("x-cron-token")??"";const auth=await sql`select exists(select 1 from vault.decrypted_secrets where name='race_result_sync_cron_token' and decrypted_secret=${token}) as ok`;if(!auth[0]?.ok)return reply({error:"Unauthorized"},401);
+ const res=await fetch("https://www.boatrace.jp/owpc/pc/race/index",{headers:{"User-Agent":"Mozilla/5.0 (compatible; BOATMOTORLAB/1.0)","Accept":"text/html,application/xhtml+xml"},signal:AbortSignal.timeout(25000)});if(!res.ok)throw new Error("Official site HTTP "+res.status);const html=await res.text();const $=cheerio.load(html);const body=$("body").text();const update=(body.match(/更新時間\s*([0-9:]+)/)||[])[1]??null;const found=new Map<number,{status:string,detail:string}>();
+ $('a[href*="jcd="]').each((_,el)=>{const href=$(el).attr("href")||"";const m=href.match(/[?&]jcd=(\d{2})/);if(!m)return;const n=Number(m[1]);if(n<1||n>24||found.has(n))return;let node=$(el),txt="";for(let i=0;i<9&&node.length;i++,node=node.parent()){const candidate=node.text().replace(/\s+/g," ").trim();if(/発売中|中止|順延|発売終了|本日終了/.test(candidate)){txt=candidate;if(candidate.length<160)break;}}if(txt)found.set(n,classify(txt));});
+ if(found.size<8)throw new Error("公式ページの読み取り件数が少なすぎます: "+found.size+"件。保存を中止しました");
+ const date=jstDate();for(let n=1;n<=24;n++){const x=found.get(n)??{status:"開催なし",detail:"公式の本日のレース一覧に掲載なし"};await sql`insert into public.official_venue_status(race_date,venue_code,venue_name,status,status_detail,official_updated_at,checked_at,source_url) values(${date}::date,${n},${names[n]},${x.status},${x.detail},${update},now(),'https://www.boatrace.jp/owpc/pc/race/index') on conflict(race_date,venue_code) do update set status=excluded.status,status_detail=excluded.status_detail,official_updated_at=excluded.official_updated_at,checked_at=now(),source_url=excluded.source_url`;}
+ const rows=await sql`select venue_code,venue_name,status,status_detail,official_updated_at,checked_at from public.official_venue_status where race_date=${date}::date order by venue_code`;return reply({success:true,date,official_updated_at:update,detected:found.size,rows});
+ }catch(e){console.error(e);return reply({error:e instanceof Error?e.message:String(e)},502);}finally{await sql.end({timeout:5});}});
