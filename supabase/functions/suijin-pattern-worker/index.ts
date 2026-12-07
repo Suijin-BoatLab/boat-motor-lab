@@ -103,7 +103,7 @@ Deno.serve(async(req:Request)=>{
   const selected=[...races.slice(offset,offset+batchSize),...races.slice(0,Math.max(0,offset+batchSize-races.length))];
   const grouped=new Map<string,any[]>();
   for(const r of selected){const uid=String(r.user_id);if(!grouped.has(uid))grouped.set(uid,[]);grouped.get(uid)!.push(r);}
-  const output:any[]=[];let historyCount=0,exhibitionRows=0,missingSix=0;
+  const output:any[]=[];let historyCount=0,exhibitionRows=0,missingSix=0,historyBackfilledDays=0,historyBackfilledRows=0;
   for(const [uid,userRaces] of grouped){
    const rawByRace=new Map<string,any[]>();
    const namesSet=new Set<string>();
@@ -115,6 +115,49 @@ Deno.serve(async(req:Request)=>{
    }
    const names=[...namesSet];
    if(!names.length)continue;
+   // Backfill actual course / decision-method history for today's predicted racers.
+   // Five historical days are imported per five-minute cycle until the 180-day window is complete.
+   const historyNamesSet=new Set<string>();
+   for(const oldRace of races.filter((x:any)=>String(x.user_id)===uid)){
+    const oldSnap=oldRace.forecast_snapshot||{},oldInput=oldRace.input_snapshot||{};
+    const oldBoats=Array.isArray(oldSnap.boats)?oldSnap.boats:Array.isArray(oldInput.boat_score_snapshots)?oldInput.boat_score_snapshots:Array.isArray(oldRace.boat_rankings)?oldRace.boat_rankings:[];
+    for(const b of oldBoats){const n=String(b.name||b.racer_name||"").trim();if(n)historyNamesSet.add(n);}
+   }
+   const historyNames=[...historyNamesSet];
+   const historyStart=new Date(date+"T12:00:00Z");historyStart.setUTCDate(historyStart.getUTCDate()-180);
+   const cycle=Math.floor(Date.now()/300000)%36,dayOffset=cycle*5;
+   const historyDates=Array.from({length:5},(_,i)=>{const d=new Date(historyStart);d.setUTCDate(d.getUTCDate()+dayOffset+i);return d.toISOString().slice(0,10);}).filter(d=>d<date);
+   const historyWork=await Promise.all(historyDates.map(async(histDate)=>{
+    const {count,error:countError}=await admin.from("historical_racer_entries").select("id",{count:"exact",head:true}).eq("user_id",uid).eq("race_date",histDate);
+    if(countError)throw countError;
+    if(Number(count||0)>0)return {date:histDate,rows:[] as any[],skipped:true};
+    const compact=histDate.replaceAll("-","");
+    const response=await fetch("https://boatraceopenapi.github.io/api/v1/"+histDate.slice(0,4)+"/"+compact+".json",{signal:AbortSignal.timeout(12000)});
+    if(!response.ok)return {date:histDate,rows:[] as any[],skipped:true};
+    const official=await response.json(),stadiums=official?.programs?.stadiums||{},rows:any[]=[];
+    for(const [venue,stadium] of Object.entries(stadiums) as any){
+     for(const [raceNo,race] of Object.entries((stadium as any)?.races||{}) as any){
+      const result=(race as any)?.result,racers=result?.racers||{};
+      if(!result||!Object.values(racers).some((x:any)=>Number(x?.place_number)>=1&&Number(x?.place_number)<=6))continue;
+      for(const [laneKey,resultRacer] of Object.entries(racers) as any){
+       const entry=(race as any)?.racers?.[String(laneKey)]||{},name=String((resultRacer as any)?.name||entry.name||"").trim();
+       if(!historyNamesSet.has(name))continue;
+       const lane=Number((resultRacer as any)?.entry_number??laneKey),course=Number((resultRacer as any)?.course_number),place=Number((resultRacer as any)?.place_number),st=Number((resultRacer as any)?.start_timing);
+       if(!Number.isInteger(lane)||lane<1||lane>6)continue;
+       rows.push({user_id:uid,race_date:histDate,venue_code:Number(venue),venue_name:venueNames[Number(venue)],race_no:Number(raceNo),lane,racer_name:name,racer_registration_no:String((resultRacer as any)?.number??entry.number??"")||null,actual_course:Number.isInteger(course)&&course>=1&&course<=6?course:null,finish_rank:Number.isInteger(place)&&place>=1&&place<=6?place:null,actual_st:Number.isFinite(st)?st:null,actual_st_raw:(resultRacer as any)?.start_timing==null?null:String((resultRacer as any).start_timing),actual_st_is_f:Number.isFinite(st)&&st<0,decision_method:String(result.technique_number_source||""),source_name:"boatraceopenapi-v1-history",source_data:{technique_number_source:result.technique_number_source??null,technique_number:result.technique_number??null}});
+      }
+     }
+    }
+    return {date:histDate,rows,skipped:false};
+   }));
+   for(const day of historyWork){
+    if(!day.rows.length)continue;
+    for(let k=0;k<day.rows.length;k+=500){
+     const {error:insertError}=await admin.from("historical_racer_entries").insert(day.rows.slice(k,k+500));
+     if(insertError)throw insertError;
+    }
+    historyBackfilledDays++;historyBackfilledRows+=day.rows.length;
+   }
    const {data:todayRows,error:todayError}=await admin.from("historical_racer_entries")
     .select("racer_name,actual_course,actual_st,actual_st_is_f,finish_rank,decision_method")
     .eq("user_id",uid).eq("race_date",date).in("racer_name",names);
@@ -174,6 +217,6 @@ Deno.serve(async(req:Request)=>{
   let saved=0;
   if(output.length){const {data,error}=await admin.from("prediction_method_trials").upsert(output,{onConflict:"user_id,race_date,venue_code,race_no,method_key",ignoreDuplicates:true}).select("id");if(error)throw error;saved=data?.length??0;}
   const counts:Record<string,number>={};for(const x of output)counts[x.method_key]=(counts[x.method_key]||0)+1;
-  return reply({success:true,date,total:races.length,scanned:selected.length,offset,candidates:output.length,saved,counts,history_rows:historyCount,exhibition_rows:exhibitionRows,missing_six_boat_snapshots:missingSix,generated_at:new Date().toISOString()});
+  return reply({success:true,date,total:races.length,scanned:selected.length,offset,candidates:output.length,saved,counts,history_rows:historyCount,history_backfilled_days:historyBackfilledDays,history_backfilled_rows:historyBackfilledRows,exhibition_rows:exhibitionRows,missing_six_boat_snapshots:missingSix,generated_at:new Date().toISOString()});
  }catch(e){console.error("suijin pattern worker error",e);return reply({error:e instanceof Error?e.message:"パターン自動抽出エラー"},500);}
 });
