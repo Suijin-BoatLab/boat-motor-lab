@@ -2619,20 +2619,38 @@ async function loadTodayTestHistory(){
   const list=rows||[];
   // 公式結果が公開済みなら、保存済み初回予想の「結果待ち」行だけを照合する。
   // 初回予想・既に確定した結果は上書きしない。
-  let resultSyncMessage='';let syncedCount=0;
+  let resultSyncMessage='';let syncedCount=0;let resultFetchSource='';
   try{
-   const compact=date.replaceAll('-',''),resultUrl='https://boatraceopenapi.github.io/api/v1/'+date.slice(0,4)+'/'+compact+'.json';
-   const response=await fetch(resultUrl,{cache:'no-store'});
-   if(response.ok){
-    const official=await response.json(),stadiums=official?.programs?.stadiums||{};
+   const compact=date.replaceAll('-','');
+   const resultUrls=['https://boatraceopenapi.github.io/api/v1/'+date.slice(0,4)+'/'+compact+'.json'];
+   // 当日分は today.json も予備取得先として使い、日付ファイルの更新遅延を吸収する。
+   if(date===new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Tokyo'}))resultUrls.push('https://boatraceopenapi.github.io/api/v1/today.json');
+   let official=null,lastHttpStatus=0,lastFetchError=null;
+   for(const url of resultUrls){
+    try{
+     const response=await fetch(url,{cache:'no-store'});
+     lastHttpStatus=response.status;
+     if(!response.ok)continue;
+     const payload=await response.json();
+     if(payload?.programs?.stadiums){official=payload;resultFetchSource=url.includes('today.json')?'today.json':'日付JSON';break;}
+    }catch(fetchError){lastFetchError=fetchError;}
+   }
+   if(official){
+    const stadiums=official.programs.stadiums;
     const normResult=value=>String(value??'').replace(/[^1-6]/g,'');
     for(const trial of list){
      if(trial.result_status==='checked'||trial.result_status==='cancelled')continue;
      const race=stadiums[String(trial.venue_code)]?.races?.[String(trial.race_no)];
-     const result=race?.result;if(!result||typeof result!=='object')continue;
-     const racers=result.racers&&typeof result.racers==='object'?Object.values(result.racers):[];
-     const ranks=racers.map(x=>Number(x?.place_number)).filter(n=>Number.isInteger(n)&&n>=1&&n<=6);
-     if(racers.length<6||ranks.length<3)continue;
+     const result=race?.result;
+     if(!result||typeof result!=='object')continue;
+     const racerObject=result.racers&&typeof result.racers==='object'?result.racers:{};
+     const resultRacers=Object.entries(racerObject).map(([key,value])=>({
+      entry:Number(value?.entry_number??key),
+      place:Number(value?.place_number),
+      value
+     })).filter(x=>Number.isInteger(x.entry)&&x.entry>=1&&x.entry<=6&&Number.isInteger(x.place)&&x.place>=1&&x.place<=6);
+     // 欠場艇などで6艇すべての着順がない場合も、3着まで確定していれば結果として扱う。
+     if(resultRacers.length<3)continue;
      const trifecta=Array.isArray(result.payouts?.trifecta)?result.payouts.trifecta:[];
      const validPayouts=trifecta.filter(x=>normResult(x?.combination).length===3&&Number.isFinite(Number(x?.amount)));
      if(!validPayouts.length)continue;
@@ -2640,17 +2658,20 @@ async function loadTodayTestHistory(){
      const hitCombos=bets.filter(b=>validPayouts.some(p=>normResult(p.combination)===normResult(b)));
      const unitStake=Math.max(1,Number(trial.unit_stake_yen)||100);
      const returned=hitCombos.reduce((sum,b)=>sum+Number(validPayouts.find(p=>normResult(p.combination)===normResult(b))?.amount||0)*unitStake/100,0);
-     const primary=validPayouts[0],actual=String(primary.combination).replace(/[^1-6]/g,'').split('').join('-');
-     const updatePayload={result_status:'checked',actual_order:actual,actual_payout_combination:actual,actual_payout_yen:Number(primary.amount),hit_combinations:hitCombos,returned_yen:Math.round(returned)};
+     const ordered=resultRacers.sort((a,b)=>a.place-b.place||a.entry-b.entry);
+     const actual=ordered.slice(0,3).map(x=>x.entry).join('-');
+     const primary=validPayouts[0];
+     const updatePayload={result_status:'checked',actual_order:actual,actual_payout_combination:String(primary.combination).replace(/[^1-6]/g,'').split('').join('-'),actual_payout_yen:Number(primary.amount),hit_combinations:hitCombos,returned_yen:Math.round(returned)};
      const {error:updateError}=await cloudClient.from('race_prediction_trials').update(updatePayload).eq('id',trial.id).eq('user_id',cloudUser.id).neq('result_status','checked');
      if(updateError)throw updateError;
      Object.assign(trial,updatePayload);syncedCount++;
     }
-    resultSyncMessage='／公式結果を照合 '+syncedCount+'レース更新';
-   }else if(response.status===404){resultSyncMessage='／公式結果データは未公開';}
-   else{resultSyncMessage='／公式結果取得 HTTP '+response.status;}
+    resultSyncMessage='／公式結果照合 '+syncedCount+'レース更新（'+resultFetchSource+'）';
+   }else if(lastHttpStatus===404){resultSyncMessage='／公式結果データは未公開';}
+   else if(lastFetchError){resultSyncMessage='／結果取得エラー：'+(lastFetchError?.message||String(lastFetchError));}
+   else{resultSyncMessage='／公式結果取得 HTTP '+lastHttpStatus;}
   }catch(syncError){console.warn('予想一覧の自動結果照合に失敗:',syncError);resultSyncMessage='／結果照合エラー：'+(syncError?.message||String(syncError));}
-    const valid=list.filter(x=>x.result_status!=='cancelled');
+  const valid=list.filter(x=>x.result_status!=='cancelled');
   const checked=valid.filter(x=>x.result_status==='checked');
   const hits=checked.filter(x=>(x.hit_combinations||[]).length>0);
   const money=x=>Number(x.investment_yen||((x.bet_combinations||[]).length*Number(x.unit_stake_yen||100)))||0;
