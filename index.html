@@ -2985,14 +2985,15 @@ async function togglePostExhibitionInline(article){
    throw new Error('展示データも確定結果もまだ取得できません。');
   }
   const scoreHtml=snapshot.boatRankings.slice().sort((a,b)=>a.lane-b.lane).map(x=>'<div style="padding:9px;border:1px solid #236579;border-radius:8px;background:#0b2634"><b>'+x.lane+'号艇</b><div style="font-size:20px;font-weight:900;color:#67e8f9">'+(Number.isFinite(x.score)?x.score+'点':'—')+'</div></div>').join('');
-  const betHtml=bets.length?bets.map(b=>'<span style="display:inline-block;margin:4px;padding:8px 10px;border:1px solid #35556a;border-radius:8px;background:#1c3343;color:#e0f2fe;font-weight:900">'+String(b).replace(/[^1-6]/g,'').split('').join('-')+'</span>').join(''):'<span class="small muted">買い目を生成できませんでした。</span>';
+  const winningCombos=new Set([actualCombination,...validPayouts.map(p=>String(p.combination??p.bet??'').replace(/[^1-6]/g,''))].map(v=>String(v||'').replace(/[^1-6]/g,'')).filter(v=>v.length===3));
+  const betHtml=bets.length?bets.map(b=>{const combo=String(b).replace(/[^1-6]/g,''),hit=winningCombos.has(combo);return '<span style="display:inline-block;margin:4px;padding:8px 10px;border:1px solid '+(hit?'#ef4444':'#35556a')+';border-radius:8px;background:'+(hit?'rgba(127,29,29,.72)':'#1c3343')+';color:'+(hit?'#fecaca':'#e0f2fe')+';font-weight:900">'+combo.split('').join('-')+(hit?' 的中':'')+'</span>';}).join(''):'<span class="small muted">買い目を生成できませんでした。</span>';
   panel.innerHTML='<section><h3 style="margin:0 0 9px;color:#67e8f9">'+(exhibitionReady?'展示後の再評価':'レース結果')+'｜'+venue+' '+raceNo+'R</h3>'+(exhibitionReady?'<div class="small muted" style="margin-bottom:8px">展示タイム6艇確認済み｜評価と買い目は今回の展示データから再計算</div><h4 style="margin:10px 0 6px">展示後・6艇総合評価</h4><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px">'+scoreHtml+'</div><h4 style="margin:12px 0 6px">展示後の買い目（'+bets.length+'点）</h4><div>'+betHtml+'</div>':'')+resultHtml+'<div data-post-ex-odds style="margin-top:12px;padding:11px;border:1px solid #0e7490;border-radius:9px"><h4 style="margin:0 0 8px;color:#67e8f9">買い目別オッズ・合成オッズ</h4><p class="small muted">締切時オッズを確認しています…</p></div></section>';
   const oddsBox=panel.querySelector('[data-post-ex-odds]');
   try{
    const endpoint=SUPABASE_URL+'/functions/v1/get-race-odds?date='+encodeURIComponent(compact)+'&venue='+encodeURIComponent(String(venueCode).padStart(2,'0'))+'&race='+encodeURIComponent(String(raceNo))+'&type=3t';
    let oddsPayload=null,raw=null,oddsSourceLabel='最新オッズ',livePayload=null;
    if(cloudClient&&cloudUser){
-    const {data:snapshots,error:snapshotError}=await cloudClient.from('race_odds_snapshots').select('payload,source,official_updated_at,is_closing_snapshot,created_at').eq('user_id',cloudUser.id).eq('race_date',date).eq('venue_code',venueCode).eq('race_no',raceNo).eq('odds_type','3t').order('is_closing_snapshot',{ascending:false}).order('created_at',{ascending:false}).limit(5);
+    const {data:snapshots,error:snapshotError}=await cloudClient.from('race_odds_snapshots').select('payload,source,official_updated_at,is_closing_snapshot,captured_at').eq('user_id',cloudUser.id).eq('race_date',date).eq('venue_code',venueCode).eq('race_no',raceNo).eq('odds_type','3t').order('is_closing_snapshot',{ascending:false}).order('captured_at',{ascending:false}).limit(10);
     if(snapshotError)throw snapshotError;
     const saved=(snapshots||[]).find(row=>row?.payload?.odds?.trifecta);
     if(saved){oddsPayload=saved.payload;raw=saved.payload.odds.trifecta;oddsSourceLabel=saved.is_closing_snapshot?'締切時保存オッズ':'保存済みオッズ';}
@@ -3004,12 +3005,24 @@ async function togglePostExhibitionInline(article){
    }
    if(!raw)throw new Error(validPayouts.length?'レース終了後のため販売オッズは取得できません。確定払戻を上に表示しています。':livePayload?.error||'最新オッズ・締切時保存オッズともに見つかりませんでした。');
 
-   const oddsRows=Array.isArray(raw)?raw:Object.entries(raw).map(([combination,value])=>({combination,...(typeof value==='object'&&value!==null?value:{odds:value})}));
    const normalize=value=>String(value??'').replace(/[^1-6]/g,'');
+   const readTrifectaOdds=(source,combo)=>{
+    const key=normalize(combo);
+    if(key.length!==3)return null;
+    if(Array.isArray(source)){
+     const row=source.find(v=>normalize(v?.combination??v?.bet??v?.key??v?.betting_number??v?.bet_no)===key);
+     const value=Number(row?.odds??row?.odds_value??row?.value??row?.payout_odds);
+     return Number.isFinite(value)&&value>0?value:null;
+    }
+    // 公式API・保存payloadの3連単は「1着→2着→3着」の3階層オブジェクト。
+    const nested=source?.[key[0]]?.[key[1]]?.[key[2]];
+    const direct=source?.[key];
+    const value=Number(nested??direct);
+    return Number.isFinite(value)&&value>0?value:null;
+   };
    const matched=bets.map(b=>{
-    const combo=normalize(b),row=oddsRows.find(v=>normalize(v?.combination??v?.bet??v?.key??v?.betting_number??v?.bet_no)===combo);
-    const odds=Number(row?.odds??row?.odds_value??row?.value??row?.payout_odds);
-    return {combo,odds:Number.isFinite(odds)&&odds>0?odds:null};
+    const combo=normalize(b),odds=readTrifectaOdds(raw,combo);
+    return {combo,odds};
    });
    const available=matched.filter(x=>x.odds),allAvailable=matched.length>0&&available.length===matched.length;
    const inverseSum=allAvailable?available.reduce((sum,x)=>sum+1/x.odds,0):0;
