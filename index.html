@@ -4015,10 +4015,12 @@ setInterval(()=>{
  const mainSection=$('mainPrediction'),holeSection=$('todayTest');
  const onMain=mainSection&&!mainSection.classList.contains('hidden');
  const onHole=holeSection&&!holeSection.classList.contains('hidden');
- if((!onMain&&!onHole)||todayTestAutoRefreshBusy||!cloudClient||!cloudUser)return;
+ const shouldPollPost=!!(cloudClient&&cloudUser&&$('homeDate')?.value===localDate());
+ if((!onMain&&!onHole&&!shouldPollPost)||todayTestAutoRefreshBusy||!cloudClient||!cloudUser)return;
  todayTestAutoRefreshBusy=true;
  const tasks=[];
- if(onMain)tasks.push(loadMainPredictionCumulative(),loadAutoPredictionQueue(),loadMainPredictionRaceCards());
+ if(onMain)tasks.push(loadMainPredictionCumulative(),loadAutoPredictionQueue());
+ if(shouldPollPost)tasks.push(loadMainPredictionRaceCards());
  if(onHole)tasks.push(loadRacePatternTrials());
  Promise.all(tasks).finally(()=>{todayTestAutoRefreshBusy=false;});
 },60000);
