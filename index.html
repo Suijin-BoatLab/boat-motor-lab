@@ -2986,6 +2986,25 @@ async function togglePostExhibitionInline(article){
    snapshot=window.__BML_LAST_RACE_ANALYSIS__;
    if(!snapshot||snapshot.date!==date||snapshot.venue!==venue||snapshot.raceNo!==raceNo)throw new Error($('raceAnalysisStatus')?.textContent||'展示後の再評価結果を取得できませんでした。');
    bets=Array.isArray(snapshot.bets)?snapshot.bets:[];
+   // 展示後予想の保存後、公式結果が既に確定していれば同じ post レコードへ直ちに照合する。
+   if(validPayouts.length&&cloudClient&&cloudUser){
+    try{
+     const {data:postRows,error:postError}=await cloudClient.from('race_prediction_trials').select('id,bet_combinations,unit_stake_yen,result_status').eq('user_id',cloudUser.id).eq('race_date',date).eq('venue_code',venueCode).eq('race_no',raceNo).eq('engine_version','standard_post_exhibition_v1').order('created_at',{ascending:false}).limit(1);
+     if(postError)throw postError;
+     const postTrial=postRows?.[0];
+     if(postTrial&&postTrial.result_status!=='checked'){
+      const norm=v=>String(v??'').replace(/[^1-6]/g,'');
+      const postBets=Array.isArray(postTrial.bet_combinations)?postTrial.bet_combinations:[];
+      const hits=postBets.filter(b=>validPayouts.some(p=>norm(p.combination??p.bet)===norm(b)));
+      const stake=Math.max(1,Number(postTrial.unit_stake_yen)||100);
+      const returned=hits.reduce((sum,b)=>sum+Number(validPayouts.find(p=>norm(p.combination??p.bet)===norm(b))?.amount||0)*stake/100,0);
+      const primary=validPayouts[0],actual=norm(primary.combination??primary.bet).split('').join('-');
+      const {error:updateError}=await cloudClient.from('race_prediction_trials').update({result_status:'checked',actual_order:actual,actual_payout_combination:actual,actual_payout_yen:Number(primary.amount),hit_combinations:hits,returned_yen:Math.round(returned)}).eq('id',postTrial.id).eq('user_id',cloudUser.id).neq('result_status','checked');
+      if(updateError)throw updateError;
+      await loadMainPredictionCumulative();
+     }
+    }catch(postResultError){console.warn('展示後予想の結果・集計更新に失敗:',postResultError);}
+   }
   }else if(!ranked.length&&!validPayouts.length){
    throw new Error('展示データも確定結果もまだ取得できません。');
   }
