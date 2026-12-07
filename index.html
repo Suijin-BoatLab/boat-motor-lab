@@ -1609,9 +1609,9 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
    <button type="button" class="suijin-menu-tile" data-home-action="backup"><span class="suijin-menu-icon">⚙</span><strong>設定</strong></button>
   </div>
   <div class="suijin-home-panels">
-   <div class="suijin-home-panel">
-    <div class="suijin-home-panel-title">本日の成績</div>
-    <p>予想結果・的中率・回収率を確認</p>
+   <div class="suijin-home-panel suijin-top-hit-panel">
+    <div class="suijin-home-panel-title">本日の高配当的中 TOP3</div>
+    <div id="suijinTodayHighPayoutTop3"><p class="small muted">本日の的中結果を読み込んでいます…</p></div>
     <button type="button" class="suijin-home-link" data-home-action="mainPrediction">本命予想の集計を見る　›</button>
    </div>
    <div class="suijin-home-panel">
@@ -2682,6 +2682,49 @@ function normalizeRaceDate(value){
  const raw=String(value).trim();
  const match=raw.match(/^(\d{4}-\d{2}-\d{2})/);
  return match?match[1]:'';
+}
+
+async function loadSuijinTodayHighPayoutTop3(){
+ const box=$('suijinTodayHighPayoutTop3');
+ if(!box)return;
+ if(!cloudClient||!cloudUser){box.innerHTML='<p class="small muted">ログインすると本日の的中ランキングが表示されます。</p>';return;}
+ const date=localDate();
+ const norm=v=>String(v??'').replace(/[^1-6]/g,'');
+ const venueName=code=>Object.entries(venueCodes||{}).find(([name,value])=>Number(value)===Number(code))?.[0]||'競艇場'+code;
+ const records=new Map();
+ const add=(row,source)=>{
+  if(row.result_status!=='checked'||!Array.isArray(row.hit_combinations)||!row.hit_combinations.length)return;
+  const combo=norm(row.actual_payout_combination||row.actual_order);
+  if(combo.length!==3)return;
+  const amount=Number(row.actual_payout_yen||0)||Number(row.returned_yen||0);
+  if(!(amount>0))return;
+  const key=String(row.venue_code)+'|'+String(row.race_no)+'|'+combo;
+  if(!records.has(key))records.set(key,{venue_code:row.venue_code,venue_name:row.venue_name||venueName(row.venue_code),race_no:row.race_no,combo,amount,tags:new Set()});
+  const item=records.get(key);
+  item.amount=Math.max(item.amount,amount);
+  if(source==='main')item.tags.add('本命予想');
+  if(source==='pattern')item.tags.add('パターン');
+  if(source==='logic')item.tags.add('ロジック');
+ };
+ try{
+  const [mainResult,patternResult,logicResult]=await Promise.all([
+   cloudClient.from('race_prediction_trials').select('venue_code,venue_name,race_no,result_status,actual_order,actual_payout_combination,actual_payout_yen,hit_combinations,returned_yen').eq('user_id',cloudUser.id).eq('race_date',date).limit(500),
+   cloudClient.from('race_pattern_trials').select('venue_code,race_no,result_status,actual_order,actual_payout_combination,actual_payout_yen,hit_combinations,returned_yen').eq('user_id',cloudUser.id).eq('race_date',date).limit(500),
+   cloudClient.from('prediction_method_trials').select('venue_code,race_no,result_status,actual_order,actual_payout_combination,actual_payout_yen,hit_combinations,returned_yen,method_category').eq('user_id',cloudUser.id).eq('race_date',date).limit(500)
+  ]);
+  if(mainResult.error)throw mainResult.error;
+  if(patternResult.error)throw patternResult.error;
+  if(logicResult.error)throw logicResult.error;
+  (mainResult.data||[]).forEach(row=>add(row,'main'));
+  (patternResult.data||[]).forEach(row=>add(row,'pattern'));
+  (logicResult.data||[]).forEach(row=>add(row,row.method_category==='pattern'?'pattern':'logic'));
+  const top=[...records.values()].sort((a,b)=>b.amount-a.amount).slice(0,3);
+  if(!top.length){box.innerHTML='<p class="small muted">本日の的中結果はまだありません。結果確定後に自動表示します。</p>';return;}
+  box.innerHTML='<div class="suijin-top-hit-list">'+top.map((x,i)=>'<article class="suijin-top-hit-row"><div class="suijin-top-hit-rank">'+['🥇','🥈','🥉'][i]+'</div><div class="suijin-top-hit-info"><div class="suijin-top-hit-title"><strong>'+escapeHtml(x.venue_name)+' '+Number(x.race_no)+'R</strong><span>'+escapeHtml(x.combo.split('').join('-'))+'</span></div><div class="suijin-top-hit-tags">'+[...x.tags].map(tag=>'<span>'+tag+'</span>').join('')+'</div></div><b class="suijin-top-hit-amount">'+x.amount.toLocaleString('ja-JP')+'円</b></article>').join('')+'</div>';
+ }catch(e){
+  console.warn('ダッシュボード高配当的中TOP3の取得に失敗:',e);
+  box.innerHTML='<p class="small muted">本日の的中ランキングを取得できませんでした。時間をおいて再読み込みしてください。</p>';
+ }
 }
 
 async function loadMainPredictionCumulative(){
@@ -4016,6 +4059,8 @@ setInterval(()=>{
  const onMain=mainSection&&!mainSection.classList.contains('hidden');
  const onHole=holeSection&&!holeSection.classList.contains('hidden');
  const shouldPollPost=!!(cloudClient&&cloudUser&&$('homeDate')?.value===localDate());
+ const dashboardVisible=!!($('home')&&!$('home').classList.contains('hidden'));
+ if(dashboardVisible&&cloudClient&&cloudUser)loadSuijinTodayHighPayoutTop3();
  if((!onMain&&!onHole&&!shouldPollPost)||todayTestAutoRefreshBusy||!cloudClient||!cloudUser)return;
  todayTestAutoRefreshBusy=true;
  const tasks=[];
@@ -5094,10 +5139,10 @@ async function cloudInit(){
  const {data:{session},error}=await cloudClient.auth.getSession();
  if(error){cloudStatus('ログイン状態を確認できません：'+error.message);return}
  cloudUser=session?.user||null;cloudRenderAuth();
- if(cloudUser){await cloudSync();await loadOriginalExhibitionVenueStatus();}
+ if(cloudUser){await cloudSync();await loadOriginalExhibitionVenueStatus();await loadSuijinTodayHighPayoutTop3();}
  cloudClient.auth.onAuthStateChange((_event,sessionNow)=>{
   cloudUser=sessionNow?.user||null;cloudRenderAuth();
-  if(cloudUser)setTimeout(()=>{cloudSync();loadOriginalExhibitionVenueStatus();if(!$('analysis').classList.contains('hidden'))loadHistoricalMotorHistory()},0);
+  if(cloudUser)setTimeout(()=>{cloudSync();loadOriginalExhibitionVenueStatus();loadSuijinTodayHighPayoutTop3();if(!$('analysis').classList.contains('hidden'))loadHistoricalMotorHistory()},0);
   else cloudStatus('ログアウトしました。端末内の記録と自動バックアップは残っています。');
  });
 }
@@ -8560,6 +8605,19 @@ main .highlight,main .important{
  color:#a8b6c5!important;
 }
 
+
+/* Dashboard: today's top 3 winning payouts */
+.suijin-top-hit-panel .suijin-home-panel-title{margin-bottom:12px}
+.suijin-top-hit-list{display:grid;gap:10px;margin:10px 0 16px}
+.suijin-top-hit-row{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:10px;padding:13px 12px;border:1px solid #245b70;border-radius:15px;background:linear-gradient(110deg,rgba(8,35,49,.96),rgba(12,28,42,.96));}
+.suijin-top-hit-rank{font-size:25px;text-align:center}
+.suijin-top-hit-info{min-width:0}
+.suijin-top-hit-title{display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:#e6f8ff;font-size:15px;font-weight:900}
+.suijin-top-hit-title span{color:#a8c3d1;font-weight:800}
+.suijin-top-hit-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.suijin-top-hit-tags span{padding:3px 9px;border:1px solid #24758a;border-radius:20px;color:#59e6fa;font-size:11px;font-weight:900}
+.suijin-top-hit-amount{color:#35e5fa;font-size:clamp(16px,4.2vw,22px);font-weight:1000;white-space:nowrap}
+@media(max-width:420px){.suijin-top-hit-row{grid-template-columns:34px minmax(0,1fr) auto;padding:11px 8px;gap:7px}.suijin-top-hit-rank{font-size:22px}.suijin-top-hit-title{font-size:13px}.suijin-top-hit-amount{font-size:16px}}
 </style>
 </body></html>
 
