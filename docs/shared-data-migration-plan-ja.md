@@ -243,3 +243,65 @@ GitHub `development` ブランチの現行 `index.html` を読み取り確認し
 - 開発アプリの接続先・既存データ・稼働中機能はこの調査中に変更しない。
 
 今回も本番DB・開発DBへの書き込み、Edge Functionの実行・変更・再デプロイは行っていない。GitHubの開発ブランチに調査記録を追加するのみ。
+
+
+## 2026-12-07 追加調査・オッズ/F情報/選手履歴/天候の収集経路（読み取りのみ）
+
+前回の確認対象に加え、本番で稼働中の関連Edge Functionsのソースを読み、保存先とユーザーIDの扱いを追加確認した。
+
+### オッズ・締切時オッズ
+
+- `get-race-odds`（version 18）はサーバー権限で `race_odds_cache` を読み書きし、保存時の一意キーは `race_date, venue_code, race_no, odds_type`。このキャッシュ保存にはユーザーIDが含まれておらず、共通キャッシュ方式になっている。
+- 画面や予想履歴に残すオッズスナップショット（例: `race_odds_snapshots`）とは別の保存先。締切時点のオッズを予想結果に結び付ける処理は、キャッシュと履歴の両方を追って別途確認する必要がある。
+- `probe-closing-odds`（version 3）はページのHTML/テキストを調べ、「締切時オッズ」の記載数やリンク等を確認する調査用処理。今回確認したソースでは、締切オッズを正式な履歴データとして保存する処理は確認できなかった。したがって「締切時オッズの保存が実装済み」とはまだ判断しない。
+
+### F情報・事故点・事故率
+
+- `sync-kyoteibiyori-f-data`（version 5）はボートレース日和のF休み一覧を取得し、`racer_master` の登録選手を基に保存対象を作る。保存先のユーザーIDは `racer_master` の行数が最も多いユーザーから選ばれ、`racer_f_incidents` と `racer_incident_source_snapshots` にそのユーザーIDで保存する。
+- `sync-kyoteibiyori-race-f-data`（version 3）は出走表詳細からF回数・未消化F・前期F・事故点・事故率を取得し、登録番号に一致した `racer_master` のユーザーIDで `racer_incident_source_snapshots` に保存する。どのユーザーの選手マスターに一致するかで保存先が決まる。
+- `backfill-racer-f-history`（version 5）はログインユーザーの `racer_master` を読み、そのユーザーIDで `historical_racer_entries` を更新する。
+- `probe-kyoteibiyori-f-source`（version 6）は取得元ページの調査結果を `kyoteibiyori_f_source_probe_runs` に記録する。これはF情報そのものの本番共有データではなく、取得元の調査ログ。
+- F情報のうち、ユーザーが手入力した記録と公式サイトから取得した記録は、同じ個人向け保存先に混在させない方針とする。公式由来のF情報は共通データ候補、個人メモは個人データとして分離する。
+
+### 選手履歴・選手マスター
+
+- `import-racer-history-public`（version 1）、`import-racer-history-db`（version 4）、`import-racer-history-csv`（version 4）はいずれもログインユーザーのIDで `historical_racer_entries` に保存する。
+- `sync-racer-profiles`（version 4）はログインユーザーのIDで `racer_master` を更新する。
+- `backfill-race-history`（version 3）はモーター履歴の所有者を1名選び、そのユーザーIDで払戻と選手履歴を保存し、同じ所有者のモーター履歴にも結果情報を追記する。
+- これらは公式の選手成績・プロフィールをユーザーごとに保存する経路であり、共通化時には同じ選手・同じレース・同じ艇番の記録を一つに統合する必要がある。CSV等の利用者アップロード由来データは、公式データと同一扱いにせず、出典と品質を区別する。
+
+### 天候・開催状況・節間情報
+
+- `auto-sync-weather-current`（version 1）と `backfill-weather-history`（version 2）は `historical_weather_entries` を使い、レース日・場・レース番号を一意キーとして更新する。確認したコード上はユーザーIDを使わない共通保存方式。
+- `sync-official-venue-status`（version 2）は `official_venue_status` に日付・場コードをキーとして公式開催状況を保存する。ユーザーIDを使わない。
+- `collect-official-series-score`（version 8）は `official_series_score_snapshots` に保存し、ユーザーID条件を使わない。
+- これらは共通データ方式の先行例。ただし、各テーブルの読み取り権限・重複キー・取得失敗時の扱いまで確認してから共通化済みと判定する。
+
+### 展示・モーター履歴の補足
+
+- `import-motor-history-day`（version 4）と `import-motor-history-range`（version 9）は、ログインユーザーのIDを付けて `historical_motor_daily` / `historical_motor_entries` に保存する。
+- `backfill-original-exhibition`（version 3）は既存の展示確認記録またはモーター履歴から所有者を選び、そのユーザーIDで展示情報と確認記録を保存する。
+- そのため、自動収集・ログインユーザー起点・過去データ補完の複数経路が、同じ公式モーター/展示情報を異なるユーザー単位で保存し得る。共通化では書き込み元を一つの共通保存経路へ統合し、同一レース・同一艇の重複を防ぐ必要がある。
+
+### 予想キューと個人データの境界
+
+- `enqueue-auto-predictions`（version 3）はログインユーザーIDで `auto_prediction_jobs` に登録する。これは利用者ごとの予想キューとして維持する。
+- `suijin-daily-enqueue`（version 2）は固定の `PROJECT_USER_ID` を使って共通の自動キューのように登録し、`suijin-daily-worker`（version 13）も同じ固定ユーザーIDを使う。現在はアプリ全ユーザー共通の公式データ収集とは異なる、プロジェクト用予想処理の構造。
+- 予想ジョブ・予想結果・ポイント・購入情報は共通データ化せず、ユーザー別のまま残す。全員に公開する予想パターンを作る場合は、個人検証記録から明示的に公開したものだけを別管理する。
+
+### 今回の追加確認で分かったこと
+
+1. オッズキャッシュ、天候履歴、公式開催状況、公式節間成績には、ユーザーIDを使わない共通保存方式が既に存在する。
+2. 一方、選手履歴、選手プロフィール、モーター履歴、展示、F情報には、ログインユーザーや最多所有者へ保存する複数の経路が残っている。
+3. 締切時オッズは調査用の確認処理があるだけで、正式な保存済み履歴と結び付く経路は未確定。現在の画面表示の要件とは別途照合する。
+4. F情報は公式取得データと手入力データを分離する必要がある。
+5. 予想キューと個人の検証結果はユーザー単位を維持する。
+
+### 次の作業
+
+- 各保存先テーブルの全列・一意制約・RLS（閲覧/更新の制限）を確認し、共通候補のうち既に全員が読めるものと、まだユーザー所有になっているものを確定する。
+- オッズキャッシュと締切時オッズ履歴の関係、F情報の画面参照先、展示履歴の全書き込み元を追跡する。
+- 公式データの共通保存先候補と個人データの境界を列単位で設計する。
+- この段階ではアプリ・DB・Edge Functionsの稼働設定を変更しない。
+
+今回もEdge Functionは実行しておらず、ソースの読み取りのみ。DBへの書き込み、関数の変更/再デプロイ、アプリ接続先変更は行っていない。
