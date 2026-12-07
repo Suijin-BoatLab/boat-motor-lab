@@ -2707,6 +2707,38 @@ async function loadMainPredictionCumulative(){
    if(page.length<batchSize)break;
    offset+=batchSize;
   }
+  // 展示後予想の未確定記録も、日別成績を開いたタイミングで公式結果と自動照合する。
+  const pendingPost=all.filter(x=>x.engine_version==='standard_post_exhibition_v1'&&x.result_status!=='checked'&&x.result_status!=='cancelled');
+  const postDates=[...new Set(pendingPost.map(x=>normalizeRaceDate(x.race_date)).filter(Boolean))];
+  for(const postDate of postDates){
+   try{
+    const compact=postDate.replaceAll('-','');
+    const response=await fetch('https://boatraceopenapi.github.io/api/v1/'+postDate.slice(0,4)+'/'+compact+'.json',{cache:'no-store'});
+    if(!response.ok)continue;
+    const official=await response.json(),stadiums=official?.programs?.stadiums||{};
+    for(const trial of pendingPost.filter(x=>normalizeRaceDate(x.race_date)===postDate)){
+     const result=stadiums[String(trial.venue_code)]?.races?.[String(trial.race_no)]?.result;
+     if(!result||typeof result!=='object')continue;
+     const racers=result.racers&&typeof result.racers==='object'?Object.values(result.racers):[];
+     const ranked=racers.map(x=>({lane:Number(x.lane_number??x.lane??x.boat_number),place:Number(x.place_number)})).filter(x=>Number.isInteger(x.lane)&&x.lane>=1&&x.lane<=6&&Number.isInteger(x.place)&&x.place>=1&&x.place<=6).sort((a,b)=>a.place-b.place);
+     const raw=result.payouts?.trifecta;
+     const payoutRows=Array.isArray(raw)?raw:Object.entries(raw||{}).map(([combination,value])=>({combination,...(typeof value==='object'&&value!==null?value:{amount:value})}));
+     const norm=v=>String(v??'').replace(/[^1-6]/g,'');
+     const payouts=payoutRows.filter(p=>norm(p?.combination??p?.bet).length===3&&Number(p?.amount)>0);
+     if(ranked.length<3&&!payouts.length)continue;
+     const bets=Array.isArray(trial.bet_combinations)?trial.bet_combinations:[];
+     const hits=bets.filter(b=>payouts.some(p=>norm(p.combination??p.bet)===norm(b)));
+     const stake=Math.max(1,Number(trial.unit_stake_yen)||100);
+     const returned=hits.reduce((sum,b)=>sum+Number(payouts.find(p=>norm(p.combination??p.bet)===norm(b))?.amount||0)*stake/100,0);
+     const primary=payouts[0];
+     const actual=ranked.length>=3?ranked.slice(0,3).map(x=>x.lane).join('-'):(norm(primary?.combination??primary?.bet).split('').join('-'));
+     const patch={result_status:'checked',actual_order:actual,actual_payout_combination:actual,actual_payout_yen:primary?Number(primary.amount):null,hit_combinations:hits,returned_yen:Math.round(returned)};
+     const {error:updateError}=await cloudClient.from('race_prediction_trials').update(patch).eq('id',trial.id).eq('user_id',cloudUser.id).neq('result_status','checked');
+     if(updateError)throw updateError;
+     Object.assign(trial,patch);
+    }
+   }catch(postSyncError){console.warn('日別成績の展示後結果自動照合に失敗:',postDate,postSyncError);}
+  }
   const normalized=all.filter(x=>x.result_status!=='cancelled').map(x=>({...x,race_date:normalizeRaceDate(x.race_date)}));
   // 初回予想と展示後再評価は別集計。既存 standard_v1 は旧形式の初回記録として扱う。
   const active=normalized.filter(x=>x.engine_version!=='standard_post_exhibition_v1');
