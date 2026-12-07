@@ -1594,16 +1594,16 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
 
 
 <style id="suijin-gold-neon-prediction-purchase">
-/* Gold neon emphasis for the race-card purchase action only */
+
+/* Final override: make the entire 予想購入 pill border gold, not only its label */
+#racecards .racecard-actions button[data-prediction-build-race],
 #racecards .venue-race-menu button[data-prediction-build-race]{
-  border:1.5px solid #f2c75c!important;
+  border:2px solid #f2c75c!important;
+  border-color:#f2c75c!important;
   color:#ffe7a0!important;
   background:linear-gradient(145deg,rgba(104,76,18,.34),rgba(22,29,39,.96))!important;
-  box-shadow:0 0 5px rgba(255,205,82,.65),0 0 12px rgba(255,190,55,.38),inset 0 0 8px rgba(255,213,110,.12)!important;
-  text-shadow:0 0 7px rgba(255,211,105,.75);
-}
-#racecards .venue-race-menu button[data-prediction-build-race]:active{
-  box-shadow:0 0 8px rgba(255,205,82,.85),0 0 18px rgba(255,190,55,.55),inset 0 0 12px rgba(255,213,110,.2)!important;
+  box-shadow:0 0 6px rgba(255,205,82,.78),0 0 14px rgba(255,190,55,.48),inset 0 0 9px rgba(255,213,110,.16)!important;
+  text-shadow:0 0 7px rgba(255,211,105,.8);
 }
 </style>
 </head>
