@@ -2953,30 +2953,83 @@ async function loadMainPredictionRaceCards(){
    return '<article '+(canOpenInline?'data-open-post-exhibition="'+esc(x.venue_code)+'" data-race-no="'+Number(x.race_no)+'" role="button" tabindex="0" aria-expanded="false" style="cursor:pointer;':'style="')+'padding:12px;margin:0 0 9px;border:1px solid #dce3ec;border-radius:11px;background:'+(checked?'#f1f3f5':'#fff')+'"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><div><b>'+esc(x.venue_name||venues[Number(x.venue_code)-1]||('場コード '+x.venue_code))+' '+Number(x.race_no)+'R</b><div class="small" style="font-weight:850;color:#3267c8;margin-top:3px">'+cutoffLabel+'</div></div><span class="small muted">' +(checked?'結果 '+esc(x.actual_order||'確定'):'結果待ち')+'</span></div>'+initialMeta+postExButton+resultMeta+scoreHtml+'<div style="line-height:1.9">'+betHtml+'</div><p class="small muted" style="margin:7px 0 0">買い目 '+bets.length+'点／投資 '+Number(x.investment_yen??bets.length*Number(x.unit_stake_yen||100)).toLocaleString('ja-JP')+'円／払戻 '+Number(x.returned_yen||0).toLocaleString('ja-JP')+'円</p>'+postExInline+'</article>';
   }).join(''):'<div class="empty">'+(selectedVenue?'選択した競艇場の予想はありません。':'表示できる予想はありません。')+'</div>';
   status.textContent=date+'｜初回予想 '+displayRows.length+' / '+totalRows+'レースを表示中'+(selectedVenue?'／'+escapeHtml(venues.find(name=>String(venueCodes[name])===selectedVenue)||'選択場'):'／全場')+'／'+(sortMode==='cutoff'?'締切時間が近い順':'場ごと')+scheduleNote+resultSyncMessage;
+  // 展示データが公開済みのレースは、カードを開かなくても自動で展示後予想を保存する。
+  if(date===localDate())Promise.resolve().then(()=>autoCapturePostExhibitionForDate(date,schedulePayload));
  }catch(e){status.textContent='保存済み予想を読み込めません：'+(e?.message||String(e));box.innerHTML='';}
 }
 
 let inlinePostExhibitionBusy=false;
-async function togglePostExhibitionInline(article){
+let postExhibitionAutoBusy=false;
+async function autoCapturePostExhibitionForDate(date,schedulePayload){
+ if(postExhibitionAutoBusy||inlinePostExhibitionBusy||!cloudClient||!cloudUser||date!==localDate())return;
+ const box=$('mainPredictionRaceCards');
+ if(!box)return;
+ const targets=Array.from(box.querySelectorAll('article[data-open-post-exhibition]')).filter(article=>{
+  const venueCode=Number(article.dataset.openPostExhibition),raceNo=Number(article.dataset.raceNo);
+  const race=schedulePayload?.programs?.stadiums?.[String(venueCode)]?.races?.[String(raceNo)];
+  const racers=race?.preview?.racers||{};
+  return Array.from({length:6},(_,i)=>Number(racers[String(i+1)]?.exhibition_time)).every(v=>Number.isFinite(v)&&v>0);
+ });
+ if(!targets.length)return;
+ postExhibitionAutoBusy=true;
+ let saved=0,skipped=0,failed=0;
+ try{
+  const {data:existingRows,error}=await cloudClient.from('race_prediction_trials')
+   .select('venue_code,race_no').eq('user_id',cloudUser.id).eq('race_date',date)
+   .eq('engine_version','standard_post_exhibition_v1');
+  if(error)throw error;
+  const existing=new Set((existingRows||[]).map(x=>String(x.venue_code)+'-'+String(x.race_no)));
+  for(const article of targets){
+   const venueCode=Number(article.dataset.openPostExhibition),raceNo=Number(article.dataset.raceNo);
+   const key=String(venueCode)+'-'+String(raceNo);
+   if(existing.has(key)){skipped++;continue;}
+   const panel=article.querySelector('[data-post-ex-inline]');
+   if(!panel){failed++;continue;}
+   try{
+    await togglePostExhibitionInline(article,{auto:true,payload:schedulePayload});
+    const {data:check,error:checkError}=await cloudClient.from('race_prediction_trials').select('id')
+     .eq('user_id',cloudUser.id).eq('race_date',date).eq('venue_code',venueCode).eq('race_no',raceNo)
+     .eq('engine_version','standard_post_exhibition_v1').limit(1);
+    if(checkError)throw checkError;
+    if(check?.length){existing.add(key);saved++;}else failed++;
+   }catch(captureError){failed++;console.warn('展示後予想の自動保存に失敗:',key,captureError);}
+  }
+  if(saved){
+   await loadMainPredictionCumulative();
+   const status=$('mainPredictionRaceListStatus');
+   if(status)status.textContent+='／展示後予想を自動保存 '+saved+'レース';
+  }
+  if(failed)console.warn('展示後予想の自動保存：失敗 '+failed+'レース');
+ }catch(autoError){console.warn('展示後予想の自動抽出に失敗:',autoError);}
+ finally{postExhibitionAutoBusy=false;}
+}
+async function togglePostExhibitionInline(article,options={}){
  if(!article)return;
+ const auto=options.auto===true;
  const panel=article.querySelector('[data-post-ex-inline]');
  if(!panel)return;
- const opening=panel.classList.contains('hidden');
- if(!opening){panel.classList.add('hidden');article.setAttribute('aria-expanded','false');return;}
- panel.classList.remove('hidden');article.setAttribute('aria-expanded','true');
- // レース終了後の確定結果・締切時オッズも再取得するため、開くたびに更新する。
+ if(!auto){
+  const opening=panel.classList.contains('hidden');
+  if(!opening){panel.classList.add('hidden');article.setAttribute('aria-expanded','false');return;}
+  panel.classList.remove('hidden');article.setAttribute('aria-expanded','true');
+ }
+ // 自動処理時は画面を開かず、バックグラウンドで保存する。
  panel.dataset.loaded='false';
- if(inlinePostExhibitionBusy){panel.innerHTML='<p class="small muted">別のレースの展示後予想を処理中です。完了してからもう一度タップしてください。</p>';return;}
+ if(inlinePostExhibitionBusy){if(!auto)panel.innerHTML='<p class="small muted">別のレースの展示後予想を処理中です。完了してからもう一度タップしてください。</p>';return;}
  inlinePostExhibitionBusy=true;
- panel.innerHTML='<p class="small muted">展示後のデータを読み込み、6艇を再評価しています…</p>';
+ if(!auto)panel.innerHTML='<p class="small muted">展示後のデータを読み込み、6艇を再評価しています…</p>';
  try{
   const date=$('homeDate')?.value||localDate(),venueCode=Number(article.dataset.openPostExhibition),raceNo=Number(article.dataset.raceNo);
   const venue=venues.find(name=>Number(venueCodes[name])===venueCode);
   if(!venue||!Number.isInteger(raceNo)||raceNo<1||raceNo>12)throw new Error('競艇場またはレース番号を特定できません。');
   const compact=date.replaceAll('-',''),url='https://boatraceopenapi.github.io/api/v1/'+date.slice(0,4)+'/'+compact+'.json';
-  const response=await fetch(url,{cache:'no-store'});
-  if(!response.ok)throw new Error('開催・展示データを取得できません（HTTP '+response.status+'）。');
-  const payload=await response.json(),race=payload?.programs?.stadiums?.[String(venueCode)]?.races?.[String(raceNo)];
+  let payload=options.payload||null;
+  if(!payload){
+   const response=await fetch(url,{cache:'no-store'});
+   if(!response.ok)throw new Error('開催・展示データを取得できません（HTTP '+response.status+'）。');
+   payload=await response.json();
+  }
+  const race=payload?.programs?.stadiums?.[String(venueCode)]?.races?.[String(raceNo)];
   if(!race)throw new Error(venue+' '+raceNo+'Rのデータが見つかりません。');
   const preview=race.preview||{},previewRacers=preview.racers||{};
   const exhibition=Array.from({length:6},(_,i)=>Number(previewRacers[String(i+1)]?.exhibition_time));
@@ -3087,7 +3140,8 @@ async function togglePostExhibitionInline(article){
   }catch(oddsError){oddsBox.innerHTML='<h4 style="margin:0 0 8px;color:#67e8f9">買い目別オッズ・合成オッズ</h4><p class="small muted">オッズ取得エラー：'+escapeHtml(oddsError?.message||String(oddsError))+'</p>';}
   panel.dataset.loaded='true';
  }catch(error){
-  panel.innerHTML='<p class="small" style="color:#fbbf24">展示後の再評価を表示できませんでした：'+escapeHtml(error?.message||String(error))+'</p><button type="button" data-post-ex-retry style="margin-top:8px;padding:8px 12px;border-radius:8px">もう一度読み込む</button>';
+  if(auto){console.warn('展示後予想の自動保存に失敗:',error);panel.dataset.loaded='error';}
+  else panel.innerHTML='<p class="small" style="color:#fbbf24">展示後の再評価を表示できませんでした：'+escapeHtml(error?.message||String(error))+'</p><button type="button" data-post-ex-retry style="margin-top:8px;padding:8px 12px;border-radius:8px">もう一度読み込む</button>';
  }finally{inlinePostExhibitionBusy=false;}
 }
 $('mainPredictionRaceCards')?.addEventListener('click',event=>{
@@ -3964,7 +4018,7 @@ setInterval(()=>{
  if((!onMain&&!onHole)||todayTestAutoRefreshBusy||!cloudClient||!cloudUser)return;
  todayTestAutoRefreshBusy=true;
  const tasks=[];
- if(onMain)tasks.push(loadMainPredictionCumulative(),loadAutoPredictionQueue());
+ if(onMain)tasks.push(loadMainPredictionCumulative(),loadAutoPredictionQueue(),loadMainPredictionRaceCards());
  if(onHole)tasks.push(loadRacePatternTrials());
  Promise.all(tasks).finally(()=>{todayTestAutoRefreshBusy=false;});
 },60000);
