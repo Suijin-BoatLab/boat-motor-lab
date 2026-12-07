@@ -2996,11 +2996,15 @@ async function loadMainPredictionRaceCards(){
   const totalRows=rows.length;
   const displayRows=selectedVenue?rows.filter(x=>String(x.venue_code)===selectedVenue):rows;
   const sortMode=$('mainPredictionSort')?.value||'cutoff';
+  // 未確定レースを先頭、結果確定・中止レースを後方へ分けたうえで、
+  // 各グループ内は締切時刻順（「場ごと」選択時は競艇場ごと）に並べる。
+  const isFinalResult=row=>row.result_status==='checked'||row.result_status==='cancelled';
   displayRows.sort((a,b)=>{
+   const finalDiff=Number(isFinalResult(a))-Number(isFinalResult(b));
    const venueDiff=Number(a.venue_code)-Number(b.venue_code);
-   if(sortMode==='venue')return venueDiff||Number(a.race_no)-Number(b.race_no);
    const at=cutoffFor(a)?.getTime()??Infinity,bt=cutoffFor(b)?.getTime()??Infinity;
-   return at-bt||venueDiff||Number(a.race_no)-Number(b.race_no);
+   if(sortMode==='venue')return venueDiff||finalDiff||at-bt||Number(a.race_no)-Number(b.race_no);
+   return finalDiff||at-bt||venueDiff||Number(a.race_no)-Number(b.race_no);
   });
   const esc=v=>escapeHtml(String(v??''));
   box.innerHTML=displayRows.length?displayRows.map(x=>{
