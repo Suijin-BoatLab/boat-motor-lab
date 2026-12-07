@@ -1928,7 +1928,13 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
  <div class="panel" id="premiumTargetRacesPanel" style="margin-bottom:16px;border-color:rgba(212,177,93,.65);box-shadow:0 0 14px rgba(212,177,93,.08)">
   <div class="racecard-heading"><div><h2 style="color:#f2d995">♛ 特別会員限定｜全国の狙い目レース</h2><div class="racecard-meta">全国24場から条件に合う候補レースを抽出します。</div></div></div>
   <div class="racecard-toolbar"><button class="btn secondary" id="targetsBack">← ホームへ戻る</button><span class="muted small" id="targetsDateLabel"></span></div>
-  <div class="panel">
+  <div class="panel" id="specialTrainingStatsPanel" style="border-color:#a66ad8">
+<h2 style="color:#d5a2ff">予想トレーニング｜マイ成績</h2>
+<div class="actions"><label>対象日 <input id="specialStatsDate" type="date"></label><button class="btn secondary" id="specialStatsRefresh" type="button">成績を更新</button></div>
+<p class="small muted" id="specialStatsStatus" aria-live="polite">ログイン後に集計できます。</p>
+<div id="specialStatsTables"></div>
+</div>
+<div class="panel">
    <div class="racecard-heading"><div><h2>候補レース一覧</h2><div class="racecard-meta">1号艇の逃げ率50％以下 ＋ 2〜6号艇の差し・まくり・まくり差し率のいずれか20％以上</div></div><button class="btn secondary" id="refreshTargets">候補を更新</button></div>
    <p class="small muted" id="targetsStatus" aria-live="polite">開催情報を読み込んでいます。</p>
    <div id="targetsList"></div>
@@ -4206,7 +4212,35 @@ setInterval(()=>{
  if(onHole)tasks.push(loadRacePatternTrials());
  Promise.all(tasks).finally(()=>{todayTestAutoRefreshBusy=false;});
 },60000);
-function showTab(tab){if(tab==='targets')tab='prediction';document.querySelectorAll('main section').forEach(s=>s.classList.toggle('hidden',s.id!==tab));const navTab=(tab==='racecards'?'home':tab==='racePredictionWorkspace'?'prediction':tab);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===navTab));const nav=document.querySelector('header nav'),activeNav=nav?.querySelector('button[data-tab="'+navTab+'"]');if(nav&&activeNav){const targetLeft=Math.max(0,activeNav.offsetLeft-(nav.clientWidth-activeNav.offsetWidth)/2);nav.scrollTo({left:targetLeft,behavior:'smooth'});}if(tab==='history'){renderHistory();loadAutoPredictionHistory();}if(tab==='fHistory')renderFHistory();if(tab==='shobugake')renderShobugake();if(tab==='backtest'){loadBacktestRuns();if(typeof renderTargetRaces==='function')renderTargetRaces();}if(tab==='shadowCompare'){loadShadowComparison();const dailyDate=$('dailyVenueRecoveryDate');if(dailyDate&&!dailyDate.value)dailyDate.value=localDate();loadDailyVenueRecovery();}if(tab==='todayTest'){loadRacePatternTrials();}if(tab==='mainPrediction'){loadMainPredictionCumulative();loadAutoPredictionQueue();loadMainPredictionRaceCards();}if(tab==='backup')loadRacerMaster();if(tab==='prediction'){renderTargetRaces();if($('methodTrialDate')&&!$('methodTrialDate').value)$('methodTrialDate').value=$('homeDate')?.value||localDate();loadPredictionMethodTrials();}if(tab==='analysis'){renderAnalysis();loadHistoricalMotorHistory();}if(tab==='backup'){$('backupCount').textContent=races.length+'レース';updateBackupStatus();const notice=$('storageRecoveryNotice');if(notice)notice.classList.toggle('hidden',!startupStorageIssue);}saveAppViewState({tab,venue:homeVenue,race:homeRace,date:$('homeDate')?.value||localDate()});window.scrollTo(0,0)}
+
+let specialStatsRequest=0;
+async function loadSpecialTrainingStats(){
+ const seq=++specialStatsRequest, box=document.getElementById('specialStatsTables'), status=document.getElementById('specialStatsStatus'), date=document.getElementById('specialStatsDate');
+ if(!box||!status||!date)return;
+ box.replaceChildren();
+ if(!date.value)date.value=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Tokyo'});
+ if(!cloudUser||!cloudClient){status.textContent='ログイン後に集計できます。';return;}
+ const uid=cloudUser.id;
+ status.textContent='個人の成績を集計中…';
+ try{
+ const {data,error}=await cloudClient.rpc('suijin_training_summary',{p_date:date.value});
+ if(seq!==specialStatsRequest||cloudUser?.id!==uid)return;
+ if(error)throw error;
+ const rows=[['対象レース数','races','R'],['結果確定数','settled','R'],['的中レース数','hits','R'],['合計買い目数','points','点'],['的中率','hit_rate','%'],['仮想投資額','investment','円'],['仮想払戻額','payout','円'],['回収率','roi','%'],['平均一致率','match_rate','%'],['平均カバー率','coverage','%']];
+ const fmt=(x,unit)=>x==null?'—':Number(x).toLocaleString('ja-JP',{maximumFractionDigits:1})+unit;
+ for(const [period,label] of [['daily','日別成績'],['total','通算成績']]){
+ const section=document.createElement('div');section.style.marginTop='16px';
+ const stages=['mine','initial','post'].map(stage=>data.find(r=>r.period===period&&r.stage===stage)||{});
+ section.innerHTML='<h3>'+label+'</h3><div class="tablewrap" style="overflow-x:auto"><table style="width:100%;font-size: .82rem;white-space:nowrap"><thead><tr><th>集計項目</th><th>マイ予想</th><th>初回予想</th><th>展示後予想</th></tr></thead><tbody>'+rows.map(([label,key,unit])=>'<tr><th>'+label+'</th>'+stages.map(r=>'<td>'+fmt(r[key],unit)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+ box.append(section);
+ }
+ status.textContent='本人の確定済み予想のみ集計。事前購入済みレースは除外。自動予想は結果確定後のみ集計。仮想金額は結果確定分を1点100円として計算（実際の決済なし）。平均一致率・カバー率は照合可能なレースの平均です。';
+ }catch(e){if(seq===specialStatsRequest&&cloudUser?.id===uid)status.textContent=String(e.message||e).includes('特別会員専用')?'特別会員・管理者専用の成績です。':'成績を取得できません。更新してください。';}
+}
+document.getElementById('specialStatsRefresh').addEventListener('click',loadSpecialTrainingStats);
+document.getElementById('specialStatsDate').addEventListener('change',loadSpecialTrainingStats);
+
+function showTab(tab){if(tab==='targets')tab='prediction';document.querySelectorAll('main section').forEach(s=>s.classList.toggle('hidden',s.id!==tab));const navTab=(tab==='racecards'?'home':tab==='racePredictionWorkspace'?'prediction':tab);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===navTab));const nav=document.querySelector('header nav'),activeNav=nav?.querySelector('button[data-tab="'+navTab+'"]');if(nav&&activeNav){const targetLeft=Math.max(0,activeNav.offsetLeft-(nav.clientWidth-activeNav.offsetWidth)/2);nav.scrollTo({left:targetLeft,behavior:'smooth'});}if(tab==='history'){renderHistory();loadAutoPredictionHistory();}if(tab==='fHistory')renderFHistory();if(tab==='shobugake')renderShobugake();if(tab==='backtest'){loadSpecialTrainingStats();loadBacktestRuns();if(typeof renderTargetRaces==='function')renderTargetRaces();}if(tab==='shadowCompare'){loadShadowComparison();const dailyDate=$('dailyVenueRecoveryDate');if(dailyDate&&!dailyDate.value)dailyDate.value=localDate();loadDailyVenueRecovery();}if(tab==='todayTest'){loadRacePatternTrials();}if(tab==='mainPrediction'){loadMainPredictionCumulative();loadAutoPredictionQueue();loadMainPredictionRaceCards();}if(tab==='backup')loadRacerMaster();if(tab==='prediction'){renderTargetRaces();if($('methodTrialDate')&&!$('methodTrialDate').value)$('methodTrialDate').value=$('homeDate')?.value||localDate();loadPredictionMethodTrials();}if(tab==='analysis'){renderAnalysis();loadHistoricalMotorHistory();}if(tab==='backup'){$('backupCount').textContent=races.length+'レース';updateBackupStatus();const notice=$('storageRecoveryNotice');if(notice)notice.classList.toggle('hidden',!startupStorageIssue);}saveAppViewState({tab,venue:homeVenue,race:homeRace,date:$('homeDate')?.value||localDate()});window.scrollTo(0,0)}
 async function loadShadowComparison(){
  const status=$('shadowStatus'),overall=$('shadowOverall'),venueBox=$('shadowVenueTable'),dailyBox=$('shadowDailyTable');
  if(!status||!overall||!venueBox||!dailyBox)return;
@@ -5454,7 +5488,7 @@ async function cloudInit(){
  cloudUser=session?.user||null;cloudRenderAuth();
  if(cloudUser){await cloudSync();await loadOriginalExhibitionVenueStatus();await loadSuijinTodayHighPayoutTop3();await loadSuijinUpcomingRaces();}
  cloudClient.auth.onAuthStateChange((_event,sessionNow)=>{
-  cloudUser=sessionNow?.user||null;cloudRenderAuth();
+  cloudUser=sessionNow?.user||null;cloudRenderAuth();if(document.getElementById('specialStatsTables')){document.getElementById('specialStatsTables').replaceChildren();if(!document.getElementById('backtest').classList.contains('hidden'))loadSpecialTrainingStats();}
   if(cloudUser)setTimeout(()=>{cloudSync();loadOriginalExhibitionVenueStatus();loadSuijinTodayHighPayoutTop3();if(!$('analysis').classList.contains('hidden'))loadHistoricalMotorHistory()},0);
   else cloudStatus('ログアウトしました。端末内の記録と自動バックアップは残っています。');
  });
