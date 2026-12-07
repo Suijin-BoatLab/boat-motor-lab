@@ -12,7 +12,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: boat-motor-lab-development-preview
+  group: boat-motor-lab-development-preview-v2
   cancel-in-progress: true
 
 jobs:
