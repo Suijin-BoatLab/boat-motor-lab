@@ -40,8 +40,11 @@ jobs:
       - name: Upload site with development preview
         uses: actions/upload-pages-artifact@v3
         with:
+          name: ${upload.slice("name: ".length)}
           path: site
 
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          ${deploy}
