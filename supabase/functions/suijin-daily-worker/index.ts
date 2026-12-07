@@ -211,28 +211,7 @@ Deno.serve(async(req:Request)=>{
      }
     }
     if(methodRows.length){const {error:methodError}=await admin.from("prediction_method_trials").upsert(methodRows,{onConflict:"user_id,race_date,venue_code,race_no,method_key",ignoreDuplicates:true});if(methodError)throw methodError;}
-    // 保存済み初回評価から、既存の2種類のレースパターンを独立抽出する（既存スナップショットは上書きしない）。
-    const ranked=[...rankings].sort((a,b)=>Number(b.score)-Number(a.score)||Number(a.lane)-Number(b.lane));
-    const patternRows:any[]=[];
-    const make45=(pair:number[],thirdLane:number)=>{const out:string[]=[];for(const a of pair)for(const b of pair)if(a!==b)for(let c=1;c<=6;c++)if(c!==a&&c!==b)out.push(""+a+b+c);for(const a of pair)for(const b of pair)if(a!==b)out.push(""+thirdLane+a+b);return [...new Set(out)];};
-    if(ranked.length>=6&&ranked[0].lane===4&&ranked[1].lane===5&&ranked[2].lane===3){
-     patternRows.push({user_id:job.user_id,race_date:date,venue_code:job.venue_code,venue_name:job.venue_name||venueNames[Number(job.venue_code)],race_no:job.race_no,pattern_type:"45_attack",pattern_snapshot:{boat_rankings:ranked,score_gap:Number(ranked[0].score)-Number(ranked[1].score),rule:"総合評価1位=4号艇、2位=5号艇、3位=3号艇。機力評価・モーター傾向を含む抽出時スナップショット。"},test_bets:make45([4,5],3),unit_stake_yen:100,investment_yen:1000});
-    }
-    const oneFour=ranked.filter(x=>x.lane===1||x.lane===4).sort((a,b)=>Number(b.score)-Number(a.score));
-    if(ranked.length>=2&&oneFour.length===2&&ranked[0].lane!==ranked[1].lane&&ranked[0].lane===oneFour[0].lane&&ranked[1].lane===oneFour[1].lane&&Math.abs(Number(oneFour[0].score)-Number(oneFour[1].score))<=5){
-     const byLane=new Map(ranked.map(x=>[Number(x.lane),x]));
-     const rating=(lane:number)=>{const b:any=byLane.get(lane)||{},overall=Number(b.score),motor=Number(b.motor_score),trend=String(b.motor_trend||"");return (Number.isFinite(overall)?overall:0)*.55+(Number.isFinite(motor)?motor:0)*.40+(trend==="上向き"?5:trend==="下向き"?-5:0);};
-     const r2=rating(2),r3=rating(3),preferred=r2>=r3?2:3,other=preferred===2?3:2;
-     const outside=[1,4,5,6].sort((a,b)=>rating(b)-rating(a)||a-b),six:string[]=[];
-     for(const third of outside.slice(0,2))six.push(""+preferred+other+third);
-     for(const second of outside.slice(0,2))six.push(""+preferred+second+other);
-     for(const third of outside.slice(0,2))six.push(""+other+preferred+third);
-     const hybrid=[...new Set(six)].slice(0,6),fixed45:string[]=[];
-     for(const a of [4,5])for(const b of [4,5])if(a!==b)for(let c=1;c<=6;c++)if(c!==a&&c!==b)fixed45.push(""+a+b+c);
-     const combined=[...new Set([...fixed45,...hybrid])];
-     patternRows.push({user_id:job.user_id,race_date:date,venue_code:job.venue_code,venue_name:job.venue_name||venueNames[Number(job.venue_code)],race_no:job.race_no,pattern_type:"1_4_close",pattern_snapshot:{boat_rankings:ranked,score_gap:Math.abs(Number(oneFour[0].score)-Number(oneFour[1].score)),rule:"総合評価上位2艇が1号艇・4号艇で、評価差5点以内。機力評価・モーター傾向を含む抽出時スナップショット。",hybrid_strategy:"45-45-全8点＋2/3号艇のレース別評価6点",inside_evaluation:{bets:hybrid,preferred,other,score2:Number(r2.toFixed(2)),score3:Number(r3.toFixed(2)),outside_order:outside,reason:"総合評価55%＋モーター評価40%＋機力傾向補正（上向き+5／下向き-5）で2・3号艇を比較。"}},test_bets:combined,unit_stake_yen:100,investment_yen:combined.length*100});
-    }
-    if(patternRows.length){const {error:patternError}=await admin.from("race_pattern_trials").upsert(patternRows,{onConflict:"user_id,race_date,venue_code,race_no,pattern_type",ignoreDuplicates:true});if(patternError)throw patternError;}
+    // 独立狙い目パターンは全本線キュー完了後にDBの定期処理が保存する。
     await admin.from("auto_prediction_jobs").update({status:"completed",locked_by:verifyMode?verifyMarker:"suijin-daily-worker",forecast_snapshot:verifyMode?undefined:{engine_version:"standard_v1",race_prediction_trial_id:savedId,bet_combinations:bets},bet_combinations:verifyMode?undefined:bets,unit_stake_yen:verifyMode?undefined:100,generated_at:verifyMode?undefined:now,completed_at:verifyMode?undefined:now,last_error:null,updated_at:now}).eq("id",job.id);
     results.push({venue:job.venue_name,race:job.race_no,status:"completed",bets:bets.length});
    }catch(e){
