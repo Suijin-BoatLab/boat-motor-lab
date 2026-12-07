@@ -1627,7 +1627,12 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
 <style id="suijin-special-member-neon">
 #racecards button.suijin-special-member-tab{grid-column:1/-1;flex:0 0 100%;width:100%;box-sizing:border-box;border:2px solid #d18aff!important;color:#e5b5ff!important;background:#261635!important;box-shadow:0 0 12px #ba53ff99,inset 0 0 10px #ba53ff33!important;border-radius:999px;}
 </style>
-</head>
+<style id="suijin-training-hold-style">
+#racecards #racecardList>article .venue-race-menu button.suijin-special-member-tab{border:2px solid #d18aff!important;color:#e5b5ff!important;background:#261635!important;box-shadow:0 0 12px #ba53ff99,inset 0 0 10px #ba53ff33!important;}
+#racecards #racecardList .suijin-training-lane{flex:1;min-width:0;padding:7px 1px;background:var(--lane-bg)!important;color:var(--lane-fg)!important;border:1px solid #64748b!important;outline:none!important;}
+#racecards #racecardList .suijin-training-lane[aria-pressed="true"]{outline:3px solid #d18aff!important;outline-offset:-2px!important;}
+#racecards #racecardList .suijin-training-hold{width:100%;margin:8px 0;background:#47285e!important;color:#ebc8ff!important;border:1px solid #cb83ff!important;}
+</style></head>
 <body>
 <header><div class="brand">BOAT <span>MOTOR</span> LAB</div><div class="sub">MOTOR PERFORMANCE & RACE HISTORY</div><nav><button class="active" data-tab="home">🚩<br>開催一覧</button><button data-tab="prediction">🎯<br>予想</button><button data-tab="mainPrediction">🎯<br>本線予想</button><button data-tab="todayTest">🧪<br>穴検証</button><button data-tab="shadowCompare">📈<br>方式別検証</button><button data-tab="memberOnly">🔒<br>メンバー専用</button><button data-tab="entry">✍️<br>データ入力</button><button data-tab="analysis">📊<br>機力分析</button><button data-tab="history">🗂️<br>記録一覧</button><button data-tab="fHistory">🚩<br>F情報</button><button data-tab="backtest">🎯<br>検証</button><button data-tab="suijinAdmin" id="suijinAdminNav" class="hidden">👥<br>会員管理</button><button data-tab="backup">☁️<br>保存・設定</button></nav></header>
 <main>
@@ -5029,13 +5034,20 @@ async function renderSpecialTraining(date,venue,n,p,race){
  if(!access.admin&&!access.special){el('p','管理者から指定された特別会員のみ利用できます。',p);return;}
  if(access.admin){el('p','管理者プレビュー｜ポイント消費なし',p);button('特別会員の指定・解除',p,async()=>{try{const rows=await rpc('members');const area=el('div','',p);for(const m of rows){const line=el('p',m.name+' ',area);button(m.special?'解除':'指定',line,async()=>{try{await rpc(m.special?'revoke':'grant',[],m.id);await renderSpecialTraining(date,venue,n,p,race);}catch(e){fail(e);}});}if(!rows.length)el('p','対象会員なし',area);}catch(e){fail(e);}});}
  const data=await rpc('read');if(data.excluded)el('p','先に自動予想を購入したため、成績集計対象外です。',p);
- const chosen=[new Set(),new Set(),new Set()];for(const bet of data.bets||[])bet.split('-').forEach((x,i)=>chosen[i].add(Number(x)));
- let exact=[...(data.bets||[])];const compose=()=>{const arr=[];for(const a of chosen[0])for(const b of chosen[1])for(const c of chosen[2])if(a!==b&&a!==c&&b!==c)arr.push([a,b,c].join('-'));return arr.sort();};
- const preview=el('p',exact.length+'点：'+exact.join(' / '),p);
+ const chosen=[new Set(),new Set(),new Set()];
+ const compose=()=>{const arr=[];for(const a of chosen[0])for(const b of chosen[1])for(const c of chosen[2])if(a!==b&&a!==c&&b!==c)arr.push([a,b,c].join('-'));return arr.sort();};
+ const held=(data.bets||[]).length?[{label:'保存済みの買い目',bets:[...new Set(data.bets)]}]:[];
+ const total=()=>[...new Set([...held.flatMap(g=>g.bets),...compose()])].sort();
  const cutoff=raceCutoffDate(race,date);const editable=!data.confirmed&&!data.settled&&cutoff&&Date.now()<cutoff.getTime();
- if(editable){const colors=['#fff','#222','#d32f2f','#1976d2','#f5d52b','#269553'];for(let i=0;i<3;i++){const row=el('div','',p);row.style.cssText='display:flex;gap:4px;align-items:center;margin:7px 0';el('span',(i+1)+'着',row);for(let k=1;k<=6;k++){const b=button(String(k),row,()=>{chosen[i].has(k)?chosen[i].delete(k):chosen[i].add(k);paint();exact=compose();preview.textContent=exact.length+'点：'+exact.join(' / ');});b.style.cssText='flex:1;min-width:0;padding:7px 1px;background:'+colors[k-1]+';color:'+(k===1||k===5?'#111':'#fff');const paint=()=>{b.style.outline=chosen[i].has(k)?'2px solid #d18aff':'none';b.setAttribute('aria-pressed',String(chosen[i].has(k)));};paint();}}
- const actions=el('div','',p);for(const [label,action] of [['仮予想を保存','save'],['確定して照合','confirm']])button(label,actions,async()=>{if(!exact.length){fail(new Error('買い目を選択してください'));return;}if(action==='confirm'&&!window.confirm('確定後は変更できません。確定しますか？'))return;try{await rpc(action,exact);await renderSpecialTraining(date,venue,n,p,race);}catch(e){fail(e);}});
+ const list=el('div','',p),preview=el('p','',p),current=el('p','',p),paints=[];
+ const label=()=>chosen.map(x=>[...x].sort().join('')).join('-');
+ let busy=false;
+ const redraw=()=>{list.replaceChildren();for(let i=0;i<held.length;i++){const g=held[i],line=el('div','',list);line.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px;border:1px solid #9560bd;border-radius:8px;margin:6px 0';el('span',g.label+'（'+g.bets.length+'点）',line);if(editable)button('削除',line,()=>{if(busy)return;held.splice(i,1);redraw();});}const exact=total();preview.textContent='マイ予想 合計 '+exact.length+'点'+(exact.length?'：'+exact.join(' / '):'');current.textContent=editable?'入力中：'+(compose().length?label()+'（'+compose().length+'点）':'0点'):'';paints.forEach(fn=>fn());};
+ if(editable){const colors=['#fff','#222','#d32f2f','#1976d2','#f5d52b','#269553'];for(let i=0;i<3;i++){const row=el('div','',p);row.style.cssText='display:flex;gap:4px;align-items:center;margin:7px 0';el('span',(i+1)+'着',row);for(let k=1;k<=6;k++){const b=button(String(k),row,()=>{if(busy)return;chosen[i].has(k)?chosen[i].delete(k):chosen[i].add(k);redraw();});b.classList.add('suijin-training-lane');b.style.setProperty('--lane-bg',colors[k-1]);b.style.setProperty('--lane-fg',k===1||k===5?'#111':'#fff');const paint=()=>{b.setAttribute('aria-pressed',String(chosen[i].has(k)));};paints.push(paint);}}
+ const hold=button('＋ 買い目をホールド',p,()=>{if(busy)return;const bets=compose();if(!bets.length){fail(new Error('買い目を選択してください'));return;}held.push({label:label(),bets});chosen.forEach(set=>set.clear());redraw();});hold.classList.add('suijin-training-hold');
+ const actions=el('div','',p);for(const [label,action] of [['仮予想を保存','save'],['確定して照合','confirm']])button(label,actions,async()=>{if(busy)return;const exact=total();if(!exact.length){fail(new Error('買い目を選択してください'));return;}if(Date.now()>=cutoff.getTime()){fail(new Error('締切時刻を過ぎました'));return;}if(action==='confirm'&&!window.confirm('確定後は変更できません。確定しますか？'))return;busy=true;try{await rpc(action,exact);await renderSpecialTraining(date,venue,n,p,race);}catch(e){fail(e);}finally{busy=false;}});
  }else el('p',data.confirmed?'確定済み｜変更不可':'受付終了または締切時刻未取得',p);
+ redraw();
  if(data.confirmed){for(const [key,label] of [['initial','初回予想'],['post','展示後予想']]){const v=data.comparisons?.[key];el('h4',label,p);if(!v){el('p','自動予想の保存待ち',p);continue;}el('p','一致率 '+v.match_rate+'% ／ カバー率 '+v.coverage+'%（'+v.matched+'点一致／自分 '+v.mine+'点・自動 '+v.auto+'点）',p);el('p',v.bets?'自動予想：'+v.bets.join(' / '):'自動予想の買い目は非公開。結果確定後に閲覧できます。',p);}}
  const st=data.stats||{};el('h4','日別・通算成績',p);el('p','当日：'+(st.daily||0)+'R／結果 '+(st.daily_settled||0)+'R／的中 '+(st.daily_hits||0)+'R',p);el('p','通算：'+(st.total||0)+'R／結果 '+(st.total_settled||0)+'R／的中 '+(st.total_hits||0)+'R',p);
  button('再読み込み',p,()=>renderSpecialTraining(date,venue,n,p,race));
