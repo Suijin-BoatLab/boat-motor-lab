@@ -86,6 +86,19 @@ Deno.serve(async(req:Request)=>{
   if(allError)throw allError;
   const races=all||[];
   if(!races.length)return reply({success:true,date,total:0,scanned:0,candidates:0,message:"当日の初回予想はまだありません"});
+  const resultByRace=new Map<string,any>();
+  try{
+   const compact=date.replaceAll("-","");
+   const response=await fetch("https://boatraceopenapi.github.io/api/v1/"+date.slice(0,4)+"/"+compact+".json",{signal:AbortSignal.timeout(12000)});
+   if(response.ok){
+    const official=await response.json(),stadiums=official?.programs?.stadiums||{};
+    for(const [venue,stadium] of Object.entries(stadiums) as any){
+     for(const [raceNo,race] of Object.entries((stadium as any)?.races||{}) as any){
+      if((race as any)?.result)resultByRace.set(Number(venue)+"|"+Number(raceNo),(race as any).result);
+     }
+    }
+   }
+  }catch(e){console.warn("official race result fetch skipped",e);}
   const batchSize=48,offset=(Math.floor(Date.now()/300000)*batchSize)%races.length;
   const selected=[...races.slice(offset,offset+batchSize),...races.slice(0,Math.max(0,offset+batchSize-races.length))];
   const grouped=new Map<string,any[]>();
@@ -137,12 +150,12 @@ Deno.serve(async(req:Request)=>{
     const raw=rawByRace.get(Number(race.venue_code)+"|"+Number(race.race_no))||[];
     if(raw.length<6)continue;
     const boats=raw.map((b:any)=>{
-     const lane=Number(b.lane),name=String(b.name||b.racer_name||"").trim(),today:any=todayByName.get(name)||{},hist=historyByName.get(name)||{},ex:any=exByKey.get(Number(race.venue_code)+"|"+Number(race.race_no)+"|"+lane)||{},source=ex.source_data?.racer||{};
+     const lane=Number(b.lane),name=String(b.name||b.racer_name||"").trim(),today:any=todayByName.get(name)||{},officialResult:any=resultByRace.get(Number(race.venue_code)+"|"+Number(race.race_no))||{},resultRacer:any=officialResult.racers?.[String(lane)]||{},hist=historyByName.get(name)||{},ex:any=exByKey.get(Number(race.venue_code)+"|"+Number(race.race_no)+"|"+lane)||{},source=ex.source_data?.racer||{},previewSource=ex.source_data?.preview||{};
      const courseStats:any={};
      for(let course=1;course<=6;course++){const g=hist[course];if(!g)continue;const methods=g.methods||{},total=g.total||0,dominant=Object.entries(methods).sort((a:any,b:any)=>b[1]-a[1])[0]?.[0]||"";courseStats[course]={dominant_method:dominant,makuri_rate:total?(Number(methods["まくり"]||0)+Number(methods["まくり差し"]||0))/total*100:0,makuri_sashi_rate:total?Number(methods["まくり差し"]||0)/total*100:0,starts:total,method_counts:methods};}
      const breakdown=Array.isArray(b.score_breakdown)?b.score_breakdown:[],courseComp=breakdown.find((x:any)=>String(x.component||"").includes("コース適性")),rawInput=b.raw_inputs||{};
      const recent=recent10ByName.get(name)||[];
-     return {...b,lane,name,overallScore:Number(b.overallScore??b.score),motorScore:Number(b.motorScore??b.motor_score??rawInput.motor_score),averageSt:Number(b.averageSt??b.average_st??rawInput.start_st),recent10AvgSt:recent.length>=10?recent.reduce((a,v)=>a+v,0)/10:null,motor2Rate:Number(source.motor_top_2_percent??ex.source_data?.motor_top_2_percent),tilt:Number(source.tilt_adjustment??source.tilt??ex.source_data?.tilt_adjustment??ex.source_data?.tilt),courseFit:Number(b.courseFit??rawInput.course_fit_delta??courseComp?.score),attackProfile:{course:courseStats},exhibitionTime:ex.exhibition_time??b.exhibitionTime,exhibitionSt:ex.exhibition_st??b.exhibitionSt,straightTime:ex.straight_time??b.straightTime,turnTime:ex.turn_time??b.turnTime,lapTime:ex.lap_time??b.lapTime,halfLapTime:ex.half_lap_time??b.halfLapTime,actualSt:Number(today.actual_st),finishRank:Number(today.finish_rank),decisionMethod:String(today.decision_method||""),actualCourse:Number(today.actual_course??ex.actual_course)};
+     return {...b,lane,name,overallScore:Number(b.overallScore??b.score),motorScore:Number(b.motorScore??b.motor_score??rawInput.motor_score),averageSt:Number(b.averageSt??b.average_st??rawInput.start_st),recent10AvgSt:recent.length>=10?recent.reduce((a,v)=>a+v,0)/10:null,motor2Rate:Number(source.motor_top_2_percent??ex.source_data?.motor_top_2_percent),tilt:Number(source.tilt_adjustment??source.tilt??previewSource.tilt_adjustment??ex.source_data?.tilt_adjustment??ex.source_data?.tilt),courseFit:Number(b.courseFit??rawInput.course_fit_delta??courseComp?.score),attackProfile:{course:courseStats},exhibitionTime:ex.exhibition_time??b.exhibitionTime,exhibitionSt:ex.exhibition_st??b.exhibitionSt,straightTime:ex.straight_time??b.straightTime,turnTime:ex.turn_time??b.turnTime,lapTime:ex.lap_time??b.lapTime,halfLapTime:ex.half_lap_time??b.halfLapTime,actualSt:Number(today.actual_st??resultRacer.start_timing),finishRank:Number(today.finish_rank??resultRacer.place_number),decisionMethod:String(today.decision_method||officialResult.technique_number_source||""),actualCourse:Number(today.actual_course??resultRacer.course_number??ex.actual_course)};
     }).sort((a:any,b:any)=>a.lane-b.lane);
     if(boats.length!==6||boats.some((b:any)=>!Number.isInteger(b.lane)||b.lane<1||b.lane>6)||new Set(boats.map((b:any)=>b.lane)).size!==6){missingSix++;continue;}
     for(const def of defs){
