@@ -47,9 +47,9 @@ Deno.serve(async(req:Request)=>{
   const date=typeof body.date==="string"?body.date:new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tokyo"}).format(new Date());
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return reply({success:false,error:"日付形式が不正です"},400);
   const verifyMode=body.mode==="verify",verifyMarker="suijin-verified-"+date+"-"+Math.floor(Date.now()/300000);
-  const batch=Math.min(10,Math.max(1,Number(body.batch_size)||5));
+  const batch=Math.min(20,Math.max(1,Number(body.batch_size)||10));
   let jobsQuery=admin.from("auto_prediction_jobs").select("id,user_id,race_date,venue_code,venue_name,race_no,attempts,status").eq("race_date",date);
-  if(verifyMode)jobsQuery=jobsQuery.eq("status","completed").neq("locked_by",verifyMarker);
+  if(verifyMode)jobsQuery=jobsQuery.eq("status","completed").or("locked_by.is.null,locked_by.neq."+verifyMarker);
   else jobsQuery=jobsQuery.in("status",["queued","failed"]).lt("attempts",3).lte("available_at",new Date().toISOString());
   const {data:jobs,error:jobError}=verifyMode?await jobsQuery.order("updated_at",{ascending:true}).order("venue_code").order("race_no").limit(batch):await jobsQuery.order("venue_code").order("race_no").limit(batch);
   if(jobError)throw jobError;
