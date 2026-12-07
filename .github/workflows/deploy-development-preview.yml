@@ -1,0 +1,47 @@
+name: Deploy BOAT MOTOR LAB development preview
+
+on:
+  push:
+    branches:
+      - development
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: boat-motor-lab-development-preview
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}development/
+    steps:
+      - name: Checkout production site
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: site
+
+      - name: Checkout development app
+        uses: actions/checkout@v4
+        with:
+          ref: development
+          path: site/development
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload site with development preview
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
