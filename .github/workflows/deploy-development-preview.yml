@@ -40,11 +40,11 @@ jobs:
       - name: Upload site with development preview
         uses: actions/upload-pages-artifact@v3
         with:
-          name: ${upload.slice("name: ".length)}
+          name: github-pages-development-${{ github.run_id }}-${{ github.run_attempt }}
           path: site
 
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
         with:
-          ${deploy}
+          artifact_name: github-pages-development-${{ github.run_id }}-${{ github.run_attempt }}
