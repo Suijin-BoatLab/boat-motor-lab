@@ -5452,7 +5452,7 @@ $('cloudLogin').onclick=async()=>{
  try{
   const {error}=await cloudClient.auth.signInWithOtp({email,options:{emailRedirectTo:window.location.href.split('#')[0],shouldCreateUser:true}});
   if(error)throw error;
-  cloudStatus('認証リンクを送信しました。メールを開いてリンクをタップしてください。初めての方は認証完了後に会員登録され、500ポイントが付与されます。');
+  cloudStatus('認証リンクを送信しました。メールを開いてリンクをタップしてください。初めての方は認証完了後に会員登録され、1,000ポイントが付与されます。');
  }catch(err){cloudStatus('送信できませんでした：'+err.message)}
  finally{$('cloudLogin').disabled=false}
 };
