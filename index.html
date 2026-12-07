@@ -5015,6 +5015,33 @@ function openRacePredictionWorkspace(date,venue,raceNo,returnTab='racecards'){pr
  $('predictionOutput').innerHTML='';$('racePredictionWorkspaceTitle').textContent=venue+' '+n+'R｜予想組み立て';$('predictionStatus').textContent=venue+' '+n+'R のアプリ分析を開始します。';
  showTab('racePredictionWorkspace');loadUserPredictionForCurrentRace();$('runPrediction').click();
 }
+
+async function renderSpecialTraining(date,venue,n,p,race){
+ p.textContent='読み込み中…';
+ if(!cloudUser||!cloudClient){p.textContent='ログインしてください。';return;}
+ const params={p_date:date,p_venue:Number(venueCodes[venue]),p_race:n};
+ const rpc=async(action,bets=[],target=null)=>{const {data,error}=await cloudClient.rpc('suijin_training',{...params,p_action:action,p_bets:bets,p_target:target});if(error)throw error;return data;};
+ const el=(tag,txt,parent)=>{const x=document.createElement(tag);x.textContent=txt;if(parent)parent.append(x);return x;};
+ const button=(txt,parent,fn)=>{const x=el('button',txt,parent);x.type='button';x.className='btn';x.onclick=fn;return x;};
+ const fail=e=>{el('p','エラー：'+(e.message||e),p);};
+ try{
+ const access=await rpc('access');p.replaceChildren();el('h3','特別会員専用｜予想トレーニング',p);
+ if(!access.admin&&!access.special){el('p','管理者から指定された特別会員のみ利用できます。',p);return;}
+ if(access.admin){el('p','管理者プレビュー｜ポイント消費なし',p);button('特別会員の指定・解除',p,async()=>{try{const rows=await rpc('members');const area=el('div','',p);for(const m of rows){const line=el('p',m.name+' ',area);button(m.special?'解除':'指定',line,async()=>{try{await rpc(m.special?'revoke':'grant',[],m.id);await renderSpecialTraining(date,venue,n,p,race);}catch(e){fail(e);}});}if(!rows.length)el('p','対象会員なし',area);}catch(e){fail(e);}});}
+ const data=await rpc('read');if(data.excluded)el('p','先に自動予想を購入したため、成績集計対象外です。',p);
+ const chosen=[new Set(),new Set(),new Set()];for(const bet of data.bets||[])bet.split('-').forEach((x,i)=>chosen[i].add(Number(x)));
+ let exact=[...(data.bets||[])];const compose=()=>{const arr=[];for(const a of chosen[0])for(const b of chosen[1])for(const c of chosen[2])if(a!==b&&a!==c&&b!==c)arr.push([a,b,c].join('-'));return arr.sort();};
+ const preview=el('p',exact.length+'点：'+exact.join(' / '),p);
+ const cutoff=raceCutoffDate(race,date);const editable=!data.confirmed&&!data.settled&&cutoff&&Date.now()<cutoff.getTime();
+ if(editable){const colors=['#fff','#222','#d32f2f','#1976d2','#f5d52b','#269553'];for(let i=0;i<3;i++){const row=el('div','',p);row.style.cssText='display:flex;gap:4px;align-items:center;margin:7px 0';el('span',(i+1)+'着',row);for(let k=1;k<=6;k++){const b=button(String(k),row,()=>{chosen[i].has(k)?chosen[i].delete(k):chosen[i].add(k);paint();exact=compose();preview.textContent=exact.length+'点：'+exact.join(' / ');});b.style.cssText='flex:1;min-width:0;padding:7px 1px;background:'+colors[k-1]+';color:'+(k===1||k===5?'#111':'#fff');const paint=()=>{b.style.outline=chosen[i].has(k)?'2px solid #d18aff':'none';b.setAttribute('aria-pressed',String(chosen[i].has(k)));};paint();}}
+ const actions=el('div','',p);for(const [label,action] of [['仮予想を保存','save'],['確定して照合','confirm']])button(label,actions,async()=>{if(!exact.length){fail(new Error('買い目を選択してください'));return;}if(action==='confirm'&&!window.confirm('確定後は変更できません。確定しますか？'))return;try{await rpc(action,exact);await renderSpecialTraining(date,venue,n,p,race);}catch(e){fail(e);}});
+ }else el('p',data.confirmed?'確定済み｜変更不可':'受付終了または締切時刻未取得',p);
+ if(data.confirmed){for(const [key,label] of [['initial','初回予想'],['post','展示後予想']]){const v=data.comparisons?.[key];el('h4',label,p);if(!v){el('p','自動予想の保存待ち',p);continue;}el('p','一致率 '+v.match_rate+'% ／ カバー率 '+v.coverage+'%（'+v.matched+'点一致／自分 '+v.mine+'点・自動 '+v.auto+'点）',p);el('p',v.bets?'自動予想：'+v.bets.join(' / '):'自動予想の買い目は非公開。結果確定後に閲覧できます。',p);}}
+ const st=data.stats||{};el('h4','日別・通算成績',p);el('p','当日：'+(st.daily||0)+'R／結果 '+(st.daily_settled||0)+'R／的中 '+(st.daily_hits||0)+'R',p);el('p','通算：'+(st.total||0)+'R／結果 '+(st.total_settled||0)+'R／的中 '+(st.total_hits||0)+'R',p);
+ button('再読み込み',p,()=>renderSpecialTraining(date,venue,n,p,race));
+ }catch(e){fail(e);}
+}
+
 async function renderRacePredictionPurchasePanel({date,venue,raceNo,panel}){
  if(!panel)return;
  panel.dataset.loaded='false';
@@ -6580,8 +6607,8 @@ async function renderVenueRaceCards(){
  <button type="button" data-score-rate-race="${n}">得点率</button>
  <button type="button" data-prediction-build-race="${n}">予想購入</button>
  <button type="button" data-result-race="${n}">結果</button>
- <button type="button" class="suijin-special-member-tab" aria-disabled="true">特別会員専用</button>
- </div><div id="racePredictionPurchasePanel-${n}" class="hidden race-prediction-purchase-panel"></div><div id="raceOddsPanel-${n}" class="hidden"></div><div id="raceSeriesPanel-${n}" class="hidden racecard-season-panel"></div><div id="raceFrameInfoPanel-${n}" class="hidden frame-info-panel"></div><div id="raceScoreRateSection-${n}" class="hidden panel"><h3>今節 得点率</h3><p class="small muted" id="raceScoreRateStatus-${n}">今節の結果を集計します。</p><div id="raceScoreRatePanel-${n}"></div></div><div id="raceMotorInlineSection-${n}" class="hidden"><p class="home-sub" id="raceMotorInlineStatus-${n}">このレースの6艇の機力分析を表示します。</p><div id="raceMotorInlinePanel-${n}"></div></div><div id="raceFInfoPanel-${n}" class="hidden"></div><div id="raceShobugakePanel-${n}" class="hidden"></div><div id="raceResultSection-${n}" class="hidden"><p class="home-sub" id="raceResultStatus-${n}">レース終了後に結果・払戻を取得できます。</p><div id="raceResultPanel-${n}"></div></div></article>`;
+ <button type="button" class="suijin-special-member-tab" data-training-race="${n}" aria-expanded="false">特別会員専用</button>
+ </div><div id="specialTrainingPanel-${n}" class="hidden panel"></div><div id="racePredictionPurchasePanel-${n}" class="hidden race-prediction-purchase-panel"></div><div id="raceOddsPanel-${n}" class="hidden"></div><div id="raceSeriesPanel-${n}" class="hidden racecard-season-panel"></div><div id="raceFrameInfoPanel-${n}" class="hidden frame-info-panel"></div><div id="raceScoreRateSection-${n}" class="hidden panel"><h3>今節 得点率</h3><p class="small muted" id="raceScoreRateStatus-${n}">今節の結果を集計します。</p><div id="raceScoreRatePanel-${n}"></div></div><div id="raceMotorInlineSection-${n}" class="hidden"><p class="home-sub" id="raceMotorInlineStatus-${n}">このレースの6艇の機力分析を表示します。</p><div id="raceMotorInlinePanel-${n}"></div></div><div id="raceFInfoPanel-${n}" class="hidden"></div><div id="raceShobugakePanel-${n}" class="hidden"></div><div id="raceResultSection-${n}" class="hidden"><p class="home-sub" id="raceResultStatus-${n}">レース終了後に結果・払戻を取得できます。</p><div id="raceResultPanel-${n}"></div></div></article>`;
  }).join('');
   previouslyOpen.forEach(id=>$(id)?.classList.remove('hidden'));
  };
@@ -7398,6 +7425,7 @@ async function renderVenueRaceCards(){
   if(section.dataset.loaded==='true')return;
   await renderRaceScoreRate({venue:homeVenue,date,entrants:scoreRateRacersByRace.get(n)||rs[String(n)]?.racers||{},race:rs[String(n)]||{},section,status,panel});section.dataset.loaded='true';
  });
+ $('racecardList').querySelectorAll('[data-training-race]').forEach(b=>b.onclick=()=>{const n=Number(b.dataset.trainingRace),p=$('specialTrainingPanel-'+n);if(!p)return;const open=p.classList.contains('hidden');p.classList.toggle('hidden',!open);b.setAttribute('aria-expanded',String(open));if(open)renderSpecialTraining(date,venue,n,p,rs[String(n)]||{});});
  $('racecardList').querySelectorAll('[data-prediction-build-race]').forEach(b=>b.onclick=async()=>{
   const card=b.closest('article[id^="racecard-"]');
   const cardRace=card?Number(card.id.replace('racecard-','')):NaN;
