@@ -17,7 +17,7 @@ Deno.serve(async(req:Request)=>{
   const auth=await sql`select exists(select 1 from vault.decrypted_secrets where name='race_result_sync_cron_token' and decrypted_secret=${token}) as ok`;
   if(!auth[0]?.ok)return reply({error:"自動収集の認証に失敗しました"},401);
   const now=jstParts();
-  if(now.hour<8||now.hour>23||(now.hour===23&&now.minute!==0))return reply({success:true,skipped:true,reason:"収集時間外",jst_hour:now.hour,jst_minute:now.minute});
+  if(now.hour<8||now.hour>23)return reply({success:true,skipped:true,reason:"収集時間外",jst_hour:now.hour,jst_minute:now.minute});
   const owners=await sql`select user_id from public.historical_motor_entries group by user_id order by count(*) desc limit 1`;
   const owner=owners[0]?.user_id;if(!owner)return reply({error:"保存先ユーザーがありません"},500);
   const [y,m,d]=now.date.split("-");
