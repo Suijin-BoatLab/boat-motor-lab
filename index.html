@@ -7763,10 +7763,24 @@ async function loadSavedRaceResultsForVenue(date,venue){
   .select('race_no,source_data,decision_method,winning_racer_registration_no,winning_course')
   .eq('user_id',cloudUser.id).eq('race_date',date).eq('venue_code',code);
  if(error){console.warn('保存済み結果の自動表示に失敗',error);return;}
- renderRaceResultsSummary(data||[],date,venue);
+ // Fetch missing results through the existing authenticated result collector.
+ const merged=new Map((data||[]).map(row=>[Number(row.race_no),row]));
+ const hasPayout=row=>Array.isArray(row?.source_data?.payouts)&&row.source_data.payouts.some(p=>String(p.bet_type??'').toLowerCase()==='trifecta'||String(p.bet_label??'').includes('3連単'));
+ renderRaceResultsSummary([...merged.values()],date,venue);
+ const scheduled=homePayload?.programs?.stadiums?.[String(code)]?.races||{};
+ for(const [key,race] of Object.entries(scheduled)){
+  const n=Number(key),cutoff=raceCutoffDate(race,date);
+  if(!Number.isInteger(n)||n<1||n>12||hasPayout(merged.get(n))||!cutoff||Date.now()<cutoff.getTime()+5*60000)continue;
+  try{
+   const {data:fresh,error:fetchError}=await cloudClient.functions.invoke('sync-race-results',{body:{date,venue_code:code,race_no:n}});
+   if(!fetchError&&!fresh?.error&&hasPayout(fresh))merged.set(n,{...fresh,race_no:n});
+  }catch(e){console.warn('不足結果の取得失敗',date,code,n,e);}
+ }
+ if(homeVenue!==venue||$('homeDate')?.value!==date)return;
+ renderRaceResultsSummary([...merged.values()],date,venue);
  const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const labels={win:'単勝',place:'複勝',exacta:'2連単',quinella:'2連複',quinella_place:'拡連複',wide:'拡連複',trifecta:'3連単',trio:'3連複'};
- for(const row of data||[]){
+ for(const row of merged.values()){
   const n=Number(row.race_no),panel=$('raceResultPanel-'+n),status=$('raceResultStatus-'+n);
   if(!panel||!status)continue;
   panel.innerHTML=renderDetailedRaceResult(row,date,venue);
