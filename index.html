@@ -6465,7 +6465,7 @@ async function renderVenueRaceCards(){
     try{localStorage.setItem(cacheKey,JSON.stringify(entry));}catch(_){}
     if(isClosingCapture&&cloudClient&&cloudUser){
      const {error}=await cloudClient.from('race_odds_snapshots').insert({user_id:cloudUser.id,race_date:targetDate,venue_code:Number(venueCode),race_no:Number(raceNo),odds_type:'3t',official_updated_at:payload.officialUpdatedAt||null,source:payload.source||'BOAT RACE公式',payload,is_closing_snapshot:true});
-     if(error)console.warn('締切直前オッズの保存に失敗:',error);
+     if(error){console.warn('締切直前オッズの保存に失敗:',error);throw error;}
     }
     return entry;
    }).catch(error=>{console.warn('自動オッズ取得に失敗:',error);return null;})
