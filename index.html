@@ -2101,7 +2101,7 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
  </div>
  <div class="panel"><h2>選択会員のポイント履歴</h2><div id="suijinMemberTransactions" class="small muted">会員を選択すると履歴を表示します。</div></div>
 </section>
-<section id="backup" class="hidden">
+<section id="backup" class="hidden"><div id="suijinModePanel" class="panel hidden" style="border:1px solid #b88b35;padding:12px"><h3>管理者専用｜会員モード切り替え</h3><select id="suijinModeSelect"><option value="admin">管理者</option><option value="free">無料会員</option><option value="monthly">月額会員</option><option value="special">特別会員</option></select><p class="small muted">表示テスト専用。実際の会員権限・ポイントは変更しません。</p></div>
   <h1>保存・データ移行</h1>
   <div class="notice hidden" id="storageRecoveryNotice" role="alert">端末内のメイン保存データを正常に読み込めませんでした。自動バックアップが残っている可能性があります。新しい記録を保存する前に「自動バックアップから復元」またはバックアップファイルの読み込みを行ってください。</div>
 
@@ -4241,6 +4241,8 @@ async function loadSpecialTrainingStats(){
 document.getElementById('specialStatsRefresh').addEventListener('click',loadSpecialTrainingStats);
 document.getElementById('specialStatsDate').addEventListener('change',loadSpecialTrainingStats);
 
+let suijinTestMode="admin",suijinTestOwner=null;
+function suijinEffectiveTestMode(){return cloudUser?.id===suijinTestOwner?suijinTestMode:"admin";}
 let motorAnalysisNavigationSerial=0;
 async function checkMotorAnalysisAccess(){
  try{
@@ -4249,7 +4251,7 @@ async function checkMotorAnalysisAccess(){
   if(!session)return false;
   const {data,error}=await cloudClient.rpc('suijin_motor_analysis_access');
   if(error)throw error;
-  return data===true;
+  return data===true&&suijinEffectiveTestMode()!=='free';
  }catch(e){console.warn('機力分析の会員確認失敗',e);return false;}
 }
 function showTab(tab){
@@ -5210,7 +5212,7 @@ async function renderRacePredictionPurchasePanel({date,venue,raceNo,panel}){
     body.querySelector('button').onclick=()=>{body.innerHTML=original;const p=body.querySelector('section > p');if(p)p.textContent='購入後の表示テスト｜'+price+' pt（仮想残高 '+(balance-price)+' pt）';};
    };
    for(const [mode,label] of modes){const b=document.createElement('button');b.type='button';b.className='btn';b.dataset.mode=mode;b.textContent=label;b.onclick=()=>show(mode);group.appendChild(b);}
-   show('admin');
+   show(suijinEffectiveTestMode()==='special'?'monthly':suijinEffectiveTestMode());
   }
   panel.dataset.loaded='true';
  }catch(e){
@@ -9084,13 +9086,17 @@ main .highlight,main .important{
  const fmt=n=>Number(n||0).toLocaleString('ja-JP');
  window.suijinRefreshAccess=async function(){
   const nav=$id('suijinAdminNav'); if(!nav)return;
-  if(!cloudClient||!cloudUser){admin=false;nav.classList.add('hidden');return}
+  const modePanel=$id('suijinModePanel'),modeSelect=$id('suijinModeSelect');
+  if(!cloudClient||!cloudUser){admin=false;suijinTestOwner=null;suijinTestMode='admin';modePanel?.classList.add('hidden');nav.classList.add('hidden');return}
   try{
    const {data,error}=await cloudClient.from('suijin_admins').select('user_id').eq('user_id',cloudUser.id).maybeSingle();
    admin=!error&&!!data;nav.classList.toggle('hidden',!admin);
+   if(!admin||suijinTestOwner!==cloudUser.id)suijinTestMode='admin';
+   suijinTestOwner=admin?cloudUser.id:null;modePanel?.classList.toggle('hidden',!admin);
+   if(modeSelect){modeSelect.value=suijinTestMode;modeSelect.onchange=()=>{if(!admin||cloudUser?.id!==suijinTestOwner)return;suijinTestMode=modeSelect.value;nav.classList.toggle('hidden',suijinTestMode!=='admin');};}
    if(admin)loadMembers();
    loadWallet();
-  }catch(_){admin=false;nav.classList.add('hidden')}
+  }catch(_){admin=false;suijinTestOwner=null;suijinTestMode='admin';modePanel?.classList.add('hidden');nav.classList.add('hidden')}
  };
  async function loadWallet(){
   const out=$id('suijinWalletBalance'),status=$id('suijinWalletStatus');
