@@ -5058,10 +5058,11 @@ async function loadAnalysisVenuesForDate(){
   if(!stadiums||typeof stadiums!=='object')throw new Error('開催データの形式を確認できませんでした。');
   const available=venues.filter(name=>{
    const data=stadiums[String(venueCodes[name])],rs=data?.races||{};
-   const hasRaces=Object.entries(rs).some(([n,r])=>Number(n)>=1&&Number(n)<=12&&r&&typeof r==='object');
-   if(!hasRaces)return false;
-   const official=getVenueOfficialStatus(data,name);
-   return !official||!['開催中止','中止順延','順延','開催なし'].includes(official.status);
+   const raceEntries=Object.entries(rs).filter(([n,r])=>Number(n)>=1&&Number(n)<=12&&r&&typeof r==='object');
+   if(!raceEntries.length)return false;
+   const statusText=[data?.status,data?.status_detail,...raceEntries.map(([,race])=>race?.day_number_source)].filter(Boolean).join(' ');
+   if(/開催中止|中止順延|順延|開催なし/.test(statusText)&&!/一部中止|以降中止/.test(statusText))return false;
+   return true;
   });
   if(!available.length){
    select.innerHTML='<option value="">開催場なし</option>';select.disabled=true;status.textContent=date+' は開催している競艇場がありません。';return;
