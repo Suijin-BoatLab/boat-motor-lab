@@ -7874,7 +7874,7 @@ async function loadRaceMotors(){
    const motorScore=motorScores.has(c.lane)?motorScores.get(c.lane):null,signal=c.motor_signal||{},trend=signal.trend||'判定保留',type=motorTypes.get(c.lane)||'判定保留';
    const trendColor=trend==='上向き'?'#15966b':trend==='下向き'?'#d64b4b':'#8a94a6';
    const trendDetail=signal.recent3_average!=null&&signal.previous3_average!=null?'直近3走 '+Number(signal.recent3_average).toFixed(2)+'秒／前3走 '+Number(signal.previous3_average).toFixed(2)+'秒':('比較可能 '+Number(signal.sample_count||0)+'走');
-   const typeDetail=type==='判定保留'?'直近180日の展示・直線・回り足データ不足':'直近180日の展示・直線・回り足順位で判定';
+   const typeDetail=motorScoreSources.has(Number(c.lane))?'今回の展示タイム・直線・回り足・1周を6艇間で比較':type==='判定保留'?'直近180日の展示・直線・回り足データ不足':'直近180日の展示・直線・回り足順位で判定';
    const runRows=Array.isArray(c.motor_run_history?.windows)?c.motor_run_history.windows:[];
    const runLabel=(n,key)=>{const x=runRows.find(v=>v.runs===n);if(!x||x[key]==null)return '—';const count=Number(x[key+'_count']??0);return Number(x[key]).toFixed(2)+(count>0&&count<n?'('+count+'件)':'');};
    const runDetail='3走 展示 '+runLabel(3,'exhibition_time')+'／直線 '+runLabel(3,'straight_time')+'／回り足 '+runLabel(3,'turn_time')+'　10走 '+runLabel(10,'exhibition_time')+'／'+runLabel(10,'straight_time')+'／'+runLabel(10,'turn_time')+'　30走 '+runLabel(30,'exhibition_time')+'／'+runLabel(30,'straight_time')+'／'+runLabel(30,'turn_time');
