@@ -471,3 +471,49 @@ GitHub `development` の現行 `index.html`（約71.9万文字）を再取得し
 - 実施したこと: Edge Functions一覧・ソースの読み取り、RLS/GRANTの読み取り確認、設計上の注意点の整理。
 - 実施していないこと: Edge Functionの起動、関数コード変更/再デプロイ、DBへのINSERT/UPDATE/DELETE、権限変更、マイグレーション適用、アプリの接続先変更。
 - 現行開発アプリと本番データは変更していない。
+
+
+## 2026-12-07 追加調査・Supabase開発ブランチの失敗原因の切り分け（読み取りのみ）
+
+開発ブランチ `czvszhezzeksfftlorbz` の状態、適用済み変更履歴、Postgresログ、全スキーマのテーブル一覧を再確認した。ブランチのリセット、再作成、変更適用は行っていない。
+
+### 現在の状態
+
+- Supabaseブランチ `development` は存在し、状態は `MIGRATIONS_FAILED`。
+- プレビューDB自体は `ACTIVE_HEALTHY`。
+- 本番側の適用済み変更は、最新 `20261206071011` まで確認。
+- 開発側の適用済み変更は、`20261125182353` までの12件。
+- 開発側には `race_records`、`race_entries`、`historical_motor_daily`、`historical_motor_entries`、`race_payout_results` の5テーブルがあり、いずれも確認時点で0行。
+- 開発側の全スキーマを確認すると、`realtime.schema_migrations`、`realtime.subscription`、`supabase_migrations.schema_migrations` は現在存在する。したがって、起動直後のログにあったこれらの不足エラーだけを、現在も続く主原因とは扱わない。
+
+### ログから確認できた最初の致命的なSQLエラー
+
+2026-12-07 03:14:44 UTC のPostgresログに、次のエラーが記録されている。
+
+- エラー: `relation "public.historical_racer_entries" does not exist`
+- SQL: `drop policy if exists "Users manage own racer history" on public.historical_racer_entries`
+- SQLSTATE: `42P01`（対象テーブルが存在しない）
+
+この時点で、変更適用処理が `historical_racer_entries` に対してポリシーを変更しようとしたものの、開発DBには対象テーブルが存在しなかったことが分かる。開発DBはその後も12件までの履歴のままで、後続変更は完了していない。
+
+### ここまでで分かったこと／まだ分からないこと
+
+**確認できたこと**
+1. 開発DBの失敗は、単にRealtime関連サービスの起動直後の不足エラーだけでは説明できない。
+2. 少なくとも一つの後続SQLが、存在しない `public.historical_racer_entries` を前提に実行されて失敗している。
+3. 本番DBには同名テーブルが存在する一方、開発DBには存在しない。
+4. GitHub `development` の `supabase/migrations` ディレクトリから確認できるSQLファイルは5件のみで、本番の適用履歴100件超と一致していない。データベースに適用済みの履歴と、GitHubで管理されているSQLソースの間に不足・不一致がある。
+
+**まだ断定できないこと**
+- `historical_racer_entries` が本番DBに初めて作成された正確な経路（過去の手動作成、別ソースからの適用、履歴に残らない変更など）。
+- 失敗したSQLを含む変更の正確なファイル名と、その変更が本番で成功した理由。
+- 既存のGitHubソースだけで開発DBを本番と同じ構造に復元できるかどうか。
+
+### 安全な次の手順
+
+1. 本番DBのテーブル定義と、GitHubに残るSQLソースを照合し、欠けている作成処理を特定する。
+2. 変更履歴の順序と依存関係を調べ、開発DBに必要なSQLを復元できるか確認する。
+3. 復元したSQLはまずGitHub上でレビュー可能な形に整理する。DBにはまだ適用しない。
+4. 開発DBを復旧する方法は、リセットや再作成を避け、影響範囲と戻し方を確認してから別途判断する。
+
+今回の作業は、ブランチ状態・変更履歴・ログ・テーブル一覧の読み取りのみ。開発DB・本番DB・アプリ・接続先・Edge Functionsへの変更は一切行っていない。
