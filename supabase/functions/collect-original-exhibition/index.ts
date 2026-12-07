@@ -16,7 +16,7 @@ const numberOrNull = (value: unknown): number | null => {
   const valueNumber = Number(value);
   return Number.isFinite(valueNumber) && valueNumber > 0 ? valueNumber : null;
 };
-type Target = { venue_code: number; race_no: number };
+type Target = { venue_code: number; race_no: number; user_id?: string };
 
 async function fetchOriginal(date: string, target: Target) {
   const venue = String(target.venue_code).padStart(2, "0");
@@ -66,38 +66,69 @@ Deno.serve(async (req: Request) => {
     new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
   try {
     if (req.method !== "POST") return json({ error: "POST only" }, 405);
+    const body = await req.json().catch(() => ({}));
+    const projectUrl = Deno.env.get("SUPABASE_URL") ?? "";
     const authHeader = req.headers.get("Authorization") ?? "";
-    const token = authHeader.replace(/^Bearer\s+/i, "");
-    if (!token || token === authHeader) return json({ error: "ログインが必要です" }, 401);
-    const supabase = createClient(
-      Deno.env.get("SUPABASE_URL") ?? "",
-      Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? "",
-      { global: { headers: { Authorization: authHeader } }, auth: { persistSession: false } },
-    );
-    const { data: auth, error: authError } = await supabase.auth.getUser(token);
-    if (authError || !auth.user) return json({ error: "認証を確認できません" }, 401);
-
-    const body = await req.json();
-    const date = String(body?.date ?? "");
+    const cronToken = req.headers.get("x-cron-token") ?? "";
+    let supabase: any;
+    let userId: string | null = null;
+    let cronMode = false;
+    let targets: Target[] = [];
+    if (cronToken) {
+      const secretRaw = Deno.env.get("SUPABASE_SECRET_KEYS");
+      const serviceKey = secretRaw ? (JSON.parse(secretRaw).default ?? "") : (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
+      if (!projectUrl || !serviceKey) return json({ error: "サーバー接続設定がありません" }, 500);
+      supabase = createClient(projectUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+      const { data: authorized, error: verifyError } = await supabase.rpc("verify_suijin_cron_token", { p_token: cronToken });
+      if (verifyError || authorized !== true) return json({ error: "cron認証に失敗しました" }, 401);
+      cronMode = true;
+    } else {
+      const token = authHeader.replace(/^Bearer\s+/i, "");
+      if (!token || token === authHeader) return json({ error: "ログインが必要です" }, 401);
+      supabase = createClient(
+        projectUrl,
+        Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? "",
+        { global: { headers: { Authorization: authHeader } }, auth: { persistSession: false } },
+      );
+      const { data: auth, error: authError } = await supabase.auth.getUser(token);
+      if (authError || !auth.user) return json({ error: "認証を確認できません" }, 401);
+      userId = auth.user.id;
+    }
+    const date = String(body?.date ?? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo" }).format(new Date()));
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) ||
       new Date(date + "T00:00:00Z").toISOString().slice(0, 10) !== date) {
       return json({ error: "日付はYYYY-MM-DDで指定してください" }, 400);
     }
-    const targetsInput = body?.targets;
-    if (!Array.isArray(targetsInput) || targetsInput.length < 1 || targetsInput.length > 288) {
-      return json({ error: "targetsは1〜288レースで指定してください" }, 400);
-    }
-    const targets: Target[] = [];
-    for (const item of targetsInput) {
-      const venue_code = Number(item?.venue_code);
-      const race_no = Number(item?.race_no);
-      if (!Number.isInteger(venue_code) || venue_code < 1 || venue_code > 24 ||
-        !Number.isInteger(race_no) || race_no < 1 || race_no > 12) {
-        return json({ error: "競艇場コードまたはレース番号が不正です" }, 400);
+    if (cronMode) {
+      const { data: predictions, error: predictionError } = await supabase.from("race_prediction_trials")
+        .select("user_id,venue_code,race_no").eq("race_date", date).neq("result_status", "cancelled").limit(2000);
+      if (predictionError) throw new Error("自動抽出対象の取得失敗: " + predictionError.message);
+      const { data: checks, error: checksError } = await supabase.from("original_exhibition_collection_checks")
+        .select("user_id,venue_code,race_no,checked_at").eq("race_date", date).limit(4000);
+      if (checksError) throw new Error("展示取得履歴の確認失敗: " + checksError.message);
+      const checkedAt = new Map((checks ?? []).map((x: any) => [`${x.user_id}:${x.venue_code}:${x.race_no}`, new Date(x.checked_at ?? 0).getTime()]));
+      targets = (predictions ?? []).map((x: any) => ({
+        user_id: String(x.user_id), venue_code: Number(x.venue_code), race_no: Number(x.race_no),
+      })).filter((x: Target) => !!x.user_id && Number.isInteger(x.venue_code) && x.venue_code >= 1 && x.venue_code <= 24 && Number.isInteger(x.race_no) && x.race_no >= 1 && x.race_no <= 12)
+        .sort((a: Target, b: Target) => (checkedAt.get(`${a.user_id}:${a.venue_code}:${a.race_no}`) ?? 0) - (checkedAt.get(`${b.user_id}:${b.venue_code}:${b.race_no}`) ?? 0))
+        .slice(0, 48);
+    } else {
+      const targetsInput = body?.targets;
+      if (!Array.isArray(targetsInput) || targetsInput.length < 1 || targetsInput.length > 288) {
+        return json({ error: "targetsは1〜288レースで指定してください" }, 400);
       }
-      targets.push({ venue_code, race_no });
+      for (const item of targetsInput) {
+        const venue_code = Number(item?.venue_code);
+        const race_no = Number(item?.race_no);
+        if (!Number.isInteger(venue_code) || venue_code < 1 || venue_code > 24 ||
+          !Number.isInteger(race_no) || race_no < 1 || race_no > 12) {
+          return json({ error: "競艇場コードまたはレース番号が不正です" }, 400);
+        }
+        targets.push({ venue_code, race_no, user_id: userId! });
+      }
     }
-    const uniqueTargets = [...new Map(targets.map((x) => [`${x.venue_code}:${x.race_no}`, x])).values()];
+    const uniqueTargets = [...new Map(targets.map((x) => [`${x.user_id ?? userId}:${x.venue_code}:${x.race_no}`, x])).values()];
+    if (!uniqueTargets.length) return json({ success: true, date, checked_races: 0, saved_entries: 0, summary: [], message: "当日の初回予想がまだありません" });
     const compact = date.replaceAll("-", "");
     const apiUrl = `https://boatraceopenapi.github.io/api/v1/${date.slice(0, 4)}/${compact}.json`;
     const apiResponse = await fetch(apiUrl, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(15000) });
@@ -136,7 +167,7 @@ Deno.serve(async (req: Request) => {
           const previewRacer = preview[String(lane)] ?? {};
           const original = result.boats[lane] ?? {};
           rows.push({
-            user_id: auth.user.id,
+            user_id: target.user_id ?? userId,
             race_date: date,
             venue_code: target.venue_code,
             venue_name: venueNames[String(target.venue_code)] ?? null,
@@ -160,7 +191,7 @@ Deno.serve(async (req: Request) => {
           });
         }
         const { data: existing, error: existingError } = await supabase.from("historical_motor_entries")
-          .select("*").eq("user_id", auth.user.id).eq("race_date", date)
+          .select("*").eq("user_id", target.user_id ?? userId).eq("race_date", date)
           .eq("venue_code", target.venue_code).eq("race_no", target.race_no);
         if (existingError) throw new Error("既存データ確認失敗: " + existingError.message);
         const byLane = new Map((existing ?? []).map((row: any) => [Number(row.lane), row]));
@@ -194,7 +225,7 @@ Deno.serve(async (req: Request) => {
     });
     await Promise.all(workers);
     const checkRows = summary.map((item: any) => ({
-      user_id: auth.user.id,
+      user_id: item.user_id ?? userId,
       race_date: date,
       venue_code: item.venue_code,
       race_no: item.race_no,
