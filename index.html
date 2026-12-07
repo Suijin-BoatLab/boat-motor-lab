@@ -6504,14 +6504,27 @@ async function renderVenueRaceCards(){
     const trialForRace=trackedPredictionRows.get(captureKey);
     if(!monitor.closingScheduled.has(captureKey)){
      monitor.closingScheduled.add(captureKey);
-     monitor.timeouts.push(setTimeout(()=>{if(!closingCaptured.has(captureKey)){closingCaptured.add(captureKey);prefetchRaceOdds(raceNo,true,targetVenue);}},Math.max(0,cutoffAt-5000-now)));
+     // 締切15秒前に保存を開始。通信失敗時は締切直前まで再試行する。
+     const captureClosingWithRetry=async(attempt=1)=>{
+      if(closingCaptured.has(captureKey))return;
+      const saved=await prefetchRaceOdds(raceNo,true,targetVenue);
+      if(saved?.odds){closingCaptured.add(captureKey);return;}
+      const remaining=cutoffAt-Date.now();
+      if(attempt<4&&remaining>-3000){
+       monitor.timeouts.push(setTimeout(()=>captureClosingWithRetry(attempt+1),Math.min(4000,Math.max(700,remaining>0?remaining/Math.max(1,4-attempt):700))));
+      }else{
+       console.warn('締切時オッズを保存できませんでした。',captureKey,'試行回数:',attempt);
+       monitor.closingScheduled.delete(captureKey);
+      }
+     };
+     monitor.timeouts.push(setTimeout(()=>captureClosingWithRetry(1),Math.max(0,cutoffAt-15000-now)));
     }
     prefetchRaceOdds(raceNo,false,targetVenue);
    }
   }
  };
  loadTrackedRaceKeys().then(()=>{if(window.__BML_ODDS_MONITORS__?.[oddsMonitorKey]===monitor)pollOpenRaces();});
- monitor.interval=setInterval(pollOpenRaces,30000);
+ monitor.interval=setInterval(pollOpenRaces,10000);
  if('IntersectionObserver' in window){
   const oddsPrefetchObserver=new IntersectionObserver(entries=>{
    entries.forEach(entry=>{
