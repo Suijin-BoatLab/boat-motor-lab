@@ -5098,6 +5098,25 @@ async function renderRacePredictionPurchasePanel({date,venue,raceNo,panel}){
    '<h4 style="margin:12px 0 5px;color:#67e8f9">本命予想の買い目（'+bets.length+'点）</h4><div style="line-height:2">'+betHtml+'</div>'+
    '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:12px;font-size:12px"><div><span class="muted">購入点数</span><br><b>'+bets.length+'点</b></div><div><span class="muted">投資金額</span><br><b>'+investment.toLocaleString('ja-JP')+'円</b></div><div><span class="muted">払戻金額</span><br><b>'+Number(x.returned_yen||0).toLocaleString('ja-JP')+'円</b></div></div>'+
    '</section>';
+  if(access.admin_preview===true){
+   const original=panel.innerHTML;
+   const controls=document.createElement('div');
+   controls.style.cssText='padding:10px;border:1px solid #b88b35;border-radius:10px;margin-bottom:8px';
+   controls.innerHTML='<p class="small muted">管理者限定｜会員表示テスト（ポイント消費なし）</p><div style="display:flex;gap:6px;flex-wrap:wrap"></div>';
+   const body=document.createElement('div');body.innerHTML=original;
+   panel.replaceChildren(controls,body);
+   const group=controls.lastElementChild;
+   const modes=[['admin','管理者'],['free','無料会員'],['monthly','月額会員']];
+   const show=mode=>{
+    for(const b of group.children){b.setAttribute('aria-pressed',String(b.dataset.mode===mode));b.style.borderColor=b.dataset.mode===mode?'#f6d477':'#35556a';}
+    if(mode==='admin'){body.innerHTML=original;return;}
+    const price=mode==='monthly'?100:300,balance=1000;
+    body.innerHTML='<section style="padding:14px;border:1px solid #b88b35;border-radius:11px;background:linear-gradient(145deg,#282216,#0c1922);color:#f4f6fa"><h3 style="color:#ffe7a0">'+esc(venue)+' '+Number(raceNo)+'R｜本命予想</h3><p class="small muted">'+(mode==='monthly'?'月額会員':'無料会員')+'｜購入前の表示テスト</p><p>購入前のため買い目・6艇評価は非公開です。</p><div style="display:flex;justify-content:space-between;margin:12px 0"><div>購入価格<br><b style="color:#ffe7a0">'+price+' pt</b></div><div>テスト残高<br><b style="color:#67e8f9">'+balance.toLocaleString('ja-JP')+' pt</b></div></div><button type="button" class="btn primary" style="width:100%;background:#e6bd5d;color:#171717">この予想を購入する（'+price+' pt）</button><p class="small muted">表示テスト専用・実際の購入や残高変更は行いません。</p></section>';
+    body.querySelector('button').onclick=()=>{body.innerHTML=original;const p=body.querySelector('section > p');if(p)p.textContent='購入後の表示テスト｜'+price+' pt（仮想残高 '+(balance-price)+' pt）';};
+   };
+   for(const [mode,label] of modes){const b=document.createElement('button');b.type='button';b.className='btn';b.dataset.mode=mode;b.textContent=label;b.onclick=()=>show(mode);group.appendChild(b);}
+   show('admin');
+  }
   panel.dataset.loaded='true';
  }catch(e){
   panel.innerHTML='<div class="empty">本命予想を読み込めませんでした：'+escapeHtml(e?.message||String(e))+'</div>';
