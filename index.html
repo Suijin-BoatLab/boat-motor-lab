@@ -1820,7 +1820,7 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
    <button class="btn secondary method-trial-filter" data-method-filter="pattern" type="button">パターン</button>
   </div>
   <p class="small muted" id="methodTrialStatus" aria-live="polite">ログイン後に利用できます。</p>
-  <p class="small muted" id="methodTrialAutoStatus" aria-live="polite">展示後・事後パターンの自動抽出監視：ログイン後に開始します（5分間隔）。</p>
+  <p class="small muted" id="methodTrialAutoStatus" aria-live="polite">サーバー自動抽出：毎日8:00〜23:59 JST、5分間隔。アプリを閉じても継続します。</p>
   <div class="notice" id="methodTrialDiagnostics" aria-live="polite">抽出時にデータ充足状況を表示します。</div>
   <div class="venue-grid" id="methodTrialSummary"></div>
   <div id="methodTrialRows"></div>
@@ -4087,48 +4087,8 @@ $('methodTrialReload')?.addEventListener('click',loadPredictionMethodTrials);
 $('methodTrialDate')?.addEventListener('change',loadPredictionMethodTrials);
 document.querySelectorAll('.method-trial-filter').forEach(b=>b.addEventListener('click',()=>{methodTrialFilter=b.dataset.methodFilter;document.querySelectorAll('.method-trial-filter').forEach(x=>x.classList.toggle('active',x===b));loadPredictionMethodTrials();}));
 
-let methodTrialAutoBusy=false;
-let methodTrialAutoLastRun=0;
-const METHOD_TRIAL_AUTO_INTERVAL=5*60*1000;
-async function runScheduledMethodTrialExtraction(){
- const autoStatus=$('methodTrialAutoStatus');
- if(methodTrialAutoBusy||!cloudClient||!cloudUser)return;
- const date=localDate(),now=new Date();
- if(now.getHours()<4){if(autoStatus)autoStatus.textContent='展示後・事後パターン自動監視：毎日4:00開始予定。';return;}
- if(Date.now()-methodTrialAutoLastRun<METHOD_TRIAL_AUTO_INTERVAL)return;
- methodTrialAutoBusy=true;
- try{
-  const compact=date.replaceAll('-','');
-  const response=await fetch('https://boatraceopenapi.github.io/api/v1/'+date.slice(0,4)+'/'+compact+'.json',{cache:'no-store'});
-  if(!response.ok)throw new Error('開催スケジュール HTTP '+response.status);
-  const official=await response.json(),stadiums=official?.programs?.stadiums||{};
-  const cutoffs=[];
-  for(const stadium of Object.values(stadiums)){
-   for(const race of Object.values(stadium?.races||{})){
-    const cutoff=raceCutoffDate(race,date);
-    if(cutoff)cutoffs.push(cutoff.getTime());
-   }
-  }
-  if(!cutoffs.length){if(autoStatus)autoStatus.textContent=date+'｜開催スケジュール待ち。5分後に再確認します。';return;}
-  const finalRaceAt=Math.max(...cutoffs);
-  const monitorUntil=finalRaceAt+30*60*1000;
-  if(now.getTime()>monitorUntil){
-   if(autoStatus)autoStatus.textContent=date+'｜全場の最終レース結果反映待ち時間を終了しました。次回は翌日4:00から監視します。';
-   return;
-  }
-  methodTrialAutoLastRun=Date.now();
-  const finalTime=new Date(finalRaceAt).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
-  if(autoStatus)autoStatus.textContent=date+'｜展示後・事後パターンを5分間隔で自動監視中。最終レース締切 '+finalTime+'／結果反映待ち30分まで。';
-  await extractPredictionMethodTrials(date);
-  if(autoStatus)autoStatus.textContent=date+'｜自動抽出を実行しました。展示情報・事後結果を引き続き5分間隔で確認します。';
- }catch(e){
-  if(autoStatus)autoStatus.textContent='自動抽出監視エラー：'+(e?.message||String(e))+'。5分後に再試行します。';
- }finally{methodTrialAutoBusy=false;}
-}
-setInterval(runScheduledMethodTrialExtraction,METHOD_TRIAL_AUTO_INTERVAL);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)runScheduledMethodTrialExtraction();});
-window.addEventListener('focus',runScheduledMethodTrialExtraction);
-
+const methodTrialAutoStatus=$('methodTrialAutoStatus');
+if(methodTrialAutoStatus)methodTrialAutoStatus.textContent='サーバー自動抽出：毎日8:00〜23:59 JST、5分間隔。アプリを閉じても継続します。';
 
 $('racePatternExtract')?.addEventListener('click',extractRacePatternTrials);
 $('racePatternReload')?.addEventListener('click',loadRacePatternTrials);
@@ -5349,10 +5309,10 @@ async function cloudInit(){
  const {data:{session},error}=await cloudClient.auth.getSession();
  if(error){cloudStatus('ログイン状態を確認できません：'+error.message);return}
  cloudUser=session?.user||null;cloudRenderAuth();
- if(cloudUser){await cloudSync();await loadOriginalExhibitionVenueStatus();await loadSuijinTodayHighPayoutTop3();await loadSuijinUpcomingRaces();setTimeout(runScheduledMethodTrialExtraction,1500);}
+ if(cloudUser){await cloudSync();await loadOriginalExhibitionVenueStatus();await loadSuijinTodayHighPayoutTop3();await loadSuijinUpcomingRaces();}
  cloudClient.auth.onAuthStateChange((_event,sessionNow)=>{
   cloudUser=sessionNow?.user||null;cloudRenderAuth();
-  if(cloudUser)setTimeout(()=>{cloudSync();loadOriginalExhibitionVenueStatus();loadSuijinTodayHighPayoutTop3();runScheduledMethodTrialExtraction();if(!$('analysis').classList.contains('hidden'))loadHistoricalMotorHistory()},0);
+  if(cloudUser)setTimeout(()=>{cloudSync();loadOriginalExhibitionVenueStatus();loadSuijinTodayHighPayoutTop3();if(!$('analysis').classList.contains('hidden'))loadHistoricalMotorHistory()},0);
   else cloudStatus('ログアウトしました。端末内の記録と自動バックアップは残っています。');
  });
 }
