@@ -5000,28 +5000,62 @@ function openRacePredictionWorkspace(date,venue,raceNo,returnTab='racecards'){pr
 async function renderRacePredictionPurchasePanel({date,venue,raceNo,panel}){
  if(!panel)return;
  panel.dataset.loaded='false';
- panel.innerHTML='<p class="small muted">本命予想の保存データを読み込んでいます…</p>';
+ panel.innerHTML='<p class="small muted">本命予想の購入状態を確認しています…</p>';
  if(!cloudClient||!cloudUser){
-  panel.innerHTML='<div class="empty">本命予想を表示するにはログインしてください。</div>';
+  panel.innerHTML='<div class="empty">予想を購入・閲覧するにはログインしてください。</div>';
   return;
  }
  try{
   const venueCode=Number(venueCodes?.[venue]);
   if(!Number.isInteger(venueCode)||!date)throw new Error('開催日または競艇場を特定できません。');
-  const {data,error}=await cloudClient.from('race_prediction_trials')
-   .select('id,venue_code,venue_name,race_no,boat_rankings,input_snapshot,bet_combinations,investment_yen,unit_stake_yen,result_status,actual_order,actual_payout_combination,hit_combinations,returned_yen,engine_version,created_at,updated_at')
-   .eq('user_id',cloudUser.id).eq('race_date',date)
-   .eq('venue_code',venueCode).eq('race_no',Number(raceNo)).limit(100);
+  const params={p_race_date:date,p_venue_code:venueCode,p_race_no:Number(raceNo),p_confirm_purchase:false};
+  const {data:access,error}=await cloudClient.rpc('suijin_open_prediction_purchase',params);
   if(error)throw error;
-  const rows=data||[];
-  if(!rows.length){
-   panel.innerHTML='<div class="empty">'+escapeHtml(venue)+' '+raceNo+'R の本命予想はまだ保存されていません。</div>';
+  if(!access)throw new Error('購入状態を確認できませんでした。');
+  if(!access.available){
+   panel.innerHTML='<div class="empty">'+escapeHtml(access.message||'このレースの本命予想はまだ準備できていません。')+'</div>';
    panel.dataset.loaded='true';
    return;
   }
-  const rowTimestamp=row=>Math.max(Date.parse(row.updated_at||'')||0,Date.parse(row.created_at||'')||0);
-  const score=row=>(row.result_status==='checked'?1000000000000000:0)+(Array.isArray(row.bet_combinations)&&row.bet_combinations.length?1000000000000:0)+rowTimestamp(row);
-  const x=rows.reduce((best,row)=>!best||score(row)>score(best)?row:best,null);
+  if(!access.purchased){
+   const price=Number(access.price_points||300),balance=Number(access.balance||0);
+   const insufficient=!!access.insufficient_points||balance<price;
+   panel.innerHTML='<section style="padding:14px;border:1px solid #b88b35;border-radius:11px;background:linear-gradient(145deg,rgba(40,34,22,.92),rgba(12,25,34,.96));color:#f4f6fa">'+
+    '<h3 style="margin:0;color:#ffe7a0">'+escapeHtml(venue)+' '+Number(raceNo)+'R｜本命予想</h3>'+
+    '<p class="small" style="color:#dbeafe;margin:8px 0">本命予想一覧に保存された、このレースの予想をポイントで購入できます。購入後はいつでも再閲覧できます。</p>'+
+    '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:12px 0"><div><span class="small muted">購入価格</span><br><b style="font-size:20px;color:#ffe7a0">'+price.toLocaleString('ja-JP')+' pt</b></div><div><span class="small muted">現在の残高</span><br><b style="font-size:20px;color:#67e8f9">'+balance.toLocaleString('ja-JP')+' pt</b></div></div>'+
+    (insufficient?'<p class="small" style="color:#fca5a5">ポイントが不足しています。ポイントを追加してから購入してください。</p>':'')+
+    '<button type="button" id="buyRacePrediction-'+Number(raceNo)+'" class="btn primary" '+(insufficient?'disabled':'')+' style="width:100%;border:1px solid #f6d477;background:linear-gradient(100deg,#9b6c19,#e6bd5d);color:#171717;font-weight:900">'+(insufficient?'ポイント残高不足':'この予想を購入する（'+price+' pt）')+'</button>'+
+    '</section>';
+   const buyButton=panel.querySelector('#buyRacePrediction-'+Number(raceNo));
+   if(buyButton)buyButton.onclick=async()=>{
+    buyButton.disabled=true;buyButton.textContent='購入処理中…';
+    try{
+     const {data:result,error:buyError}=await cloudClient.rpc('suijin_open_prediction_purchase',{...params,p_confirm_purchase:true});
+     if(buyError)throw buyError;
+     if(!result?.purchased){
+      if(result?.insufficient_points){
+       panel.innerHTML='<div class="empty">ポイントが不足しています。現在の残高：'+Number(result.balance||0).toLocaleString('ja-JP')+' pt ／ 必要：'+price+' pt</div>';
+       panel.dataset.loaded='false';
+       await loadWallet?.();
+       return;
+      }
+      throw new Error(result?.message||'購入を完了できませんでした。');
+     }
+     await loadWallet?.();
+     await renderRacePredictionPurchasePanel({date,venue,raceNo,panel});
+    }catch(buyError){
+     buyButton.disabled=false;buyButton.textContent='購入を再試行';
+     const message=escapeHtml(buyError?.message||String(buyError));
+     let errorBox=panel.querySelector('[data-purchase-error]');
+     if(!errorBox){errorBox=document.createElement('p');errorBox.dataset.purchaseError='true';errorBox.className='small';errorBox.style.color='#fca5a5';panel.querySelector('section')?.appendChild(errorBox);}
+     if(errorBox)errorBox.textContent='購入できませんでした：'+message;
+    }
+   };
+   panel.dataset.loaded='true';
+   return;
+  }
+  const x=access.prediction||{};
   const bets=Array.isArray(x.bet_combinations)?x.bet_combinations:[];
   const hitSet=new Set(Array.isArray(x.hit_combinations)?x.hit_combinations.map(v=>String(v).replace(/[^1-6]/g,'')):[]);
   const actual=String(x.actual_payout_combination||x.actual_order||'').replace(/[^1-6]/g,'');
@@ -5036,8 +5070,8 @@ async function renderRacePredictionPurchasePanel({date,venue,raceNo,panel}){
   const status=x.result_status==='checked'?'結果確定':x.result_status==='cancelled'?'中止':'結果待ち';
   const investment=Number(x.investment_yen??bets.length*Number(x.unit_stake_yen||100));
   panel.innerHTML='<section style="padding:12px;border:1px solid #b88b35;border-radius:11px;background:linear-gradient(145deg,rgba(40,34,22,.92),rgba(12,25,34,.96));color:#f4f6fa">'+
-   '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><h3 style="margin:0;color:#ffe7a0">'+esc(venue)+' '+raceNo+'R｜本命予想</h3><span class="small" style="font-weight:850;color:'+(x.result_status==='checked'?'#86efac':'#bae6fd')+'">'+status+'</span></div>'+
-   '<p class="small muted" style="margin:6px 0">本命予想一覧に保存されている、このレースの予想内容を表示しています。'+(x.engine_version==='standard_post_exhibition_v1'?'（展示後再評価の記録）':'')+'</p>'+
+   '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><h3 style="margin:0;color:#ffe7a0">'+esc(x.venue_name||venue)+' '+raceNo+'R｜本命予想</h3><span class="small" style="font-weight:850;color:'+(x.result_status==='checked'?'#86efac':'#bae6fd')+'">'+status+'</span></div>'+
+   '<p class="small muted" style="margin:6px 0">購入済み｜'+Number(access.price_points||300).toLocaleString('ja-JP')+' pt ／ '+(x.engine_version==='standard_post_exhibition_v1'?'展示後再評価':'本命予想')+'</p>'+
    (scoreHtml?'<h4 style="margin:10px 0 5px;color:#67e8f9">6艇評価</h4>'+scoreHtml:'')+
    '<h4 style="margin:12px 0 5px;color:#67e8f9">本命予想の買い目（'+bets.length+'点）</h4><div style="line-height:2">'+betHtml+'</div>'+
    '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:12px;font-size:12px"><div><span class="muted">購入点数</span><br><b>'+bets.length+'点</b></div><div><span class="muted">投資金額</span><br><b>'+investment.toLocaleString('ja-JP')+'円</b></div><div><span class="muted">払戻金額</span><br><b>'+Number(x.returned_yen||0).toLocaleString('ja-JP')+'円</b></div></div>'+
