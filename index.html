@@ -1865,7 +1865,7 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
     <p class="small muted">開催日・競艇場・レース番号を選択して「このレースを分析」を押すと、選んだレースの6艇について当日展示と過去履歴を比較します。</p>
     <div class="grid">
       <div class="field"><label for="analysisRaceDate">開催日</label><input id="analysisRaceDate" type="date"></div>
-      <div class="field"><label for="analysisRaceVenue">競艇場</label><select id="analysisRaceVenue"><option>桐生</option><option>戸田</option><option>江戸川</option><option>平和島</option><option>多摩川</option><option>浜名湖</option><option>蒲郡</option><option>常滑</option><option>津</option><option>三国</option><option>びわこ</option><option>住之江</option><option>尼崎</option><option>鳴門</option><option>丸亀</option><option>児島</option><option>宮島</option><option>徳山</option><option>下関</option><option>若松</option><option>芦屋</option><option>福岡</option><option>唐津</option><option>大村</option></select></div>
+      <div class="field"><label for="analysisRaceVenue">競艇場</label><select id="analysisRaceVenue" disabled><option value="">開催場を読み込み中…</option></select><p class="small muted" id="analysisVenueStatus" aria-live="polite">開催情報を確認しています…</p></div>
       <div class="field"><label for="analysisRaceNo">レース番号</label><select id="analysisRaceNo"><option value="1">1R</option><option value="2">2R</option><option value="3">3R</option><option value="4">4R</option><option value="5">5R</option><option value="6">6R</option><option value="7">7R</option><option value="8">8R</option><option value="9">9R</option><option value="10">10R</option><option value="11">11R</option><option value="12">12R</option></select></div>
       <div class="field"><label for="analysisWindDir">風向</label><select id="analysisWindDir"><option value="">未入力</option><option>向かい風</option><option>追い風</option><option>左横風</option><option>右横風</option></select></div>
       <div class="field"><label for="analysisWindSpeed">風速（m/s）</label><input id="analysisWindSpeed" type="number" min="0" step="0.1" placeholder="未入力"></div>
@@ -5035,8 +5035,50 @@ $('runPrediction').onclick=async()=>{
  finally{predictionTrialCapture=false;btn.disabled=false;btn.textContent='このレースを予想する';}
 };
 $('analysisRaceDate').value=new Date().toLocaleDateString('sv-SE');
-$('analysisRaceVenue').value='桐生';
+$('analysisRaceVenue').innerHTML='<option value="">開催場を読み込み中…</option>';
+$('analysisRaceVenue').disabled=true;
+$('analysisRaceDate').addEventListener('change',loadAnalysisVenuesForDate);
+
+let analysisVenueRequestId=0;
+async function loadAnalysisVenuesForDate(){
+ const date=$('analysisRaceDate').value,select=$('analysisRaceVenue'),status=$('analysisVenueStatus');
+ const requestId=++analysisVenueRequestId;
+ if(!date){select.innerHTML='<option value="">開催日を選択してください</option>';select.disabled=true;status.textContent='先に開催日を選択してください。';return;}
+ const previous=select.value;
+ select.disabled=true;select.innerHTML='<option value="">開催場を読み込み中…</option>';status.textContent=date+' の開催場を確認しています…';
+ try{
+  const compact=date.replaceAll('-',''),dateUrl='https://boatraceopenapi.github.io/api/v1/'+date.slice(0,4)+'/'+compact+'.json';
+  const isToday=date===localDate();
+  let response=await fetch(isToday?'https://boatraceopenapi.github.io/api/v1/today.json':dateUrl,{cache:'no-store'});
+  if(!response.ok&&isToday)response=await fetch(dateUrl,{cache:'no-store'});
+  if(!response.ok)throw new Error(response.status===404?'この日は開催データがありません。':'開催情報を取得できません（'+response.status+'）');
+  const payload=await response.json();
+  if(requestId!==analysisVenueRequestId)return;
+  const stadiums=payload?.programs?.stadiums;
+  if(!stadiums||typeof stadiums!=='object')throw new Error('開催データの形式を確認できませんでした。');
+  const available=venues.filter(name=>{
+   const data=stadiums[String(venueCodes[name])],rs=data?.races||{};
+   const hasRaces=Object.entries(rs).some(([n,r])=>Number(n)>=1&&Number(n)<=12&&r&&typeof r==='object');
+   if(!hasRaces)return false;
+   const official=getVenueOfficialStatus(data,name);
+   return !official||!['開催中止','中止順延','順延','開催なし'].includes(official.status);
+  });
+  if(!available.length){
+   select.innerHTML='<option value="">開催場なし</option>';select.disabled=true;status.textContent=date+' は開催している競艇場がありません。';return;
+  }
+  select.innerHTML=available.map(name=>'<option value="'+name+'">'+name+'</option>').join('');
+  select.disabled=false;
+  select.value=available.includes(previous)?previous:available[0];
+  status.textContent=date+' の開催場 '+available.length+'場を表示中。';
+ }catch(error){
+  if(requestId!==analysisVenueRequestId)return;
+  select.innerHTML='<option value="">開催場を取得できません</option>';select.disabled=true;
+  status.textContent=(error?.message||'開催情報を取得できませんでした。')+' 日付や通信状態を確認してください。';
+ }
+}
+
 $('analysisRaceNo').value='1';
+loadAnalysisVenuesForDate();
 $('analysisVenue').onchange=renderAnalysis;
 $('refreshHistory').onclick=renderHistory;
 updateBackupStatus();
