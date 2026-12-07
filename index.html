@@ -3196,17 +3196,21 @@ async function togglePostExhibitionInline(article,options={}){
    const endpoint=SUPABASE_URL+'/functions/v1/get-race-odds?date='+encodeURIComponent(compact)+'&venue='+encodeURIComponent(String(venueCode).padStart(2,'0'))+'&race='+encodeURIComponent(String(raceNo))+'&type=3t';
    let oddsPayload=null,raw=null,oddsSourceLabel='最新オッズ',livePayload=null;
    if(cloudClient&&cloudUser){
-    const {data:snapshots,error:snapshotError}=await cloudClient.from('race_odds_snapshots').select('payload,source,official_updated_at,is_closing_snapshot,captured_at').eq('user_id',cloudUser.id).eq('race_date',date).eq('venue_code',venueCode).eq('race_no',raceNo).eq('odds_type','3t').order('is_closing_snapshot',{ascending:false}).order('captured_at',{ascending:false}).limit(10);
+    // venue_codeの数値・文字列差で締切スナップショットを取りこぼさないよう、
+    // 日付・ユーザー・レース番号・券種で取得後、場コードを正規化して照合する。
+    const {data:snapshots,error:snapshotError}=await cloudClient.from('race_odds_snapshots').select('venue_code,payload,source,official_updated_at,is_closing_snapshot,captured_at').eq('user_id',cloudUser.id).eq('race_date',date).eq('race_no',raceNo).eq('odds_type','3t').order('is_closing_snapshot',{ascending:false}).order('captured_at',{ascending:false}).limit(100);
     if(snapshotError)throw snapshotError;
-    const saved=(snapshots||[]).find(row=>row?.payload?.odds?.trifecta);
-    if(saved){oddsPayload=saved.payload;raw=saved.payload.odds.trifecta;oddsSourceLabel=saved.is_closing_snapshot?'締切時保存オッズ':'保存済みオッズ';}
+    const normalizedVenue=String(venueCode).replace(/^0+/,'');
+    const matchingSnapshots=(snapshots||[]).filter(row=>String(row.venue_code).replace(/^0+/,'')===normalizedVenue&&row?.payload?.odds?.trifecta);
+    const saved=matchingSnapshots.find(row=>row.is_closing_snapshot)||matchingSnapshots[0];
+    if(saved){oddsPayload=saved.payload;raw=saved.payload.odds.trifecta;oddsSourceLabel=saved.is_closing_snapshot?'締切時保存オッズ':'保存済みオッズ（締切時データではありません）';}
    }
    if(!raw&&!validPayouts.length){
     const oddsResponse=await fetch(endpoint,{method:'GET',cache:'no-store',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Accept:'application/json'}});
     livePayload=await oddsResponse.json().catch(()=>null);
     if(oddsResponse.ok&&livePayload?.success&&livePayload?.odds?.trifecta){oddsPayload=livePayload;raw=livePayload.odds.trifecta;}
    }
-   if(!raw)throw new Error(validPayouts.length?'レース終了後のため販売オッズは取得できません。確定払戻を上に表示しています。':livePayload?.error||'最新オッズ・締切時保存オッズともに見つかりませんでした。');
+   if(!raw)throw new Error(validPayouts.length?'締切時オッズの保存データが見つかりません。今回のレースの締切時スナップショットが保存されていない可能性があります。確定払戻は上に表示しています。':livePayload?.error||'最新オッズ・締切時保存オッズともに見つかりませんでした。');
 
    const normalize=value=>String(value??'').replace(/[^1-6]/g,'');
    const readTrifectaOdds=(source,combo)=>{
