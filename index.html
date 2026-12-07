@@ -3205,12 +3205,30 @@ async function togglePostExhibitionInline(article,options={}){
     const saved=matchingSnapshots.find(row=>row.is_closing_snapshot)||matchingSnapshots[0];
     if(saved){oddsPayload=saved.payload;raw=saved.payload.odds.trifecta;oddsSourceLabel=saved.is_closing_snapshot?'締切時保存オッズ':'保存済みオッズ（締切時データではありません）';}
    }
-   if(!raw&&!validPayouts.length){
-    const oddsResponse=await fetch(endpoint,{method:'GET',cache:'no-store',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Accept:'application/json'}});
+   // 払戻が確定していても、締切時スナップショットがなければ公式オッズ取得を必ず試す。
+   // 従来は validPayouts.length があると公式取得をスキップしており、
+   // 結果確定後に締切時オッズを表示できない原因になっていた。
+   if(!raw){
+    const oddsResponse=await fetch(endpoint+'&refresh=1',{method:'GET',cache:'no-store',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Accept:'application/json'}});
     livePayload=await oddsResponse.json().catch(()=>null);
-    if(oddsResponse.ok&&livePayload?.success&&livePayload?.odds?.trifecta){oddsPayload=livePayload;raw=livePayload.odds.trifecta;}
+    if(oddsResponse.ok&&livePayload?.success&&livePayload?.odds?.trifecta){
+     oddsPayload=livePayload;raw=livePayload.odds.trifecta;
+     oddsSourceLabel=validPayouts.length?'公式オッズ（レース後取得）':'公式取得オッズ';
+     // レース後取得分は「締切時保存」と偽装せず、通常スナップショットとして保存する。
+     if(cloudClient&&cloudUser){
+      const {error:saveFallbackError}=await cloudClient.from('race_odds_snapshots').insert({
+       user_id:cloudUser.id,race_date:date,venue_code:Number(venueCode),race_no:Number(raceNo),
+       odds_type:'3t',official_updated_at:livePayload.officialUpdatedAt||null,
+       source:(livePayload.source||'BOAT RACE公式')+'・レース後取得',
+       payload:livePayload,is_closing_snapshot:false
+      });
+      if(saveFallbackError)console.warn('レース後取得オッズの保存に失敗:',saveFallbackError);
+     }
+    }
    }
-   if(!raw)throw new Error(validPayouts.length?'締切時オッズの保存データが見つかりません。今回のレースの締切時スナップショットが保存されていない可能性があります。確定払戻は上に表示しています。':livePayload?.error||'最新オッズ・締切時保存オッズともに見つかりませんでした。');
+   if(!raw)throw new Error(validPayouts.length
+    ?'確定払戻データは取得済みですが、公式3連単オッズを取得できませんでした。締切時保存オッズも見つかっていません。'
+    :(livePayload?.error||'公式オッズ・締切時保存オッズともに見つかりませんでした。'));
 
    const normalize=value=>String(value??'').replace(/[^1-6]/g,'');
    const readTrifectaOdds=(source,combo)=>{
