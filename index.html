@@ -4997,6 +4997,56 @@ function openRacePredictionWorkspace(date,venue,raceNo,returnTab='racecards'){pr
  $('predictionOutput').innerHTML='';$('racePredictionWorkspaceTitle').textContent=venue+' '+n+'R｜予想組み立て';$('predictionStatus').textContent=venue+' '+n+'R のアプリ分析を開始します。';
  showTab('racePredictionWorkspace');loadUserPredictionForCurrentRace();$('runPrediction').click();
 }
+async function renderRacePredictionPurchasePanel({date,venue,raceNo,panel}){
+ if(!panel)return;
+ panel.dataset.loaded='false';
+ panel.innerHTML='<p class="small muted">本命予想の保存データを読み込んでいます…</p>';
+ if(!cloudClient||!cloudUser){
+  panel.innerHTML='<div class="empty">本命予想を表示するにはログインしてください。</div>';
+  return;
+ }
+ try{
+  const venueCode=Number(venueCodes?.[venue]);
+  if(!Number.isInteger(venueCode)||!date)throw new Error('開催日または競艇場を特定できません。');
+  const {data,error}=await cloudClient.from('race_prediction_trials')
+   .select('id,venue_code,venue_name,race_no,boat_rankings,input_snapshot,bet_combinations,investment_yen,unit_stake_yen,result_status,actual_order,actual_payout_combination,hit_combinations,returned_yen,engine_version,created_at,updated_at')
+   .eq('user_id',cloudUser.id).eq('race_date',date)
+   .eq('venue_code',venueCode).eq('race_no',Number(raceNo)).limit(100);
+  if(error)throw error;
+  const rows=data||[];
+  if(!rows.length){
+   panel.innerHTML='<div class="empty">'+escapeHtml(venue)+' '+raceNo+'R の本命予想はまだ保存されていません。</div>';
+   panel.dataset.loaded='true';
+   return;
+  }
+  const rowTimestamp=row=>Math.max(Date.parse(row.updated_at||'')||0,Date.parse(row.created_at||'')||0);
+  const score=row=>(row.result_status==='checked'?1000000000000000:0)+(Array.isArray(row.bet_combinations)&&row.bet_combinations.length?1000000000000:0)+rowTimestamp(row);
+  const x=rows.reduce((best,row)=>!best||score(row)>score(best)?row:best,null);
+  const bets=Array.isArray(x.bet_combinations)?x.bet_combinations:[];
+  const hitSet=new Set(Array.isArray(x.hit_combinations)?x.hit_combinations.map(v=>String(v).replace(/[^1-6]/g,'')):[]);
+  const actual=String(x.actual_payout_combination||x.actual_order||'').replace(/[^1-6]/g,'');
+  if(x.result_status==='checked'&&actual.length===3&&bets.some(b=>String(b).replace(/[^1-6]/g,'')===actual))hitSet.add(actual);
+  const esc=v=>escapeHtml(String(v??''));
+  const betHtml=bets.length?bets.map(b=>{
+   const combo=String(b).replace(/[^1-6]/g,''),hit=hitSet.has(combo);
+   return '<span style="display:inline-block;margin:4px;padding:8px 10px;border:1px solid '+(hit?'#ef4444':'#35556a')+';border-radius:8px;background:'+(hit?'rgba(127,29,29,.72)':'#1c3343')+';color:'+(hit?'#fecaca':'#e0f2fe')+';font-weight:900">'+esc(combo.split('').join('-'))+(hit?' 的中':'')+'</span>';
+  }).join(''):'<span class="small muted">本命予想の買い目は未保存です。</span>';
+  const scores=Array.isArray(x.input_snapshot?.boat_score_snapshots)?x.input_snapshot.boat_score_snapshots:(Array.isArray(x.boat_rankings)?x.boat_rankings:[]);
+  const scoreHtml=scores.length?'<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:10px 0">'+scores.slice().sort((a,b)=>Number(a.lane)-Number(b.lane)).map(v=>'<div style="padding:8px;border:1px solid #236579;border-radius:8px;background:#0b2634;color:#e0f2fe"><small>'+esc(v.lane)+'号艇</small><br><b style="font-size:18px;color:#67e8f9">'+(v.score==null?'—':esc(v.score)+'点')+'</b></div>').join('')+'</div>':'';
+  const status=x.result_status==='checked'?'結果確定':x.result_status==='cancelled'?'中止':'結果待ち';
+  const investment=Number(x.investment_yen??bets.length*Number(x.unit_stake_yen||100));
+  panel.innerHTML='<section style="padding:12px;border:1px solid #b88b35;border-radius:11px;background:linear-gradient(145deg,rgba(40,34,22,.92),rgba(12,25,34,.96));color:#f4f6fa">'+
+   '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><h3 style="margin:0;color:#ffe7a0">'+esc(venue)+' '+raceNo+'R｜本命予想</h3><span class="small" style="font-weight:850;color:'+(x.result_status==='checked'?'#86efac':'#bae6fd')+'">'+status+'</span></div>'+
+   '<p class="small muted" style="margin:6px 0">本命予想一覧に保存されている、このレースの予想内容を表示しています。'+(x.engine_version==='standard_post_exhibition_v1'?'（展示後再評価の記録）':'')+'</p>'+
+   (scoreHtml?'<h4 style="margin:10px 0 5px;color:#67e8f9">6艇評価</h4>'+scoreHtml:'')+
+   '<h4 style="margin:12px 0 5px;color:#67e8f9">本命予想の買い目（'+bets.length+'点）</h4><div style="line-height:2">'+betHtml+'</div>'+
+   '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:12px;font-size:12px"><div><span class="muted">購入点数</span><br><b>'+bets.length+'点</b></div><div><span class="muted">投資金額</span><br><b>'+investment.toLocaleString('ja-JP')+'円</b></div><div><span class="muted">払戻金額</span><br><b>'+Number(x.returned_yen||0).toLocaleString('ja-JP')+'円</b></div></div>'+
+   '</section>';
+  panel.dataset.loaded='true';
+ }catch(e){
+  panel.innerHTML='<div class="empty">本命予想を読み込めませんでした：'+escapeHtml(e?.message||String(e))+'</div>';
+ }
+}
 function loadUserPredictionForCurrentRace(){
  const key=predictionRaceKey($('predictionDate').value,$('predictionVenue').value,$('predictionRaceNo').value),saved=readPredictionStore(USER_PREDICTIONS_KEY)[key]||{};
  $('userPickFirst').value=saved.first||'';$('userPickSecond').value=saved.second||'';$('userPickThird').value=saved.third||'';$('userPredictionNote').value=saved.note||'';renderUserPredictionComparison();
@@ -6457,7 +6507,7 @@ async function renderVenueRaceCards(){
  <button type="button" data-score-rate-race="${n}">得点率</button>
  <button type="button" data-prediction-build-race="${n}">予想購入</button>
  <button type="button" data-result-race="${n}">結果</button>
- </div><div id="raceOddsPanel-${n}" class="hidden"></div><div id="raceSeriesPanel-${n}" class="hidden racecard-season-panel"></div><div id="raceFrameInfoPanel-${n}" class="hidden frame-info-panel"></div><div id="raceScoreRateSection-${n}" class="hidden panel"><h3>今節 得点率</h3><p class="small muted" id="raceScoreRateStatus-${n}">今節の結果を集計します。</p><div id="raceScoreRatePanel-${n}"></div></div><div id="raceMotorInlineSection-${n}" class="hidden"><p class="home-sub" id="raceMotorInlineStatus-${n}">このレースの6艇の機力分析を表示します。</p><div id="raceMotorInlinePanel-${n}"></div></div><div id="raceFInfoPanel-${n}" class="hidden"></div><div id="raceShobugakePanel-${n}" class="hidden"></div><div id="raceResultSection-${n}" class="hidden"><p class="home-sub" id="raceResultStatus-${n}">レース終了後に結果・払戻を取得できます。</p><div id="raceResultPanel-${n}"></div></div></article>`;
+ </div><div id="racePredictionPurchasePanel-${n}" class="hidden race-prediction-purchase-panel"></div><div id="raceOddsPanel-${n}" class="hidden"></div><div id="raceSeriesPanel-${n}" class="hidden racecard-season-panel"></div><div id="raceFrameInfoPanel-${n}" class="hidden frame-info-panel"></div><div id="raceScoreRateSection-${n}" class="hidden panel"><h3>今節 得点率</h3><p class="small muted" id="raceScoreRateStatus-${n}">今節の結果を集計します。</p><div id="raceScoreRatePanel-${n}"></div></div><div id="raceMotorInlineSection-${n}" class="hidden"><p class="home-sub" id="raceMotorInlineStatus-${n}">このレースの6艇の機力分析を表示します。</p><div id="raceMotorInlinePanel-${n}"></div></div><div id="raceFInfoPanel-${n}" class="hidden"></div><div id="raceShobugakePanel-${n}" class="hidden"></div><div id="raceResultSection-${n}" class="hidden"><p class="home-sub" id="raceResultStatus-${n}">レース終了後に結果・払戻を取得できます。</p><div id="raceResultPanel-${n}"></div></div></article>`;
  }).join('');
   previouslyOpen.forEach(id=>$(id)?.classList.remove('hidden'));
  };
@@ -7274,14 +7324,21 @@ async function renderVenueRaceCards(){
   if(section.dataset.loaded==='true')return;
   await renderRaceScoreRate({venue:homeVenue,date,entrants:scoreRateRacersByRace.get(n)||rs[String(n)]?.racers||{},race:rs[String(n)]||{},section,status,panel});section.dataset.loaded='true';
  });
- $('racecardList').querySelectorAll('[data-prediction-build-race]').forEach(b=>b.onclick=()=>{
-  // Use the containing race card as the source of truth, not a potentially stale button dataset.
+ $('racecardList').querySelectorAll('[data-prediction-build-race]').forEach(b=>b.onclick=async()=>{
   const card=b.closest('article[id^="racecard-"]');
   const cardRace=card?Number(card.id.replace('racecard-','')):NaN;
   const buttonRace=Number(b.dataset.predictionBuildRace);
   const n=Number.isInteger(cardRace)&&cardRace>=1&&cardRace<=12?cardRace:buttonRace;
   if(!Number.isInteger(n)||n<1||n>12){console.error('予想対象レース番号を特定できません',card,b);return;}
-  openRacePredictionWorkspace(date,venue,n);
+  const panel=$('racePredictionPurchasePanel-'+n);
+  if(!panel)return;
+  const opening=panel.classList.contains('hidden');
+  panel.classList.toggle('hidden',!opening);
+  b.setAttribute('aria-expanded',String(opening));
+  b.classList.toggle('active',opening);
+  if(opening&&panel.dataset.loaded!=='true'){
+   await renderRacePredictionPurchasePanel({date,venue,raceNo:n,panel});
+  }
  });
  $('racecardList').querySelectorAll('[data-analyze-race]').forEach(b=>b.onclick=async()=>{
   const n=Number(b.dataset.analyzeRace),section=$('raceMotorInlineSection-'+n),panel=$('raceMotorInlinePanel-'+n),status=$('raceMotorInlineStatus-'+n);
