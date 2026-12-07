@@ -65,10 +65,20 @@ Deno.serve(async(req:Request)=>{
   const dailyRows:any[]=[];
   const motorNumbers=[...new Set(Array.from({length:6},(_,i)=>num(racers[String(i+1)]?.motor_number)).filter((x):x is number=>x!==null))];
   const allHistory:any[]=[];
+  // Production history only: no production service key or member data is used.
+  let sharedMotorClient:any=null,sharedMotorToken:string|null=null;
+  if(new URL(projectUrl).hostname==="czvszhezzeksfftlorbz.supabase.co" && motorNumbers.length){
+   if(!serviceKey)return json({error:"共通モーター履歴接続設定なし"},500);
+   const localAdmin=createClient(projectUrl,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
+   const {data:readToken,error:tokenError}=await localAdmin.rpc("suijin_shared_motor_token");
+   if(tokenError||!readToken)return json({error:"共通モーター履歴の認証設定を確認してください"},500);
+   sharedMotorToken=readToken;
+   sharedMotorClient=createClient("https://lampwxgrkrxjszmeodls.supabase.co","sb_publishable_pecHHkePLOHtu8jdf1XHFw_9G45JYZ4",{auth:{persistSession:false,autoRefreshToken:false}});
+  }
   if(motorNumbers.length){
    let historyOffset=0;
    while(true){
-    const {data:historyPage,error:historyError}=await supabase.from("historical_motor_entries").select("race_date,race_no,motor_number,exhibition_time,lap_time,straight_time,turn_time,exhibition_st,exhibition_st_is_f,finish_rank").eq("user_id",auth.user.id).eq("venue_code",venueCode).in("motor_number",motorNumbers).lt("race_date",date).gte("race_date",min180).order("race_date",{ascending:false}).range(historyOffset,historyOffset+999);
+    const {data:historyPage,error:historyError}=sharedMotorClient ? await sharedMotorClient.rpc("suijin_shared_motor_history",{p_token:sharedMotorToken,p_venue:venueCode,p_motors:motorNumbers,p_date:date,p_offset:historyOffset}) : await supabase.from("historical_motor_entries").select("race_date,race_no,motor_number,exhibition_time,lap_time,straight_time,turn_time,exhibition_st,exhibition_st_is_f,finish_rank").eq("user_id",auth.user.id).eq("venue_code",venueCode).in("motor_number",motorNumbers).lt("race_date",date).gte("race_date",min180).order("race_date",{ascending:false}).range(historyOffset,historyOffset+999);
     if(historyError)return json({error:"モーター履歴取得失敗: "+historyError.message},500);
     allHistory.push(...(historyPage??[]));
     if(!historyPage||historyPage.length<1000)break;
