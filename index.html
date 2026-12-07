@@ -2698,15 +2698,19 @@ async function loadMainPredictionCumulative(){
   const all=[];let offset=0;const batchSize=1000;
   while(true){
    const {data,error}=await cloudClient.from('race_prediction_trials')
-    .select('race_date,bet_combinations,result_status,hit_combinations,investment_yen,returned_yen,unit_stake_yen')
+    .select('engine_version,race_date,bet_combinations,result_status,hit_combinations,investment_yen,returned_yen,unit_stake_yen')
     .eq('user_id',cloudUser.id).gte('race_date','2026-12-02')
+    .in('engine_version',['standard_pre_exhibition_v1','standard_post_exhibition_v1','standard_v1'])
     .order('race_date').range(offset,offset+batchSize-1);
    if(error)throw error;
    const page=data||[];all.push(...page);
    if(page.length<batchSize)break;
    offset+=batchSize;
   }
-  const active=all.filter(x=>x.result_status!=='cancelled').map(x=>({...x,race_date:normalizeRaceDate(x.race_date)}));
+  const normalized=all.filter(x=>x.result_status!=='cancelled').map(x=>({...x,race_date:normalizeRaceDate(x.race_date)}));
+  // 初回予想と展示後再評価は別集計。既存 standard_v1 は旧形式の初回記録として扱う。
+  const active=normalized.filter(x=>x.engine_version!=='standard_post_exhibition_v1');
+  const postActive=normalized.filter(x=>x.engine_version==='standard_post_exhibition_v1');
   const summarize=rows=>{
    const checked=rows.filter(x=>x.result_status==='checked');
    const hits=checked.filter(x=>Array.isArray(x.hit_combinations)&&x.hit_combinations.length>0);
@@ -2730,7 +2734,7 @@ async function loadMainPredictionCumulative(){
   status.textContent='2026/12/02以降｜全レース初回予想 '+values.races+'件を集計。独立パターン・ロジック検証の成績は含みません。';
 
   if(dailyBox&&dailyStatus){
-   const dates=[...new Set(active.map(x=>normalizeRaceDate(x.race_date)).filter(Boolean))].sort().reverse();
+   const dates=[...new Set([...active,...postActive].map(x=>normalizeRaceDate(x.race_date)).filter(Boolean))].sort().reverse();
    const dateSelect=$('mainPredictionDailyDate');
    if(!dates.length){
     if(dateSelect)dateSelect.innerHTML='<option value="">日付データなし</option>';
@@ -2748,10 +2752,10 @@ async function loadMainPredictionCumulative(){
      const previous=dateSelect.value;
      dateSelect.innerHTML=dates.map(date=>'<option value="'+date+'">'+esc(date.replace(/-/g,'/'))+'</option>').join('');
      dateSelect.value=dates.includes(previous)?previous:dates[0];
-     dateSelect.onchange=()=>renderMainPredictionDailyDate(active,dates,dateSelect.value,summarize,metricHtml,money,rate,esc,dailyBox,dailyStatus);
+     dateSelect.onchange=()=>renderMainPredictionDailyDate(active,postActive,dates,dateSelect.value,summarize,metricHtml,money,rate,esc,dailyBox,dailyStatus);
     }
     const selectedDate=dateSelect?.value||dates[0];
-    renderMainPredictionDailyDate(active,dates,selectedDate,summarize,metricHtml,money,rate,esc,dailyBox,dailyStatus);
+    renderMainPredictionDailyDate(active,postActive,dates,selectedDate,summarize,metricHtml,money,rate,esc,dailyBox,dailyStatus);
    }
   }
  }catch(e){
@@ -2760,7 +2764,7 @@ async function loadMainPredictionCumulative(){
  }
 }
 
-function renderMainPredictionDailyDate(active,dates,date,summarize,metricHtml,money,rate,esc,dailyBox,dailyStatus){
+function renderMainPredictionDailyDate(active,postActive,dates,date,summarize,metricHtml,money,rate,esc,dailyBox,dailyStatus){
  if(!date||!dates.includes(date)){
   dailyBox.innerHTML='<div class="empty">表示できる日付がありません。</div>';
   dailyStatus.textContent='日付を選択してください。';
@@ -2769,12 +2773,13 @@ function renderMainPredictionDailyDate(active,dates,date,summarize,metricHtml,mo
  const dayRows=active.filter(x=>x.race_date===date);
  const day=summarize(dayRows);
  const through=summarize(active.filter(x=>x.race_date<=date));
+ const postDay=summarize(postActive.filter(x=>x.race_date===date));
  const label=date.replace(/-/g,'/');
  dailyBox.innerHTML='<section class="main-daily-entry"><div class="main-daily-date">'+esc(label)+'</div><div class="main-daily-columns">'+
   '<div class="main-daily-block"><h3>当日成績</h3><div class="main-daily-metrics">'+metricHtml(day)+'</div><p class="main-daily-meta">対象 '+day.races+'R ／ 的中 '+day.hits+'R・結果確定 '+day.checked+'R<br>払戻金額 '+money(day.returned)+'</p></div>'+
   '<div class="main-daily-block cumulative"><h3>その日までの累計</h3><div class="main-daily-metrics">'+metricHtml(through)+'</div><p class="main-daily-meta">対象 '+through.races+'R ／ 的中 '+through.hits+'R・結果確定 '+through.checked+'R<br>総払戻金額 '+money(through.returned)+'</p></div>'+
-  '</div></section>';
- dailyStatus.textContent='表示中：'+label+'｜全 '+dates.length+'日から選択。結果未確定レースは的中率の分母から除外し、中止レースは集計対象外です。';
+  '</div><div class="main-daily-block post-reassessment" style="margin-top:10px"><h3>展示後・再評価後の当日成績</h3><div class="main-daily-metrics">'+metricHtml(postDay)+'</div><p class="main-daily-meta">再評価済み '+postDay.races+'R ／ 的中 '+postDay.hits+'R・結果確定 '+postDay.checked+'R<br>払戻金額 '+money(postDay.returned)+'<br><span class="small muted">初回予想とは別集計。展示後の買い目・投資額・結果だけを反映します。</span></p></div></section>';
+ dailyStatus.textContent='表示中：'+label+'｜全 '+dates.length+'日から選択。初回予想と展示後再評価は別集計。結果未確定レースは的中率の分母から除外し、中止レースは集計対象外です。';
 }
 
 async function loadMainPredictionRaceCards(){
@@ -2954,7 +2959,7 @@ async function togglePostExhibitionInline(article){
   const resultHtml=ranked.length>=3||validPayouts.length?'<section style="margin-top:12px;padding:11px;border:1px solid #16a34a;border-radius:9px;background:rgba(20,83,45,.18)"><h4 style="margin:0 0 7px;color:#86efac">確定結果</h4><div style="font-size:22px;font-weight:950;color:#f8fafc">'+(actualCombination||'着順確認中')+'</div>'+(validPayouts.length?validPayouts.map(p=>'<div class="small" style="margin-top:5px;color:#bbf7d0">3連単 '+String(p.combination).replace(/[^1-6]/g,'').split('').join('-')+' ／ 払戻 '+Number(p.amount).toLocaleString('ja-JP')+'円</div>').join(''):'<div class="small muted">払戻情報はまだ公開されていません。</div>')+'</section>':'';
   if((ranked.length>=3||validPayouts.length)&&cloudClient&&cloudUser){
    try{
-    const {data:trialRows,error:trialError}=await cloudClient.from('race_prediction_trials').select('id,bet_combinations,unit_stake_yen,result_status').eq('user_id',cloudUser.id).eq('race_date',date).eq('venue_code',venueCode).eq('race_no',raceNo).order('created_at',{ascending:false}).limit(1);
+    const {data:trialRows,error:trialError}=await cloudClient.from('race_prediction_trials').select('id,bet_combinations,unit_stake_yen,result_status').eq('user_id',cloudUser.id).eq('race_date',date).eq('venue_code',venueCode).eq('race_no',raceNo).eq('engine_version','standard_post_exhibition_v1').order('created_at',{ascending:false}).limit(1);
     if(trialError)throw trialError;
     const trial=trialRows?.[0];
     if(trial&&trial.result_status!=='checked'&&validPayouts.length){
@@ -2976,8 +2981,8 @@ async function togglePostExhibitionInline(article){
    $('analysisWindSpeed').value=preview.wind_speed??'';
    $('analysisWaveHeight').value=preview.wave_height??'';
    $('analysisEntry').value=Array.from({length:6},(_,i)=>previewRacers[String(i+1)]?.course_number??i+1).join('');
-   predictionTrialCapture=false;window.__BML_LAST_RACE_ANALYSIS__=null;
-   await loadRaceMotors();
+   predictionTrialCapture=true;window.__BML_FORCE_POST_EXHIBITION_CAPTURE__=true;window.__BML_LAST_RACE_ANALYSIS__=null;
+   try{await loadRaceMotors();}finally{predictionTrialCapture=false;window.__BML_FORCE_POST_EXHIBITION_CAPTURE__=false;}
    snapshot=window.__BML_LAST_RACE_ANALYSIS__;
    if(!snapshot||snapshot.date!==date||snapshot.venue!==venue||snapshot.raceNo!==raceNo)throw new Error($('raceAnalysisStatus')?.textContent||'展示後の再評価結果を取得できませんでした。');
    bets=Array.isArray(snapshot.bets)?snapshot.bets:[];
@@ -7542,8 +7547,12 @@ async function loadRaceMotors(){
    if(!cloudClient||!cloudUser){const saveLabel=$('hybridTrialSaveStatus');if(saveLabel)saveLabel.textContent='クラウド保存なし：3日間の記録にはログインが必要です。';}
   }
   if(predictionTrialCapture&&cloudClient&&cloudUser){
-   const trialPayload={user_id:cloudUser.id,race_date:date,venue_code:code,venue_name:homeVenue,race_no:homeRace,engine_version:"standard_v1",priority_type:"STANDARD",a_material_score:null,b_material_score:null,boat_rankings:boatRankings,scenario_snapshot:{summary:scenarioData.summary??null,scenarios:scenarioRows,eligibility:{mode:"STANDARD"}},input_snapshot:{generated_at:new Date().toISOString(),source:data.source??null,wind_direction:env.wind_direction??null,wind_speed:env.wind_speed??null,wave_height:env.wave_height??null,entry_prediction:env.entry_prediction??null,score_note:"全艇の総合評価順位と展開・選手・モーター評価を使う通常予想。オッズによる買い目除外なし。",score_rule:{version:"standard_score_v1",minimum_weight:.40,minimum_components:2,weights:{motor:.40,start:.25,recent_form:.20,course_fit:.15}},boat_score_snapshots:boatScoreSnapshots},bet_combinations:hybridTrialBets,unit_stake_yen:100,investment_yen:hybridTrialBets.length*100,forecast_snapshot:{engine_version:"standard_v1",generated_at:new Date().toISOString(),bet_strategy:laneOneFirst?"1号艇1着評価・6点":"全艇総合評価順位ベース・10点",bet_combinations:hybridTrialBets},outcome_status:"pending"};
-   const {data:existingTrial,error:existingTrialError}=await cloudClient.from("race_prediction_trials").select("id,bet_combinations,created_at,priority_type,a_material_score,b_material_score,engine_version").eq("user_id",cloudUser.id).eq("race_date",date).eq("venue_code",code).eq("race_no",homeRace).in("engine_version",["hybrid_trial_v0.3","standard_v1"]).maybeSingle();
+   const captureEngineVersion=window.__BML_FORCE_POST_EXHIBITION_CAPTURE__?"standard_post_exhibition_v1":"standard_v1";
+   const captureStage=captureEngineVersion==="standard_post_exhibition_v1"?"post_exhibition":"pre_exhibition";
+   const trialPayload={user_id:cloudUser.id,race_date:date,venue_code:code,venue_name:homeVenue,race_no:homeRace,engine_version:captureEngineVersion,priority_type:"STANDARD",a_material_score:null,b_material_score:null,boat_rankings:boatRankings,scenario_snapshot:{summary:scenarioData.summary??null,scenarios:scenarioRows,eligibility:{mode:"STANDARD"}},input_snapshot:{generated_at:new Date().toISOString(),source:data.source??null,wind_direction:env.wind_direction??null,wind_speed:env.wind_speed??null,wave_height:env.wave_height??null,entry_prediction:env.entry_prediction??null,score_note:"全艇の総合評価順位と展開・選手・モーター評価を使う通常予想。オッズによる自動除外なし。",score_rule:{version:captureStage==="post_exhibition"?"standard_post_exhibition_score_v1":"standard_score_v1",stage:captureStage,minimum_weight:.40,minimum_components:2,weights:{motor:.40,start:.25,recent_form:.20,course_fit:.15}},boat_score_snapshots:boatScoreSnapshots},bet_combinations:hybridTrialBets,unit_stake_yen:100,investment_yen:hybridTrialBets.length*100,forecast_snapshot:{engine_version:captureEngineVersion,stage:captureStage,generated_at:new Date().toISOString(),bet_strategy:laneOneFirst?"1号艇1着評価・6点":"全艇総合評価順位ベース・10点",bet_combinations:hybridTrialBets},outcome_status:"pending"};
+   let existingQuery=cloudClient.from("race_prediction_trials").select("id,bet_combinations,created_at,priority_type,a_material_score,b_material_score,engine_version").eq("user_id",cloudUser.id).eq("race_date",date).eq("venue_code",code).eq("race_no",homeRace);
+   existingQuery=captureEngineVersion==="standard_post_exhibition_v1"?existingQuery.eq("engine_version",captureEngineVersion):existingQuery.in("engine_version",["hybrid_trial_v0.3","standard_v1"]);
+   const {data:existingTrial,error:existingTrialError}=await existingQuery.maybeSingle();
    let trialSaveError=existingTrialError||null,trialSaved=false;
    if(!trialSaveError&&!existingTrial){const {error}=await cloudClient.from("race_prediction_trials").insert(trialPayload);trialSaveError=error;trialSaved=!error;}
    else if(!trialSaveError&&existingTrial&&!(existingTrial.bet_combinations||[]).length&&hybridTrialBets.length){
@@ -7551,7 +7560,7 @@ async function loadRaceMotors(){
     trialSaveError=error;trialSaved=!error;
    }
    const saveLabel=$('hybridTrialSaveStatus');
-   if(saveLabel)saveLabel.textContent=trialSaveError?"試験記録の保存失敗："+trialSaveError.message:existingTrial&&trialSaved?"既存の初回判定を保持し、買い目10点を追加保存しました。":existingTrial?"既存の初回予想を保持（"+existingTrial.priority_type+"／A "+existingTrial.a_material_score+"点・B "+existingTrial.b_material_score+"点）。":"初回予想・6艇スコア内訳・評価材料をクラウド保存しました。";
+   if(saveLabel)saveLabel.textContent=trialSaveError?"試験記録の保存失敗："+trialSaveError.message:existingTrial&&trialSaved?(captureStage==="post_exhibition"?"既存の展示後予想に買い目を追加保存しました。":"既存の初回判定に買い目を追加保存しました。"):existingTrial?(captureStage==="post_exhibition"?"既存の展示後予想を保持しました。":"既存の初回予想を保持しました。"):(captureStage==="post_exhibition"?"展示後予想・6艇スコア内訳・評価材料を保存しました。":"初回予想・6艇スコア内訳・評価材料をクラウド保存しました。");
    if(trialSaveError)console.warn("Prediction trial save failed",trialSaveError);
   }
 const environmentText='風向 '+safe(env.wind_direction||'未入力')+'／風速 '+(env.wind_speed==null?'未入力':Number(env.wind_speed)+'m/s')+'／波高 '+(env.wave_height==null?'未入力':Number(env.wave_height)+'cm')+'／進入 '+safe(env.entry_prediction||'未入力');const scenarioHtml='<section class="card" style="margin-top:14px;padding:14px"><h3 style="margin:0 0 8px">展開シナリオ（選手傾向ベース）</h3><div class="home-sub">'+safe(scenarioData.summary||'展開データなし')+'</div><div class="home-sub">当日条件：'+environmentText+'</div>'+(scenarioRows.length?scenarioRows.map(s=>'<div style="border-top:1px solid var(--line);padding:10px 0"><b>'+safe(s.title)+'</b> <span class="small muted">信頼度：'+safe(s.confidence)+'</span><div class="home-sub">根拠：'+safe(s.support)+'｜想定進入：'+safe(s.planned_course??'枠なり仮定')+'コース｜コース適性：'+safe(s.course_fit)+'｜ST目安：'+(s.start_average==null?'未取得':Number(s.start_average).toFixed(3)+'秒（'+Number(s.start_sample_count||0)+'件）')+'｜ST根拠：'+safe(s.start_basis||'未確認')+'</div><div class="home-sub">攻めの成立材料：'+safe(s.interaction_assessment||"未評価")+'｜ST比較：'+safe(s.start_status||"未評価")+'（'+safe(s.start_detail||"")+'）</div><div class="home-sub">機力比較：'+safe(s.motor_status||"未評価")+'（'+safe(s.motor_detail||"")+'）｜間の艇：'+Number(s.blocker_count||0)+'艇／攻め側よりSTが速い艇 '+Number(s.faster_blockers||0)+'艇</div>'+(Array.isArray(s.finish_candidates)&&s.finish_candidates.length?'<div class="home-sub"><b>攻めが動いた場合の2・3着候補（過去コース別成績）</b>：'+s.finish_candidates.map(c=>c.lane+'号艇・'+c.course+'コース／2連対 '+(c.top2_rate==null?'—':Number(c.top2_rate).toFixed(1)+'%')+'／3連対 '+(c.top3_rate==null?'—':Number(c.top3_rate).toFixed(1)+'%')+'／'+c.starts+'走｜同じ決まり手時：2着 '+(c.combination_second_rate==null?'—':c.combination_second_rate+'%')+'・3着 '+(c.combination_third_rate==null?'—':c.combination_third_rate+'%')+'（'+Number(c.combination_attempts||0)+'件）').join(' ｜ ')+'</div>':'')+(Array.isArray(s.best_trios)&&s.best_trios.length?'<div class="home-sub"><b>過去の同一レース実績による3連単候補</b>：'+s.best_trios.map(t=>s.candidate_lanes[0]+'-'+t.second_lane+'-'+t.third_lane+'｜3着順まで一致 '+(t.exact_rate==null?'—':t.exact_rate+'%')+'（'+t.exact_count+'/'+t.opportunities+'件）｜2着 '+(t.second_rate==null?'—':t.second_rate+'%')+'・3着 '+(t.third_rate==null?'—':t.third_rate+'%')+'｜'+t.confidence).join(' ｜ ')+'</div>':'')+'<div class="home-sub">'+safe(s.caveat)+'</div></div>').join(''):'<div class="home-sub" style="padding-top:8px">現時点では候補を表示できるだけのデータがありません。</div>')+'<div class="small muted">※これは選手の過去傾向から抽出した展開候補で、進入・展示・風・波・当日の機力を含む確定予想ではありません。</div></section>'; $('raceMotorCards').insertAdjacentHTML('beforeend',scenarioHtml);const trendHtml='<section class="card" style="margin-top:12px;padding:14px"><h3 style="margin:0 0 8px">競艇場別・水面条件と決まり手の傾向</h3><div class="home-sub">照合済み '+Number(envTrend.sample_count||0)+'レース／環境記録 '+Number(envTrend.record_count||0)+'件｜'+safe(envTrend.status||'データなし')+'</div><h4 style="margin:12px 0 6px">風向・風速・波高別</h4>'+(envGroups.length?envGroups.map(g=>'<div style="border-top:1px solid var(--line);padding:8px 0"><b>'+safe(g.condition)+'</b><div class="home-sub">'+Number(g.races)+'レース｜最多決まり手 '+safe(g.top_method||'未取得')+'（'+Number(g.top_method_count||0)+'回）｜最多勝ちコース '+safe(g.top_course||'未取得')+'コース（'+Number(g.top_course_count||0)+'回）｜'+safe(g.confidence)+'</div><div class="home-sub">コース別1着率：'+(Array.isArray(g.course_win_rates)?g.course_win_rates.map(c=>c.course+'コース '+Number(c.win_rate).toFixed(1)+'%（'+c.wins+'/'+c.starts+'）').join(' ／ '):'集計データなし')+'</div></div>').join(''):'<div class="home-sub">結果と環境条件が照合できるデータがまだありません。</div>')+'<h4 style="margin:14px 0 6px">風向 × 風速 × 波高（複合条件）</h4>'+((envTrend.combined_groups||[]).length?envTrend.combined_groups.map(g=>'<div style="border-top:1px solid var(--line);padding:8px 0"><b>'+safe(g.condition)+'</b><div class="home-sub">'+Number(g.races)+'レース｜最多勝ちコース '+safe(g.top_course||'未取得')+'コース｜'+safe(g.confidence)+'</div><div class="home-sub">コース別1着率：'+g.course_win_rates.map(c=>c.course+'コース '+Number(c.win_rate).toFixed(1)+'%（'+c.wins+'/'+c.starts+'）').join(' ／ ')+'</div></div>').join(''):'<div class="home-sub">3条件すべてが記録された照合済みレースを蓄積中です。</div>')+'<h4 style="margin:14px 0 6px">直近30・50・100レース比較</h4>'+((envTrend.rolling_windows||[]).map(w=>'<div style="border-top:1px solid var(--line);padding:8px 0"><b>'+w.window_size+'レース枠</b><div class="home-sub">有効サンプル '+w.sample_count+'/'+w.required_count+'｜'+safe(w.status)+'｜最多勝ちコース '+safe(w.top_course||'未取得')+'コース</div><div class="home-sub">'+(w.ready?'コース別1着率：'+w.course_win_rates.map(c=>c.course+'コース '+Number(c.win_rate).toFixed(1)+'%').join(' ／ '):'必要なレース数が集まるまで予想評価には使用しません。')+'</div></div>').join(''))+'<div class="small muted">'+safe(envTrend.note||'少数データから傾向を断定しません。')+'</div></section>'+'<section class="card" style="margin-top:12px;padding:14px"><h3 style="margin:0 0 8px">全国24場・水面特性データベース</h3><div class="home-sub">全競艇場の照合済みレースを蓄積。30レース未満は参考傾向としても断定せず、予想評価には使用しません。</div>'+((data.venue_water_profiles||[]).map(v=>'<div style="border-top:1px solid var(--line);padding:9px 0"><b>'+safe(v.venue_name)+'</b><span class="home-sub">｜照合済み '+Number(v.verified_races)+'レース｜'+safe(v.status)+'</span>'+(Number(v.verified_races)>=30?'<div class="home-sub">コース別1着率：'+v.course_win_rates.map(c=>c.course+'コース '+Number(c.win_rate).toFixed(1)+'%（'+c.wins+'/'+c.starts+'）').join(' ／ ')+'</div><div class="home-sub">風向傾向：'+(v.wind_groups||[]).slice(0,3).map(g=>safe(g.condition)+' '+g.races+'R').join(' ／ ')+'</div><div class="home-sub">風速傾向：'+(v.speed_groups||[]).slice(0,3).map(g=>safe(g.condition)+' '+g.races+'R').join(' ／ ')+'</div><div class="home-sub">波高傾向：'+(v.wave_groups||[]).slice(0,3).map(g=>safe(g.condition)+' '+g.races+'R').join(' ／ ')+'</div><div class="home-sub">潮位傾向：'+(v.tide_groups||[]).slice(0,3).map(g=>safe(g.condition)+' '+g.races+'R').join(' ／ ')+'</div><div class="home-sub">水温傾向：'+(v.water_temperature_groups||[]).slice(0,3).map(g=>safe(g.condition)+' '+g.races+'R').join(' ／ ')+'</div>':'<div class="home-sub">必要なサンプル数までデータ蓄積中。現在は予想評価に反映しません。</div>')+'</div>').join(''))+'<section class="card" style="margin-top:12px;padding:14px"><h3 style="margin:0 0 8px">選手の条件別スタート力・コース相性</h3><div class="home-sub">本番STと展示STの差、実際に走ったコース、風向・風速別の成績を確認できます。Fスタートは平均から除外。</div>'+((data.racer_venue_compatibility||[]).length?(data.racer_venue_compatibility||[]).map(r=>'<div style="border-top:1px solid var(--line);padding:9px 0"><b>'+safe(r.racer_name||'選手')+'</b><span class="home-sub">｜'+safe(r.racer_registration_no)+'｜'+r.races+'レース・'+r.starts+'走｜平均本番ST '+(r.average_actual_st??'—')+'（'+r.actual_st_samples+'件）｜展示ST '+(r.average_exhibition_st??'—')+'（'+r.exhibition_st_samples+'件）｜本番−展示 '+(r.st_delta??'—')+'</span><div class="home-sub">コース別：'+(r.course_groups||[]).map(g=>safe(g.condition)+' '+g.starts+'走・ST '+(g.average_actual_st??'—')+'・1着率 '+g.win_rate+'%').join(' ／ ')+'</div><div class="home-sub">風向別：'+(r.wind_groups||[]).map(g=>safe(g.condition)+' '+g.starts+'走・ST '+(g.average_actual_st??'—')+'・1着率 '+g.win_rate+'%').join(' ／ ')+'</div><div class="home-sub">風速別：'+(r.wind_speed_groups||[]).map(g=>safe(g.condition)+' '+g.starts+'走・ST '+(g.average_actual_st??'—')+'・1着率 '+g.win_rate+'%').join(' ／ ')+'</div><div class="home-sub">判定：'+safe(r.confidence)+'</div></div>').join(''):'<div class="home-sub">選手別データを蓄積中です。</div>')+'<div class="small muted">条件別の件数も必ず併記。選手単位で30レース未満の場合は予想評価に使用しません。30レース到達後も、条件ごとの少数データは参考値扱いです。</div></section>';+'<div class="small muted">取得できない結果・条件不一致・進入/着順が不完全なレースは集計対象外です。</div></section>';+'<section class="card" style="margin-top:12px;padding:14px"><h3 style="margin:0 0 8px">選手 × 競艇場 × 水面条件 相性分析</h3><div class="home-sub">この競艇場の照合済みレースから選手ごとの条件別成績を集計。30レース未満は予想評価に使用しません。</div>'+((data.racer_venue_compatibility||[]).length?(data.racer_venue_compatibility||[]).map(r=>'<div style="border-top:1px solid var(--line);padding:9px 0"><b>'+safe(r.racer_name||'選手')+'</b><span class="home-sub">｜登録 '+safe(r.racer_registration_no)+'｜'+r.starts+'走｜1着 '+r.wins+'回（'+Number(r.win_rate).toFixed(1)+'%）｜'+safe(r.confidence)+'</span><div class="home-sub">風向：'+(r.wind_groups||[]).slice(0,2).map(g=>safe(g.condition)+' '+g.starts+'走・'+g.win_rate+'%').join(' ／ ')+'</div><div class="home-sub">風速：'+(r.wind_speed_groups||[]).slice(0,2).map(g=>safe(g.condition)+' '+g.starts+'走・'+g.win_rate+'%').join(' ／ ')+'</div><div class="home-sub">波高：'+(r.wave_groups||[]).slice(0,2).map(g=>safe(g.condition)+' '+g.starts+'走・'+g.win_rate+'%').join(' ／ ')+'</div><div class="home-sub">水温：'+(r.water_temperature_groups||[]).slice(0,2).map(g=>safe(g.condition)+' '+g.starts+'走・'+g.win_rate+'%').join(' ／ ')+'</div><div class="home-sub">潮位：'+(r.tide_groups||[]).slice(0,2).map(g=>safe(g.condition)+' '+g.starts+'走・'+g.win_rate+'%').join(' ／ ')+'</div></div>').join(''):'<div class="home-sub">選手別の照合済みデータを蓄積中です。</div>')+'<div class="small muted">Fスタートは平均ST計算から除外。2000行を超える場合は取得上限があります。選手単位のサンプル数が30レースに達するまでは予想評価に使用しません。</div></section>'; $('raceMotorCards').insertAdjacentHTML('beforeend',trendHtml);
