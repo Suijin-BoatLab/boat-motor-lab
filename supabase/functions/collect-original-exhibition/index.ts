@@ -187,7 +187,7 @@ Deno.serve(async (req: Request) => {
             exhibition_st: numberOrNull(previewRacer.start_timing),
             exhibition_st_is_f: String(previewRacer.start_timing ?? "").trim().toUpperCase().startsWith("F"),
             source_name: "boatraceopenapi-v1+boatcast-original-exhibition",
-            source_data: { original_exhibition_source: "BOATCAST", half_lap_time: original.half_lap_time ?? null },
+            source_data: { original_exhibition_source: "BOATCAST", half_lap_time: original.half_lap_time ?? null, racer, preview: previewRacer, motor_top_2_percent: racer.motor_top_2_percent ?? null, tilt_adjustment: previewRacer.tilt_adjustment ?? racer.tilt_adjustment ?? null },
           });
         }
         const { data: existing, error: existingError } = await supabase.from("historical_motor_entries")
