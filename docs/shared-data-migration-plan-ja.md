@@ -417,3 +417,57 @@ GitHub `development` の現行 `index.html`（約71.9万文字）を再取得し
 6. 予想履歴・検証履歴・ポイント・会員情報は共通化対象から外す。
 
 今回もコードの読み取りと設計書の更新のみ。本番/開発DB、アプリ画面、接続先、データ、自動処理プログラムは変更していない。
+
+
+## 2026-12-07 追加調査・自動処理の保存経路と読み取り権限（読み取りのみ）
+
+本番・開発ブランチ双方のEdge Functions一覧を再取得し、本番側の主要処理ソースを読み取った。加えて、本番DBの対象テーブルについてRLS有効状態、ポリシー、テーブル権限を確認した。関数の実行・データ更新・権限変更は行っていない。
+
+### 自動処理の追加確認
+
+| 処理 | 現行の動作 | 共通化に向けた判断 |
+|---|---|---|
+| `analyze-race-motors` v102 | モーター/選手履歴、選手マスター、F情報、払戻結果などをログインユーザーIDで読み込む。分析画面から入力した展示・環境情報の一部を個人の `historical_motor_entries` / `race_records` に保存する。 | 公式履歴の読み取りとユーザー入力を分ける。共通データ切替後も分析時の個人入力を誤って共有しない。 |
+| `auto-sync-race-results` v27 | 既存の `race_payout_results` または `race_records` から保存先ユーザーを選択し、結果と選手履歴をそのユーザーIDで保存。後続の補完・人気順更新も同じ所有者を条件に処理。 | 結果の共通保存先を用意するまで、現行処理を変更しない。共通化時は初回保存と後続補完の両方を同じ共通キーで処理する。 |
+| `sync-race-results` v14 | 認証ユーザーIDで `race_payout_results` を読み書きする。 | 画面起点の結果取得も共通保存経路へ統合する対象。 |
+| `auto-collect-original-exhibition` v4 | モーター履歴の最多所有者を選び、そのユーザーIDで展示履歴と収集チェックを保存。 | 所有者選択方式を将来廃止し、共通保存先へ一度だけ保存する。 |
+| `collect-original-exhibition` v6 | 認証ユーザーIDで展示履歴と収集チェックを保存。 | 自動収集版とは別のユーザー起点経路。両方の書き込みを共通化設計に含める。 |
+| `import-motor-history-day` v4 / `import-motor-history-range` v9 | ログインユーザーIDを付けて日別モーター情報・詳細履歴を保存。 | 公式履歴の共通取り込みへ変更する対象。日別JSONの扱いは詳細履歴と別に設計する。 |
+| `sync-racer-profiles` v4 | ログインユーザーIDで選手マスターを読み、更新。 | 選手登録番号を共通キーとするプロフィール保存へ切り替える対象。 |
+| `sync-kyoteibiyori-f-data` v5 | 選手マスターの最多所有者を選び、公式F情報をそのユーザーIDで保存。 | 公式F情報は個人の手入力F記録とは別の共通保存先へ分離する。 |
+| `sync-kyoteibiyori-race-f-data` v3 | 登録番号で選手マスターを検索し、見つかった所有者のIDで公式F情報スナップショットを保存。 | 同じ公式情報がどのユーザーのマスターに存在するかで保存先が変わらないようにする。 |
+| `get-race-odds` v18 | サービス側クライアントで `race_odds_cache` を読み書きし、日付・場・レース・オッズ種別で更新。 | 既存の共通キャッシュ方式。ただしアプリ利用者が直接読む権限は別途設計が必要。 |
+| `probe-closing-odds` v3 | 締切時オッズの掲載場所・ページ構造を調査する処理。正式な締切時オッズ履歴の保存処理は確認できない。 | 締切時オッズが保存済みであるとは扱わない。正式な取得・保存経路を別途確立する。 |
+
+### 共通データ候補の読み取り権限確認
+
+本番DBで確認した設定は次の通り。RLSは行単位の閲覧制限、GRANTはテーブル自体への操作許可を意味する。
+
+| テーブル | RLS | 現在の一般利用者向け読み取り | 判断 |
+|---|---|---|---|
+| `race_odds_cache` | 有効、ポリシーなし | anon/authenticated向けSELECTなし。service_roleにはSELECT等あり。 | サービス側専用の共通キャッシュ。画面から直接読む前提にしない。 |
+| `historical_weather_entries` | 有効、ポリシーなし | anon/authenticated向けSELECTなし。service_role向けの読み取り権限も確認されず。 | ユーザーIDがないだけでは共有データとして読めない。権限・読み取り経路を設計する必要。 |
+| `official_venue_status` | 有効 | anon/authenticated向けSELECTポリシーとGRANTあり。 | 既存の全利用者向け共通データ。 |
+| `official_series_score_snapshots` | 有効 | anon/authenticated向けSELECTポリシーとGRANTあり。 | 既存の全利用者向け共通データ。 |
+| `motor_maintenance_source_events` | 有効 | authenticated向けSELECTポリシーとGRANTあり。anon向けSELECTなし。 | ログイン会員向け共通データ。 |
+| `venue_original_exhibition_capabilities` | 有効 | authenticated向けSELECTポリシーとGRANTあり。anon向けSELECTなし。 | ログイン会員向け共通マスター。 |
+| `venue_equipment_generations` | 有効 | anon/authenticated向けSELECTポリシーとGRANTあり。 | 既存の全利用者向け共通マスター。 |
+| `racer_master` | 有効 | authenticated向けSELECT GRANTはあるが、ポリシーは本人のuser_idのみ。 | 現状はユーザー所有型。 |
+| `historical_racer_entries` | 有効 | authenticated向けSELECT GRANTはあるが、ポリシーは本人のuser_idのみ。 | 現状はユーザー所有型。 |
+| `historical_motor_entries` | 有効 | authenticated向けSELECT GRANTはあるが、ポリシーは本人のuser_idのみ。 | 現状はユーザー所有型。 |
+| `race_payout_results` | 有効 | authenticated向けSELECT GRANTはあるが、ポリシーは本人のuser_idのみ。 | 現状はユーザー所有型。 |
+| `original_exhibition_collection_checks` | 有効 | authenticated向けSELECT GRANTはあるが、ポリシーは本人のuser_idのみ。 | 画面のユーザー条件なしクエリだけでは共有されない。 |
+
+### 追加で確定した設計上の注意
+
+1. 共通キャッシュや公式データの一部は、保存先にユーザーIDがなくても、アプリ利用者が読み取れるとは限らない。RLSとGRANTをセットで確認する。
+2. `historical_weather_entries` は共通キーで保存する関数がある一方、現在のDB設定では一般利用者向け読み取りが許可されていない。既存の画面が利用できると決めつけず、呼び出し経路を別途確認する。
+3. `race_odds_cache` はサービス側専用のキャッシュとして扱い、ユーザー画面からの読み取りは安全なAPI経由にする案を優先する。
+4. 公式結果・選手履歴・展示の自動処理には、最多所有者やログインユーザーを保存先に選ぶ処理が複数残っている。共通化後は個人IDに依存しない保存先と一意キーを使う。
+5. 締切時オッズの調査処理は存在するが、正式な保存処理は未確認。レース後に取得したオッズを締切時オッズとして表示しない区別を維持する。
+
+### 現在の作業範囲と安全確認
+
+- 実施したこと: Edge Functions一覧・ソースの読み取り、RLS/GRANTの読み取り確認、設計上の注意点の整理。
+- 実施していないこと: Edge Functionの起動、関数コード変更/再デプロイ、DBへのINSERT/UPDATE/DELETE、権限変更、マイグレーション適用、アプリの接続先変更。
+- 現行開発アプリと本番データは変更していない。
