@@ -7823,6 +7823,32 @@ async function loadRaceMotors(){
   const metricSpecs=[{key:'exhibition_time',days:30,min:3,weight:.35},{key:'exhibition_time',days:180,min:10,weight:.25},{key:'straight_time',days:30,min:3,weight:.25},{key:'straight_time',days:180,min:10,weight:.15}];
   for(const spec of metricSpecs){const eligible=boats.filter(x=>{const h=x.history?.find(v=>v.days===spec.days);return !!x.motor_number&&h?.[spec.key]!=null&&Number(h[spec.key+'_count'])>=spec.min;}).sort((x,y)=>Number(x.history.find(h=>h.days===spec.days)[spec.key])-Number(y.history.find(h=>h.days===spec.days)[spec.key]));if(eligible.length<2)continue;let i=0;while(i<eligible.length){let j=i;const base=Number(eligible[i].history.find(h=>h.days===spec.days)[spec.key]);while(j+1<eligible.length&&Math.abs(Number(eligible[j+1].history.find(h=>h.days===spec.days)[spec.key])-base)<=.000001)j++;const rank=100*(1-(i+j)/2/(eligible.length-1));for(let k=i;k<=j;k++){const lane=eligible[k].lane,p=motorParts.get(lane)||{weighted:0,weight:0,count:0,metrics:new Set()};p.weighted+=rank*spec.weight;p.weight+=spec.weight;p.count++;p.metrics.add(spec.key);motorParts.set(lane,p);}i=j+1;}}
   for(const [lane,p] of motorParts)if(p.count>=2&&p.weight>0&&p.metrics.has('exhibition_time')&&p.metrics.has('straight_time'))motorScores.set(lane,Math.round(p.weighted/p.weight));
+  // 過去のモーター履歴が十分にない開催初期・新モーター等では、
+  // 今回の6艇の展示データ（展示・直線・回り足・1周）を相対比較して暫定モーター評価を作る。
+  // 履歴評価が3艇未満しか成立しない場合は混在を避け、当日比較に全艇を統一する。
+  const motorScoreSources=new Map();
+  if(motorScores.size<3){
+   const currentSpecs=[{key:'exhibition_time',weight:.35},{key:'straight_time',weight:.30},{key:'turn_time',weight:.25},{key:'lap_time',weight:.10}];
+   const currentParts=new Map(boats.map(x=>[Number(x.lane),{weighted:0,weight:0,count:0}]));
+   for(const spec of currentSpecs){
+    const eligible=boats.filter(x=>x.current?.[spec.key]!=null&&Number.isFinite(Number(x.current[spec.key]))&&Number(x.current[spec.key])>0)
+     .sort((a,b)=>Number(a.current[spec.key])-Number(b.current[spec.key]));
+    if(eligible.length<2)continue;
+    let i=0;
+    while(i<eligible.length){
+     let j=i;const base=Number(eligible[i].current[spec.key]);
+     while(j+1<eligible.length&&Math.abs(Number(eligible[j+1].current[spec.key])-base)<.000001)j++;
+     const rank=100*(1-(i+j)/2/(eligible.length-1));
+     for(let k=i;k<=j;k++){const p=currentParts.get(Number(eligible[k].lane));p.weighted+=rank*spec.weight;p.weight+=spec.weight;p.count++;}
+     i=j+1;
+    }
+   }
+   const fallbackScores=[...currentParts.entries()].filter(([,p])=>p.count>=2&&p.weight>=.40);
+   if(fallbackScores.length>=3){
+    motorScores.clear();
+    for(const [lane,p] of fallbackScores){motorScores.set(lane,Math.round(p.weighted/p.weight));motorScoreSources.set(lane,'当日展示比較');}
+   }
+  }
   const motorRank=(key)=>{const eligible=boats.filter(x=>{const h=x.history?.find(v=>v.days===180);return h?.[key]!=null&&Number(h[key+'_count'])>=10;}).sort((a,b)=>Number(a.history.find(h=>h.days===180)[key])-Number(b.history.find(h=>h.days===180)[key]));const out=new Map();let i=0;while(i<eligible.length){let j=i;const base=Number(eligible[i].history.find(h=>h.days===180)[key]);while(j+1<eligible.length&&Math.abs(Number(eligible[j+1].history.find(h=>h.days===180)[key])-base)<=.000001)j++;const rank=(i+j)/2+1;for(let k=i;k<=j;k++)out.set(eligible[k].lane,rank);i=j+1;}return out;};
   const exhibitionRanks=motorRank('exhibition_time'),straightRanks=motorRank('straight_time'),turnRanks=motorRank('turn_time'),motorTypes=new Map();
   for(const boat of boats){const er=exhibitionRanks.get(boat.lane),sr=straightRanks.get(boat.lane),tr=turnRanks.get(boat.lane);motorTypes.set(boat.lane,er==null||sr==null||tr==null?'判定保留':sr<=Math.min(er,tr)-1?'伸び型':tr<=Math.min(er,sr)-1?'出足型':'バランス型');}
@@ -7832,7 +7858,8 @@ async function loadRaceMotors(){
   rankMetric('スタート力',x=>x.racer?.start_comparison?.predicted_actual_st??x.racer?.start_prediction?.average,.25,x=>(x.racer?.start_comparison?.predicted_actual_st!=null)||(x.racer?.start_prediction?.average!=null&&Number(x.racer?.start_prediction?.count)>=5&&Number(x.racer?.start_prediction?.coverage)>=2),true);
   rankMetric('選手近況',x=>x.racer?.history_90d?.top2_rate,.20,x=>Number(x.racer?.history_90d?.starts)>=10&&x.racer?.history_90d?.top2_rate!=null);
   rankMetric('コース適性',x=>x.racer?.course_fit?.delta,.15,x=>Number(x.racer?.course_fit?.starts)>=5&&x.racer?.course_fit?.delta!=null);
-  const scores=new Map();for(const [lane,p] of parts)if(p.weight>=.40&&p.components.length>=2)scores.set(lane,Math.round(p.weighted/p.weight));
+  for(const boat of boats){const lane=Number(boat.lane);if(motorScoreSources.has(lane)){const p=parts.get(lane);if(p&&!p.components.includes('当日展示比較')){const m=motorScores.get(lane);p.weighted+=m*.40;p.weight+=.40;p.components.push('当日展示比較');p.breakdown.push({component:'当日展示比較',score:m,weight:.40,raw_value:m,note:'今回の展示タイム・直線・回り足・1周の艇間順位'});}}}
+  const scores=new Map();for(const [lane,p] of parts)if(p.weight>=.40&&(p.components.length>=2||p.components.includes('当日展示比較')))scores.set(lane,Math.round(p.weighted/p.weight));
   const boatScoreSnapshots=boats.map(boat=>{
    const p=parts.get(boat.lane)||{weighted:0,weight:0,components:[],breakdown:[]},score=scores.has(boat.lane)?scores.get(boat.lane):null;
    const complete=score!==null;
