@@ -5788,8 +5788,8 @@ function renderVenues(){
   const dayLabel=dayRace?.day_number_source||(Number.isFinite(Number(dayRace?.day_number))&&Number(dayRace?.day_number)>0?Number(dayRace.day_number)+'日目':'');
   const raceLabel=nextRace?nextRace.number+'R':'—',timeLabel=nextRace?cutoff.toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit',hour12:false})+'締切':'—';
   const status=cancelled?official.status_detail:(noEvent?'開催なし':(active?(nextRace?'投票受付中':'本日終了'):'開催なし'));
-  const lowerLabel=cancelled||noEvent?'—':(nextRace?(dayLabel?dayLabel+'　':'')+raceLabel+'　'+timeLabel:(dayLabel||raceLabel));
-  return '<button class="venue-card '+(active?'active':'')+((cancelled||noEvent)?' cancelled':'')+'" data-v="'+v+'" data-race="'+(nextRace?nextRace.number:'')+'"><strong>'+v+(womensEvent?' ♥':'')+'</strong><span class="venue-meta '+(nextRace?'grade':'')+'">'+status+'</span><span class="venue-meta '+(urgent?'cutoff-urgent':'venue-cutoff')+'">'+lowerLabel+'</span></button>';
+  const lowerLabel=cancelled||noEvent?'—':(nextRace?(dayLabel?dayLabel+'　':'')+raceLabel:(dayLabel||raceLabel));
+  return '<button class="venue-card '+(active?'active':'')+((cancelled||noEvent)?' cancelled':'')+'" data-v="'+v+'" data-race="'+(nextRace?nextRace.number:'')+'"><strong>'+v+(womensEvent?' ♥':'')+'</strong><span class="venue-meta '+(nextRace?'grade':'')+'">'+status+'</span><span class="venue-meta venue-day-race">'+lowerLabel+'</span><span class="venue-meta venue-cutoff '+(urgent?'cutoff-urgent':'')+'">'+timeLabel+'</span></button>';
  }).join('');
  $('venueGrid').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{
   // DOM再描画前に、タップしたカードに表示されている開催場と次レース番号を確保する。
@@ -8964,6 +8964,10 @@ main .highlight,main .important{
 
 /* Give venue tiles more vertical breathing room without changing the four-column grid. */
 .home-page .venue-grid .venue-card{height:90px!important;min-height:90px!important;}
+
+.home-page .venue-card .venue-day-race,.home-page .venue-card .venue-cutoff{white-space:nowrap!important;overflow-wrap:normal!important;line-height:1.15!important;}
+.home-page .venue-card .venue-cutoff{font-size:10px!important;}
+.home-page .venue-card .cutoff-urgent{color:#ff625c!important;}
 </style>
 </body></html>
 
