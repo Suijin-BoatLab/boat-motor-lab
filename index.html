@@ -1614,9 +1614,9 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
     <div id="suijinTodayHighPayoutTop3"><p class="small muted">本日の的中結果を読み込んでいます…</p></div>
     <button type="button" class="suijin-home-link" data-home-action="mainPrediction">本命予想の集計を見る　›</button>
    </div>
-   <div class="suijin-home-panel">
+   <div class="suijin-home-panel suijin-upcoming-panel">
     <div class="suijin-home-panel-title">直近の狙い目レース</div>
-    <p>保存された予想レースをチェック</p>
+    <div id="suijinUpcomingRaces"><p class="small muted">締切の近い保存済み予想を読み込んでいます…</p></div>
     <button type="button" class="suijin-home-link" data-home-action="mainPrediction">狙い目レースを開く　›</button>
    </div>
   </div>
@@ -2724,6 +2724,43 @@ async function loadSuijinTodayHighPayoutTop3(){
  }catch(e){
   console.warn('ダッシュボード高配当的中TOP3の取得に失敗:',e);
   box.innerHTML='<p class="small muted">本日の的中ランキングを取得できませんでした。時間をおいて再読み込みしてください。</p>';
+ }
+}
+
+async function loadSuijinUpcomingRaces(){
+ const box=$('suijinUpcomingRaces');
+ if(!box)return;
+ if(!cloudClient||!cloudUser){box.innerHTML='<p class="small muted">ログインすると保存済み予想レースが表示されます。</p>';return;}
+ const date=localDate(),now=new Date();
+ try{
+  const [trialResult,scheduleResponse]=await Promise.all([
+   cloudClient.from('race_prediction_trials').select('venue_code,venue_name,race_no,result_status').eq('user_id',cloudUser.id).eq('race_date',date).limit(500),
+   fetch('https://boatraceopenapi.github.io/api/v1/'+date.slice(0,4)+'/'+date.replaceAll('-','')+'.json',{cache:'no-store'})
+  ]);
+  if(trialResult.error)throw trialResult.error;
+  if(!scheduleResponse.ok)throw new Error('開催スケジュールを取得できません（HTTP '+scheduleResponse.status+'）');
+  const schedule=await scheduleResponse.json(),stadiums=schedule?.programs?.stadiums||{};
+  const unique=new Map();
+  for(const row of trialResult.data||[]){
+   if(row.result_status==='checked'||row.result_status==='cancelled')continue;
+   const venue=String(row.venue_code),raceNo=Number(row.race_no),race=stadiums[venue]?.races?.[String(raceNo)];
+   const cutoff=raceCutoffDate(race,date);
+   if(!cutoff||cutoff.getTime()<=now.getTime())continue;
+   const key=venue+'|'+raceNo;
+   if(!unique.has(key))unique.set(key,{venue_code:Number(venue),venue_name:row.venue_name||venues[Number(venue)-1]||'競艇場',race_no:raceNo,cutoff});
+  }
+  const upcoming=[...unique.values()].sort((a,b)=>a.cutoff-b.cutoff).slice(0,3);
+  if(!upcoming.length){box.innerHTML='<p class="small muted">現在、締切前の保存済み狙い目レースはありません。</p>';return;}
+  const esc=v=>escapeHtml(String(v??''));
+  box.innerHTML='<div class="suijin-upcoming-list">'+upcoming.map(x=>{
+   const minutes=Math.max(0,Math.ceil((x.cutoff.getTime()-now.getTime())/60000));
+   const countdown=minutes<=0?'まもなく': 'あと'+minutes+'分';
+   const time=String(x.cutoff.getHours()).padStart(2,'0')+':'+String(x.cutoff.getMinutes()).padStart(2,'0');
+   return '<article class="suijin-upcoming-row"><div class="suijin-upcoming-title"><strong>'+esc(x.venue_name)+' '+x.race_no+'R</strong><span>締切 '+time+'</span></div><b class="suijin-upcoming-countdown">'+countdown+'</b></article>';
+  }).join('')+'</div>';
+ }catch(e){
+  console.warn('直近の狙い目レースの取得に失敗:',e);
+  box.innerHTML='<p class="small muted">狙い目レースを取得できませんでした。時間をおいて再読み込みしてください。</p>';
  }
 }
 
@@ -4060,7 +4097,7 @@ setInterval(()=>{
  const onHole=holeSection&&!holeSection.classList.contains('hidden');
  const shouldPollPost=!!(cloudClient&&cloudUser&&$('homeDate')?.value===localDate());
  const dashboardVisible=!!($('home')&&!$('home').classList.contains('hidden'));
- if(dashboardVisible&&cloudClient&&cloudUser)loadSuijinTodayHighPayoutTop3();
+ if(dashboardVisible&&cloudClient&&cloudUser){loadSuijinTodayHighPayoutTop3();loadSuijinUpcomingRaces();}
  if((!onMain&&!onHole&&!shouldPollPost)||todayTestAutoRefreshBusy||!cloudClient||!cloudUser)return;
  todayTestAutoRefreshBusy=true;
  const tasks=[];
@@ -5139,7 +5176,7 @@ async function cloudInit(){
  const {data:{session},error}=await cloudClient.auth.getSession();
  if(error){cloudStatus('ログイン状態を確認できません：'+error.message);return}
  cloudUser=session?.user||null;cloudRenderAuth();
- if(cloudUser){await cloudSync();await loadOriginalExhibitionVenueStatus();await loadSuijinTodayHighPayoutTop3();}
+ if(cloudUser){await cloudSync();await loadOriginalExhibitionVenueStatus();await loadSuijinTodayHighPayoutTop3();await loadSuijinUpcomingRaces();}
  cloudClient.auth.onAuthStateChange((_event,sessionNow)=>{
   cloudUser=sessionNow?.user||null;cloudRenderAuth();
   if(cloudUser)setTimeout(()=>{cloudSync();loadOriginalExhibitionVenueStatus();loadSuijinTodayHighPayoutTop3();if(!$('analysis').classList.contains('hidden'))loadHistoricalMotorHistory()},0);
@@ -8618,6 +8655,14 @@ main .highlight,main .important{
 .suijin-top-hit-tags span{padding:3px 9px;border:1px solid #24758a;border-radius:20px;color:#59e6fa;font-size:11px;font-weight:900}
 .suijin-top-hit-amount{color:#35e5fa;font-size:clamp(16px,4.2vw,22px);font-weight:1000;white-space:nowrap}
 @media(max-width:420px){.suijin-top-hit-row{grid-template-columns:34px minmax(0,1fr) auto;padding:11px 8px;gap:7px}.suijin-top-hit-rank{font-size:22px}.suijin-top-hit-title{font-size:13px}.suijin-top-hit-amount{font-size:16px}}
+
+/* Dashboard: nearest saved prediction races */
+.suijin-upcoming-list{display:grid;gap:10px;margin:10px 0 16px}
+.suijin-upcoming-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:15px 14px;border:1px solid #245b70;border-radius:15px;background:linear-gradient(110deg,rgba(8,35,49,.96),rgba(12,28,42,.96));}
+.suijin-upcoming-title{display:flex;align-items:center;flex-wrap:wrap;gap:9px;min-width:0;color:#e7f5fc;font-size:16px;font-weight:900}
+.suijin-upcoming-title span{color:#a8bfce;font-size:14px;font-weight:800;white-space:nowrap}
+.suijin-upcoming-countdown{color:#35e5fa;font-size:clamp(16px,4.3vw,22px);white-space:nowrap;font-weight:1000}
+@media(max-width:420px){.suijin-upcoming-row{padding:13px 11px}.suijin-upcoming-title{font-size:14px;gap:7px}.suijin-upcoming-title span{font-size:12px}.suijin-upcoming-countdown{font-size:18px}}
 </style>
 </body></html>
 
