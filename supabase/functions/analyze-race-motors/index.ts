@@ -228,63 +228,6 @@ Deno.serve(async(req:Request)=>{
    for(const c of Object.values(v.by_course) as any[])c.method_rate=Object.fromEntries(Object.entries(c.by_method).map(([k,n])=>[k,c.wins?Number(n)/c.wins:null]));
   }
   timings.racer_history_fetch_ms=Date.now()-stageAt;stageAt=Date.now();
-  // Persist official same-day replacement-part disclosures from the race preview.
-  // These are maintenance records for display; same-day runs remain excluded from before/after comparisons.
-  const serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")??"";
-  if(!serviceKey)return json({error:"整備履歴のサーバー権限が設定されていません"},500);
-  const maintenanceDb=createClient(Deno.env.get("SUPABASE_URL")??"",serviceKey,{auth:{persistSession:false}});
-  {
-   for(let lane=1;lane<=6;lane++){
-    const racer=racers[String(lane)]??{},motor=num(racer.motor_number),parts=preview[String(lane)]?.parts??[];
-    if(!motor||!Array.isArray(parts)||!parts.length)continue;
-    const details=parts.map((part:any)=>{const label=String(part.number_source??part.name??part.part_name??"交換部品").trim();const quantity=num(part.quantity);return label+(quantity&&quantity>1?"×"+quantity:"");}).filter(Boolean);
-    if(!details.length)continue;
-    const maintenanceDetail=details.join("、");
-    const {data:existing,error:existingError}=await maintenanceDb.from("motor_maintenance_source_events")
-     .select("id").eq("venue_code",venueCode).eq("motor_number",motor).eq("maintenance_date",date)
-     .eq("maintenance_detail",maintenanceDetail).eq("source","boatraceopenapi_preview").limit(1);
-    if(existingError)return json({error:"当日交換部品の重複確認失敗: "+existingError.message},500);
-    if(!existing?.length){
-     const {error:insertError}=await maintenanceDb.from("motor_maintenance_source_events").insert({
-      venue_code:venueCode,venue_name:names[String(venueCode)],motor_number:motor,maintenance_date:date,
-      maintenance_type:"公式直前情報・交換部品",maintenance_detail:maintenanceDetail,
-      racer_name:racer.name??null,racer_registration_no:racer.number==null?null:String(racer.number),
-      race_no:raceNo,lane,source:"boatraceopenapi_preview",
-      source_url:"https://boatraceopenapi.github.io/api/v1/"+date.slice(0,4)+"/"+date.replaceAll("-","")+".json",
-      source_payload:{parts,source:"official race preview"}
-     });
-     if(insertError)return json({error:"当日交換部品の保存失敗: "+insertError.message},500);
-    }
-   }
-  }
-  const maintenanceByMotor=new Map<number,any[]>();
-  if(motorNumbers.length){
-   // Limit display to each current motor's own service life. Motor renewal dates differ by venue,
-   // so derive the first recorded race date for each currently active motor number at this venue.
-   const motorLifeStart=new Map<number,string>();
-   const lifeMinDate=new Date(Date.parse(date+"T00:00:00Z")-365*86400000).toISOString().slice(0,10);
-   const {data:lifeRows,error:lifeError}=await supabase.from("historical_motor_entries")
-    .select("motor_number,race_date").eq("user_id",auth.user.id).eq("venue_code",venueCode)
-    .in("motor_number",motorNumbers).gte("race_date",lifeMinDate).lte("race_date",date)
-    .order("race_date",{ascending:true}).limit(10000);
-   if(lifeError)return json({error:"現行モーター使用期間取得失敗: "+lifeError.message},500);
-   for(const row of lifeRows??[]){
-    const motor=Number(row.motor_number);
-    if(!motorLifeStart.has(motor))motorLifeStart.set(motor,String(row.race_date));
-   }
-   const {data:maintenanceRows,error:maintenanceError}=await maintenanceDb.from("motor_maintenance_source_events")
-    .select("id,venue_code,venue_name,motor_number,maintenance_date,maintenance_type,maintenance_detail,racer_name,racer_registration_no,race_no,lane,source,source_url")
-    .eq("venue_code",venueCode).in("motor_number",motorNumbers)
-    .lte("maintenance_date",date).gte("maintenance_date",lifeMinDate)
-    .order("maintenance_date",{ascending:false}).limit(1000);
-   if(maintenanceError)return json({error:"モーター整備履歴取得失敗: "+maintenanceError.message},500);
-   for(const row of maintenanceRows??[]){
-    const motor=Number(row.motor_number),start=motorLifeStart.get(motor);
-    if(!start||String(row.maintenance_date)<start)continue;
-    const list=maintenanceByMotor.get(motor)??[];
-    list.push(row);maintenanceByMotor.set(motor,list);
-   }
-  }
   const historyByMotor=new Map<number,any[]>();
   for(const row of allHistory){const list=historyByMotor.get(Number(row.motor_number))??[];list.push(row);historyByMotor.set(Number(row.motor_number),list);}
   const boats=[];
@@ -309,52 +252,12 @@ Deno.serve(async(req:Request)=>{
    }
    const rows=[...detailRows,...legacyRows].sort((a,b)=>b.race_date.localeCompare(a.race_date)||Number(b.race_no??0)-Number(a.race_no??0));
    const orderedRuns=[...detailRows].sort((a,b)=>b.race_date.localeCompare(a.race_date)||Number(b.race_no??0)-Number(a.race_no??0));
-   const motorMetricKeys=["exhibition_time","straight_time","turn_time"];
-   const metricLabels:Record<string,string>={exhibition_time:"展示",straight_time:"直線",turn_time:"回り足"};
-   const classifyChange=(delta:number|null)=>delta===null?"判定保留":delta>=0.01?"改善":delta<=-0.01?"悪化":"横ばい";
-   const compareRunWindow=(series:number[],recentN:number,previousN:number)=>{
-    const recent=series.slice(0,recentN),previous=series.slice(recentN,recentN+previousN);
-    const recentAverage=recent.length===recentN?avg(recent):null,previousAverage=previous.length===previousN?avg(previous):null;
-    const delta=recentAverage!==null&&previousAverage!==null?Number((previousAverage-recentAverage).toFixed(3)):null;
-    return {recent_count:recent.length,previous_count:previous.length,recent_average:recentAverage===null?null:Number(recentAverage.toFixed(3)),previous_average:previousAverage===null?null:Number(previousAverage.toFixed(3)),improvement_delta:delta,trend:classifyChange(delta)};
-   };
-   const metricSignals:Record<string,any>={};
-   for(const key of motorMetricKeys){
-    const series=orderedRuns.map(x=>num(x[key])).filter((v):v is number=>v!==null);
-    const short=compareRunWindow(series,3,3),medium=compareRunWindow(series,10,10);
-    const last30=series.slice(0,30),older20=series.slice(10,30);
-    const baseline30=last30.length===30?avg(last30):null;
-    const prior20=older20.length===20?avg(older20):null;
-    const recent10=series.slice(0,10),recent10Average=recent10.length===10?avg(recent10):null;
-    const recentVsPrior20=recent10Average!==null&&prior20!==null?Number((prior20-recent10Average).toFixed(3)):null;
-    metricSignals[key]={label:metricLabels[key],sample_count:series.length,last3:short,last10:medium,last30_average:baseline30===null?null:Number(baseline30.toFixed(3)),last30_count:last30.length,recent10_vs_previous20:{recent_average:recent10Average===null?null:Number(recent10Average.toFixed(3)),previous_average:prior20===null?null:Number(prior20.toFixed(3)),improvement_delta:recentVsPrior20,trend:classifyChange(recentVsPrior20)}};
-   }
-   const directionCounts=(period:string)=>Object.values(metricSignals).filter((x:any)=>x[period]?.trend==="改善").length;
-   const declineCounts=(period:string)=>Object.values(metricSignals).filter((x:any)=>x[period]?.trend==="悪化").length;
-   const validMedium=Object.values(metricSignals).filter((x:any)=>x.last10?.trend!=="判定保留");
-   const improved10=directionCounts("last10"),declined10=declineCounts("last10");
-   const overallTrend=validMedium.length<2?"判定保留":improved10>=2?"上向き":declined10>=2?"下向き":improved10>0&&declined10>0?"性能別に変化":"横ばい";
-   const improved3=directionCounts("last3"),declined3=declineCounts("last3");
-   const validShort=Object.values(metricSignals).filter((x:any)=>x.last3?.trend!=="判定保留");
-   const shortTrend=validShort.length<2?"判定保留":improved3>=2?"急上昇":declined3>=2?"急下降":improved3>0&&declined3>0?"性能別に変化":"大きな変化なし";
-   const exhibitionSignal=metricSignals.exhibition_time;
-   const motorRunHistory={windows:[3,10,30].map(runs=>{const sample=orderedRuns.slice(0,runs);const out:any={runs};for(const key of motorMetricKeys){const values=sample.map(x=>num(x[key])).filter((v):v is number=>v!==null);out[key]=values.length?avg(values):null;out[key+"_count"]=values.length;}return out;}),metrics:metricSignals,recent_runs:orderedRuns.slice(0,10).map(x=>({date:x.race_date,race_no:x.race_no??null,exhibition_time:num(x.exhibition_time),straight_time:num(x.straight_time),turn_time:num(x.turn_time),lap_time:num(x.lap_time),exhibition_st:num(x.exhibition_st),finish_rank:num(x.finish_rank)}))};
-   const motorSignal={trend:overallTrend,short_term_trend:shortTrend,metrics:metricSignals,trend_basis:"直近10走とその前10走の比較（各指標を独立評価・暫定0.01秒基準）",recent3_average:exhibitionSignal?.last3?.recent_average??null,previous3_average:exhibitionSignal?.last3?.previous_average??null,sample_count:Math.min(exhibitionSignal?.last3?.recent_count??0,exhibitionSignal?.last3?.previous_count??0),recent10_average:exhibitionSignal?.last10?.recent_average??null,previous10_average:exhibitionSignal?.last10?.previous_average??null};
-   const maintenanceEvents=maintenanceByMotor.get(motor)??[];
-   const latestMaintenance=maintenanceEvents[0]??null;
-   const maintenanceCompare=(event:any)=>{
-    const before=orderedRuns.filter(x=>x.race_date<event.maintenance_date);
-    const after=orderedRuns.filter(x=>x.race_date>event.maintenance_date);
-    const compare=(key:string,n:number)=>{
-     const a=after.map(x=>num(x[key])).filter((v):v is number=>v!==null).slice(0,n);
-     const b=before.map(x=>num(x[key])).filter((v):v is number=>v!==null).slice(0,n);
-     const aa=a.length===n?avg(a):null,bb=b.length===n?avg(b):null;
-     const delta=aa!==null&&bb!==null?Number((bb-aa).toFixed(3)):null;
-     return {before_average:bb===null?null:Number(bb.toFixed(3)),after_average:aa===null?null:Number(aa.toFixed(3)),improvement_delta:delta,before_count:b.length,after_count:a.length,trend:classifyChange(delta)};
-    };
-    return {maintenance_id:event.id,maintenance_date:event.maintenance_date,maintenance_type:event.maintenance_type,maintenance_detail:event.maintenance_detail,racer_name:event.racer_name,racer_registration_no:event.racer_registration_no,race_no:event.race_no,lane:event.lane,source_type:event.source,source_url:event.source_url,comparison:{last3:{exhibition_time:compare("exhibition_time",3),straight_time:compare("straight_time",3),turn_time:compare("turn_time",3)},last10:{exhibition_time:compare("exhibition_time",10),straight_time:compare("straight_time",10),turn_time:compare("turn_time",10)}},comparison_note:"整備日当日の走行は前後関係が不明なため除外。整備後・整備前とも必要走数に達した指標のみ比較"};
-   };
-   const maintenanceAnalysis={events:maintenanceEvents,latest:latestMaintenance?maintenanceCompare(latestMaintenance):null,events_count:maintenanceEvents.length};
+   const motorRunHistory={windows:[3,10,30].map(runs=>{const sample=orderedRuns.slice(0,runs);const out:any={runs};for(const key of ["exhibition_time","straight_time","turn_time"]){const values=sample.map(x=>num(x[key])).filter((v):v is number=>v!==null);out[key]=values.length===runs?avg(values):null;out[key+"_count"]=values.length;}return out;})};
+   const trendValues=orderedRuns.slice(0,6).map(x=>num(x.exhibition_time));
+   const recent3=trendValues.slice(0,3),previous3=trendValues.slice(3,6);
+   const recent3Average=recent3.length===3&&recent3.every((v):v is number=>v!==null)?avg(recent3 as number[]):null,previous3Average=previous3.length===3&&previous3.every((v):v is number=>v!==null)?avg(previous3 as number[]):null;
+   const trendDiff=recent3Average!==null&&previous3Average!==null?previous3Average-recent3Average:null;
+   const motorSignal={trend:trendDiff===null?"判定保留":trendDiff>=0.01?"上向き":trendDiff<=-0.01?"下向き":"横ばい",recent3_average:recent3Average,previous3_average:previous3Average,sample_count:Math.min(recent3.length,previous3.length)};
    const windows=[7,30,90,180].map(days=>{
     const minDate=new Date(Date.parse(date+"T00:00:00Z")-days*86400000).toISOString().slice(0,10);
     const sample=rows.filter(x=>x.race_date>=minDate);
@@ -379,7 +282,7 @@ Deno.serve(async(req:Request)=>{
    const registrationNo=String(b.number??b.registration_number??"").trim()||null;const fReturn=registrationNo?fReturnByNo.get(registrationNo)??null:null;const fReturnSignal=(()=>{if(!fReturn||fReturn.return_analysis_status!=="比較可能")return {level:"判定保留",reason:fReturn?.return_analysis_status??"比較データなし",st_change:null};const before=Number(fReturn.pre_average_st),early=Number(fReturn.first3_average_st);if(!Number.isFinite(before)||!Number.isFinite(early)||Number(fReturn.pre_st_count)<5||Number(fReturn.first3_st_count)<3)return {level:"判定保留",reason:"STサンプル不足",st_change:null};const change=Number((early-before).toFixed(3));return {level:change>=0.03?"復帰直後は慎重傾向":change<=-0.03?"復帰直後は速化傾向":"大きな変化なし",prediction_note:change>=0.03?"スタート評価は慎重寄りに確認":change<=-0.03?"速化傾向。ただし過信せず当日展示STを優先":"F休み明けによる明確なST変化なし",score_adjustment:0,reason:"復帰直後3走とF前10走の平均ST比較（有効ST各3件以上）",st_change:change,pre_average_st:before,first3_average_st:early,pre_st_count:Number(fReturn.pre_st_count),first3_st_count:Number(fReturn.first3_st_count)};})();const racerHistory=registrationNo?racerStatsByNo.get(registrationNo)??{starts:0,wins:0,top2:0,top3:0,average_finish:null,starts90:0,wins90:0,top2_90:0,top3_90:0,finishSum90:0,start_time:null}:null;const masterProfile=registrationNo?racerProfileByNo.get(registrationNo)??null:null,profileJson=masterProfile?.profile_data??{},careerTotal=profileJson?.stats?.total??{},racer:any={name:b.racer_name??b.name??null,registration_no:registrationNo,class:masterProfile?.racer_class??b.rank_number??null,branch:masterProfile?.branch??b.branch_number??null,profile:{registration_term:masterProfile?.registration_term??null,hometown:masterProfile?.hometown??null,birth_date:masterProfile?.birth_date??null,gender:masterProfile?.gender??null,height_cm:masterProfile?.height_cm??null,weight_kg:masterProfile?.weight_kg??null,blood_type:masterProfile?.blood_type??null},career:{starts:num(careerTotal.starts),wins:num(careerTotal.wins),seconds:num(careerTotal.seconds),thirds:num(careerTotal.thirds),st_avg:num(careerTotal.st_avg),st_count:num(careerTotal.st_n),f_count:num(careerTotal.f),first:profileJson?.stats?.first??null,last:profileJson?.stats?.last??null},career_by_course:profileJson?.stats?.byCourse??[],career_by_venue:profileJson?.stats?.byVenue??[],career_by_year:profileJson?.stats?.byYear??[],national_win_rate:num(b.national_win_rate),national_place_rate:num(b.national_place_rate),local_win_rate:num(b.local_win_rate),local_place_rate:num(b.local_place_rate),decision_methods:registrationNo?decisionByNo.get(registrationNo)??{wins:0,by_method:{},method_rate:{},by_course:{}}:null,f_history:registrationNo?(fStatsByNo.get(registrationNo)??{total_f_count:0,f_count_last_6_months:0,f_count_current_period:0,latest_f_date:null,suspension_status:"F記録なし",suspension_start_date:null,suspension_end_date:null,suspension_days:null,days_since_suspension_end:null,is_suspended_on_race_date:false,incidents:[]}):null,f_return_performance:fReturn,f_return_signal:fReturnSignal,course_performance:racerHistory?.course_performance??{},start_time:racerHistory?.start_time??null,history_90d:racerHistory?{starts:racerHistory.starts90,wins:racerHistory.wins90,win_rate:racerHistory.starts90?racerHistory.wins90/racerHistory.starts90:null,top2:racerHistory.top2_90,top2_rate:racerHistory.starts90?racerHistory.top2_90/racerHistory.starts90:null,top3:racerHistory.top3_90,top3_rate:racerHistory.starts90?racerHistory.top3_90/racerHistory.starts90:null,average_finish:racerHistory.starts90?racerHistory.finishSum90/racerHistory.starts90:null}:null};
    const startPrediction=(()=>{const st=racerHistory?.start_time??{};const parts=[{key:"last10",weight:0.4,min:5},{key:"last90d",weight:0.3,min:5},{key:"venue",weight:0.3,min:3}].map(x=>({key:x.key,weight:x.weight,min:x.min,value:num(st[x.key]?.average),count:Number(st[x.key]?.count??0)})).filter(x=>x.value!==null&&x.count>=x.min);if(!parts.length)return {average:null,count:0,coverage:0,components:[],status:"データ不足"};const weight=parts.reduce((s,x)=>s+x.weight,0);const average=parts.reduce((s,x)=>s+(x.value as number)*x.weight,0)/weight;return {average:Number(average.toFixed(3)),count:Math.max(...parts.map(x=>x.count)),combined_sample_count:parts.reduce((s,x)=>s+x.count,0),coverage:parts.length,components:parts.map(x=>({period:x.key,average:x.value,count:x.count,minimum:x.min,eligible:true})),status:parts.length>=2?"複数期間で算出":"参考値（1期間のみ）"};})();const exhibitionSt=st(p.start_timing);const startComparison=(()=>{const baseline=startPrediction.average,shown=exhibitionSt.value;if(baseline===null||shown===null)return {status:"比較不可",exhibition_st:shown,delta:null,note:exhibitionSt.isF?"展示STがF": "展示STまたは本番ST目安が不足"};const delta=Number((shown-baseline).toFixed(3));return {status:delta>=0.03?"展示STは基準より遅め":delta<=-0.03?"展示STは基準より速め":"基準に近い",exhibition_st:shown,baseline_st:baseline,delta,note:"展示STと過去本番ST目安の参考比較。展示STは本番STを保証しない"};})();racer.start_prediction=startPrediction;racer.start_comparison=startComparison;const entryOrderText=String(environmentContext.entry_prediction??"").replace(/[^1-6]/g,""),entryOrder=entryOrderText.length===6&&new Set(entryOrderText.split("")).size===6?entryOrderText.split("").map(Number):null;const plannedCourse=entryOrder?entryOrder[Number(lane)-1]:Number(lane),courseData=racer.course_performance?.[String(plannedCourse)]??{},courseStData=racer.start_time?.by_course?.[String(plannedCourse)]??{},courseDecision=racer.decision_methods?.by_course?.[String(plannedCourse)]??{};const overallTop2=racerHistory?.starts?Number(racerHistory.top2||0)/Number(racerHistory.starts):null;const courseTop2=courseData.top2_rate==null?null:Number(courseData.top2_rate)/100;const courseFit=(()=>{if(!Number.isInteger(plannedCourse)||plannedCourse<1||plannedCourse>6||Number(courseData.starts||0)<5||overallTop2===null||courseTop2===null)return {status:"データ不足",course:plannedCourse,course_source:entryOrder?"入力された進入予想":"枠なり仮定",starts:Number(courseData.starts||0),top2_rate:courseTop2,overall_top2_rate:overallTop2,delta:null};const delta=Number((courseTop2-overallTop2).toFixed(3));return {status:delta>=0.08?"コース相性は高め":delta<=-0.08?"コース相性は低め":"全体成績と同程度",course:plannedCourse,course_source:entryOrder?"入力された進入予想":"枠なり仮定",starts:Number(courseData.starts||0),top2_rate:courseTop2,overall_top2_rate:overallTop2,delta,average_st:courseStData.average??null,st_count:Number(courseStData.count||0),decision_wins:Number(courseDecision.wins||0),decision_methods:courseDecision.by_method||{}};})();racer.course_fit=courseFit;const attackProfile=(()=>{const methods=Object.entries(racer.decision_methods?.by_method??{}).map(([name,count])=>({name,count:Number(count)||0})).sort((a,b)=>b.count-a.count);const total=methods.reduce((s,x)=>s+x.count,0),top=methods[0]??null,courseMethods=Object.entries(courseDecision.by_method??{}).map(([name,count])=>({name,count:Number(count)||0})).sort((a,b)=>b.count-a.count),courseTotal=courseMethods.reduce((s,x)=>s+x.count,0),courseTop=courseMethods[0]??null;return {total_wins:total,dominant_method:top?.name??null,dominant_count:top?.count??0,dominant_rate:total&&top?Number((top.count/total).toFixed(3)):null,confidence:total>=10?"参考傾向（10勝以上）":total>=3?"参考傾向（サンプル少）":"判定保留",course:{course:plannedCourse,total_wins:courseTotal,dominant_method:courseTop?.name??null,dominant_count:courseTop?.count??0,dominant_rate:courseTotal&&courseTop?Number((courseTop.count/courseTotal).toFixed(3)):null,confidence:courseTotal>=5?"参考傾向": "判定保留"}};})();racer.attack_profile=attackProfile;const original=originalByLane[lane]??{};
    const current={exhibition_time:num(p.exhibition_time),lap_time:num(original.lap_time??p.lap_time),half_lap_time:num(original.half_lap_time),straight_time:num(original.straight_time??p.straight_time),turn_time:num(original.turn_time??p.turn_time),original_exhibition_source:originalSource,exhibition_st:st(p.start_timing),actual_st:st(r.start_timing)};
-   boats.push({lane,motor_number:motor,boat_number:num(b.boat_number),racer,motor_rates:{win:num(b.motor_win_percent??b.motor_win_rate??b.motor_top_1_percent),place:num(b.motor_top_2_percent??b.motor_place_rate),top3:num(b.motor_top_3_percent)},current,history:windows,motor_signal:motorSignal,motor_run_history:motorRunHistory,motor_maintenance:maintenanceAnalysis,history_rows:rows.length,history_days:new Set(rows.map(x=>x.race_date)).size,history_source:detailRows.length&&legacyRows.length?"詳細履歴＋日別集計":detailRows.length?"詳細履歴":legacyRows.length?"日別集計":"未蓄積"});
+   boats.push({lane,motor_number:motor,boat_number:num(b.boat_number),racer,motor_rates:{win:num(b.motor_win_rate),place:num(b.motor_place_rate)},current,history:windows,motor_signal:motorSignal,motor_run_history:motorRunHistory,history_rows:rows.length,history_days:new Set(rows.map(x=>x.race_date)).size,history_source:detailRows.length&&legacyRows.length?"詳細履歴＋日別集計":detailRows.length?"詳細履歴":legacyRows.length?"日別集計":"未蓄積"});
   }
   let originalCapture:any={saved:0,status:"not_available",message:originalSource==="BOATCAST"?"BOATCASTデータに有効な数値がありません":"BOATCAST取得元から当日展示データを取得できません"};
   const hasOriginal=originalSource==="BOATCAST"&&Object.values(originalByLane).some((v:any)=>[v?.lap_time,v?.half_lap_time,v?.straight_time,v?.turn_time].some((n:any)=>n!==null&&n!==undefined));
@@ -462,7 +365,7 @@ Deno.serve(async(req:Request)=>{
     return {candidates,best_trios:bestTrios};
     return candidates;
    };
-   for(const x of outside.slice(0,3)){const finishResult=finishCandidatesForAttack(x.lane,x.method);scenarios.push({id:"outside_attack_"+x.lane,title:x.lane+"号艇の"+x.method,kind:x.method,candidate_lanes:[x.lane],finish_candidates:finishResult.candidates,best_trios:finishResult.best_trios,planned_course:x.planned_course,support:x.wins+"勝のコース別決まり手データ",course_fit:x.course_fit,start_average:x.start_average,start_sample_count:x.start_count,start_basis:x.start_basis,start_status:x.start_status,start_detail:x.start_detail,motor_status:x.motor_status,motor_detail:x.motor_detail,blocker_count:x.blocker_count,faster_blockers:x.faster_blockers,interaction_assessment:x.interaction_assessment,confidence:x.wins>=5&&x.course_fit!=="データ不足"?"参考":"低",caveat:"ST・機力の比較は当日データが揃った範囲の参考評価。攻撃成功率を示すものではありません"});}
+   for(const x of outside.slice(0,3)){const finishResult=finishCandidatesForAttack(x.lane,x.method);scenarios.push({id:"outside_attack_"+x.lane,title:x.lane+"号艇の"+x.method,kind:x.method,lane:x.lane,wins:x.wins,rate:x.rate,candidate_lanes:[x.lane],finish_candidates:finishResult.candidates,best_trios:finishResult.best_trios,planned_course:x.planned_course,support:x.wins+"勝のコース別決まり手データ",course_fit:x.course_fit,start_average:x.start_average,start_sample_count:x.start_count,start_basis:x.start_basis,start_status:x.start_status,start_detail:x.start_detail,motor_status:x.motor_status,motor_detail:x.motor_detail,blocker_count:x.blocker_count,faster_blockers:x.faster_blockers,interaction_assessment:x.interaction_assessment,confidence:x.wins>=5&&x.course_fit!=="データ不足"?"参考":"低",caveat:"ST・機力の比較は当日データが揃った範囲の参考評価。攻撃成功率を示すものではありません"});}
    return {scenarios,summary:scenarios.length?"選手のコース別決まり手に、内艇とのST差・当日展示タイム・間の艇のSTを加えた展開候補。成功確率ではありません。":"展開候補を作るためのコース別決まり手データが不足しています。"};
   })();
   // All-venue water-condition profiles are built only from verified race facts.
