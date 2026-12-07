@@ -2913,7 +2913,9 @@ async function loadMainPredictionRaceCards(){
   const raceRowMap=new Map();
   const rowTimestamp=row=>Math.max(Date.parse(row.updated_at||'')||0,Date.parse(row.created_at||'')||0);
   for(const row of rawRows){
-   const key=String(row.venue_code)+'-'+String(row.race_no);
+   // 表示名が同じ競艇場は同一場として扱い、コード違いによる同一レース重複も防ぐ。
+   const displayVenue=String(row.venue_name||venues[Number(row.venue_code)-1]||'').normalize('NFKC').replace(/\\s+/g,'').trim();
+   const key=(displayVenue||('code:'+String(row.venue_code)))+'-'+String(row.race_no);
    const current=raceRowMap.get(key);
    const score=row=>(row.result_status==='checked'?1000000000000000:0)+(Array.isArray(row.bet_combinations)&&row.bet_combinations.length?1000000000000:0)+rowTimestamp(row);
    if(!current||score(row)>score(current))raceRowMap.set(key,row);
