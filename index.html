@@ -5072,7 +5072,7 @@ async function renderRacePredictionPurchasePanel({date,venue,raceNo,panel}){
   const investment=Number(x.investment_yen??bets.length*Number(x.unit_stake_yen||100));
   panel.innerHTML='<section style="padding:12px;border:1px solid #b88b35;border-radius:11px;background:linear-gradient(145deg,rgba(40,34,22,.92),rgba(12,25,34,.96));color:#f4f6fa">'+
    '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><h3 style="margin:0;color:#ffe7a0">'+esc(x.venue_name||venue)+' '+raceNo+'R｜本命予想</h3><span class="small" style="font-weight:850;color:'+(x.result_status==='checked'?'#86efac':'#bae6fd')+'">'+status+'</span></div>'+
-   '<p class="small muted" style="margin:6px 0">購入済み｜'+Number(access.price_points||300).toLocaleString('ja-JP')+' pt ／ '+(x.engine_version==='standard_post_exhibition_v1'?'展示後再評価':'本命予想')+'</p>'+
+   '<p class="small muted" style="margin:6px 0">'+(access.admin_preview?'管理者プレビュー｜無料':'購入済み｜'+Number(access.price_points||300).toLocaleString('ja-JP')+' pt')+' ／ '+(x.engine_version==='standard_post_exhibition_v1'?'展示後再評価':'本命予想')+'</p>'+
    (scoreHtml?'<h4 style="margin:10px 0 5px;color:#67e8f9">6艇評価</h4>'+scoreHtml:'')+
    '<h4 style="margin:12px 0 5px;color:#67e8f9">本命予想の買い目（'+bets.length+'点）</h4><div style="line-height:2">'+betHtml+'</div>'+
    '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:12px;font-size:12px"><div><span class="muted">購入点数</span><br><b>'+bets.length+'点</b></div><div><span class="muted">投資金額</span><br><b>'+investment.toLocaleString('ja-JP')+'円</b></div><div><span class="muted">払戻金額</span><br><b>'+Number(x.returned_yen||0).toLocaleString('ja-JP')+'円</b></div></div>'+
