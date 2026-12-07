@@ -5009,6 +5009,7 @@ async function renderRacePredictionPurchasePanel({date,venue,raceNo,panel}){
   const venueCode=Number(venueCodes?.[venue]);
   if(!Number.isInteger(venueCode)||!date)throw new Error('開催日または競艇場を特定できません。');
   const params={p_race_date:date,p_venue_code:venueCode,p_race_no:Number(raceNo),p_confirm_purchase:false};
+  const refreshWallet=async()=>{const out=document.getElementById('suijinWalletBalance');if(!out)return;const {data,error}=await cloudClient.from('point_accounts').select('balance').eq('user_id',cloudUser.id).maybeSingle();if(!error)out.textContent=Number(data?.balance||0).toLocaleString('ja-JP')+' pt';};
   const {data:access,error}=await cloudClient.rpc('suijin_open_prediction_purchase',params);
   if(error)throw error;
   if(!access)throw new Error('購入状態を確認できませんでした。');
@@ -5037,12 +5038,12 @@ async function renderRacePredictionPurchasePanel({date,venue,raceNo,panel}){
       if(result?.insufficient_points){
        panel.innerHTML='<div class="empty">ポイントが不足しています。現在の残高：'+Number(result.balance||0).toLocaleString('ja-JP')+' pt ／ 必要：'+price+' pt</div>';
        panel.dataset.loaded='false';
-       await loadWallet?.();
+       await refreshWallet();
        return;
       }
       throw new Error(result?.message||'購入を完了できませんでした。');
      }
-     await loadWallet?.();
+     await refreshWallet();
      await renderRacePredictionPurchasePanel({date,venue,raceNo,panel});
     }catch(buyError){
      buyButton.disabled=false;buyButton.textContent='購入を再試行';
