@@ -1651,7 +1651,7 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
     <button type="button" class="suijin-home-link" data-home-action="mainPrediction">本線予想の集計を見る　›</button>
    </div>
    <div class="suijin-home-panel suijin-upcoming-panel">
-    <div class="suijin-home-panel-title">直近の狙い目レース</div>
+    <div class="suijin-home-panel-title">締切の近いレース</div>
     <div id="suijinUpcomingRaces"><p class="small muted">締切の近い保存済み予想を読み込んでいます…</p></div>
     <button type="button" class="suijin-home-link" data-home-action="mainPrediction">狙い目レースを開く　›</button>
    </div>
@@ -2812,7 +2812,7 @@ async function loadSuijinUpcomingRaces(){
    return '<article class="suijin-upcoming-row"><div class="suijin-upcoming-title"><strong>'+esc(x.venue_name)+' '+x.race_no+'R</strong><span>締切 '+time+'</span></div><b class="suijin-upcoming-countdown">'+countdown+'</b></article>';
   }).join('')+'</div>';
  }catch(e){
-  console.warn('直近の狙い目レースの取得に失敗:',e);
+  console.warn('締切の近いレースの取得に失敗:',e);
   box.innerHTML='<p class="small muted">狙い目レースを取得できませんでした。時間をおいて再読み込みしてください。</p>';
  }
 }
