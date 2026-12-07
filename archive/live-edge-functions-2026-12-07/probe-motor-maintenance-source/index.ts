@@ -1,0 +1,1 @@
+Deno.serve(() => new Response(JSON.stringify({error:"probe disabled"}),{status:410,headers:{"content-type":"application/json"}}));
