@@ -5093,6 +5093,25 @@ async function renderSpecialTraining(date,venue,n,p,race){
  try{
  const access=await rpc('access');p.replaceChildren();el('h3','特別会員専用｜予想トレーニング',p);
  if(!access.admin&&!access.special){el('p','管理者から指定された特別会員のみ利用できます。',p);return;}
+ const warning=el('div','',p);warning.hidden=true;warning.style.cssText='color:#ff5555;font-weight:900;margin:8px 0;line-height:1.5';warning.setAttribute('role','status');
+ const weatherNumber=v=>v==null||String(v).trim()===''||!Number.isFinite(Number(v))?null:Number(v);
+ const paintWeather=(previous,current)=>{
+  const rows=[['2レース前（'+(n-2)+'R）',previous],['展示時点',current]].map(([label,x])=>({label,wind:weatherNumber(x?.wind_speed),wave:weatherNumber(x?.wave_height)})).filter(x=>x.wind!==null||x.wave!==null);
+  warning.hidden=!rows.some(x=>(x.wind!==null&&x.wind>=4)||(x.wave!==null&&x.wave>=5));
+  warning.replaceChildren();if(warning.hidden)return;
+  el('div','【水面注意】',warning);
+  for(const x of rows)el('div',x.label+'：'+[x.wind===null?null:'風速'+x.wind+'m/s',x.wave===null?null:'波高'+x.wave+'cm'].filter(Boolean).join('／'),warning);
+ };
+ paintWeather(null,race?.preview);
+ (async()=>{try{
+  const compact=date.replaceAll('-',''),url='https://boatraceopenapi.github.io/api/v1/'+date.slice(0,4)+'/'+compact+'.json';
+  const response=await fetch(date===localDate()?'https://boatraceopenapi.github.io/api/v1/today.json':url,{cache:'no-store'});
+  if(!response.ok)return;
+  const payload=await response.json(),rs=payload?.programs?.stadiums?.[String(venueCodes[venue])]?.races||{};
+  if(!warning.isConnected)return;
+  const previous=n>2?rs[String(n-2)]?.result:null;
+  paintWeather(previous,rs[String(n)]?.preview||race?.preview);
+ }catch(e){console.warn('水面注意の気象取得失敗',e);}})();
  if(access.admin){el('p','管理者プレビュー｜ポイント消費なし',p);button('特別会員の指定・解除',p,async()=>{try{const rows=await rpc('members');const area=el('div','',p);for(const m of rows){const line=el('p',m.name+' ',area);button(m.special?'解除':'指定',line,async()=>{try{await rpc(m.special?'revoke':'grant',[],m.id);await renderSpecialTraining(date,venue,n,p,race);}catch(e){fail(e);}});}if(!rows.length)el('p','対象会員なし',area);}catch(e){fail(e);}});}
  const data=await rpc('read');if(data.excluded)el('p','先に自動予想を購入したため、成績集計対象外です。',p);
  const chosen=[new Set(),new Set(),new Set()];
