@@ -9201,9 +9201,10 @@ main .highlight,main .important{
  async function loadMembers(){
   if(!admin||!cloudClient)return;
   const box=$id('suijinMemberRows');box.textContent='読み込み中…';
-  const {data,error}=await cloudClient.from('suijin_members').select('user_id,email,display_name,status,created_at,monthly_subscription_status,point_accounts(balance)').order('created_at',{ascending:false}).limit(1000);
-  if(error){box.textContent='会員一覧を取得できません：'+error.message;return}
-  const notes=await cloudClient.from("suijin_member_admin_notes").select("user_id,management_name,admin_memo").limit(1000); if(notes.error){box.textContent="管理情報取得エラー："+notes.error.message;return;} const special=await cloudClient.from("suijin_special_members").select("user_id").limit(1000); if(special.error){box.textContent="会員区分取得エラー："+special.error.message;return;} const specialIds=new Set((special.data||[]).map(x=>x.user_id)); const noteMap=new Map((notes.data||[]).map(n=>[n.user_id,n])); members=(data||[]).map(m=>({...m,...noteMap.get(m.user_id),tier:specialIds.has(m.user_id)?"special":m.monthly_subscription_status==="active"?"monthly":"free"}));
+  async function fetchAll(table,columns){const data=[];for(let offset=0;;){const result=await cloudClient.from(table).select(columns).order('user_id',{ascending:true}).range(offset,offset+499);if(result.error)return {error:result.error};const batch=result.data||[];if(!batch.length)break;data.push(...batch);offset+=batch.length;}return {data};}
+  const [result,notes,special]=await Promise.all([fetchAll('suijin_members','user_id,email,display_name,status,created_at,monthly_subscription_status,point_accounts(balance)'),fetchAll('suijin_member_admin_notes','user_id,management_name,admin_memo'),fetchAll('suijin_special_members','user_id')]);const {data,error}=result;
+  if(error||notes.error||special.error){members=[];memberSelection.clear();selectedId=null;box.textContent='会員情報取得エラー：'+(error||notes.error||special.error).message;return;}
+  const specialIds=new Set((special.data||[]).map(x=>x.user_id)); const noteMap=new Map((notes.data||[]).map(n=>[n.user_id,n])); members=(data||[]).map(m=>({...m,...noteMap.get(m.user_id),tier:specialIds.has(m.user_id)?"special":m.monthly_subscription_status==="active"?"monthly":"free"}));
   $id('suijinAdminMemberCount').textContent=fmt(members.length)+'人'; for(const [tier,id] of [['free','suijinCountFree'],['monthly','suijinCountMonthly'],['special','suijinCountSpecial']])$id(id).textContent=fmt(members.filter(m=>m.tier===tier).length)+'人';
   $id('suijinAdminPointTotal').textContent=fmt(members.reduce((a,m)=>a+Number(m.point_accounts?.balance||0),0))+' pt';
   renderMembers();
