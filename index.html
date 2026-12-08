@@ -2100,14 +2100,14 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
    <div class="field"><label for="suijinPointAmount">ポイント数（増減）</label><input id="suijinPointAmount" type="number" step="1" placeholder="例：500"></div>
    <div class="field"><label for="suijinPointReason">理由</label><input id="suijinPointReason" placeholder="例：キャンペーン特典"></div>
   </div>
-  <div class="field"><label for="suijinPointExpiry">有効期限（空欄＝無期限）</label><input type="date" id="suijinPointExpiry"><p class="small muted">指定日の23:59まで（日本時間）</p></div><div class="actions"><button class="btn primary" id="suijinPointApply">選択会員へ個別付与・調整</button></div>
+  <div class="field"><label for="suijinPointExpiry">有効期限（空欄＝無期限）</label><input type="date" id="suijinPointExpiry" style="display:block;box-sizing:border-box;width:100%;max-width:100%;min-width:0;-webkit-appearance:none;appearance:none;"><p class="small muted">指定日の23:59まで（日本時間）</p></div><div class="actions"><button class="btn primary" id="suijinPointApply">選択会員へ個別付与・調整</button></div>
   <hr>
   <h3>一括配布</h3><p class="small muted">会員一覧で選択した複数会員へ同じポイントを付与します。</p>
   <div class="grid">
    <div class="field"><label for="suijinBulkAmount">配布ポイント</label><input id="suijinBulkAmount" type="number" min="1" step="1" placeholder="例：300"></div>
    <div class="field"><label for="suijinBulkReason">配布理由</label><input id="suijinBulkReason" placeholder="例：12月キャンペーン"></div>
   </div>
-  <div class="field"><label for="suijinBulkExpiry">有効期限（空欄＝無期限）</label><input type="date" id="suijinBulkExpiry"><p class="small muted">指定日の23:59まで（日本時間）</p></div><div class="actions"><button class="btn primary" id="suijinBulkGrant">選択会員へ一括配布</button></div>
+  <div class="field"><label for="suijinBulkExpiry">有効期限（空欄＝無期限）</label><input type="date" id="suijinBulkExpiry" style="display:block;box-sizing:border-box;width:100%;max-width:100%;min-width:0;-webkit-appearance:none;appearance:none;"><p class="small muted">指定日の23:59まで（日本時間）</p></div><div class="actions"><button class="btn primary" id="suijinBulkGrant">選択会員へ一括配布</button></div>
   <p class="small muted" id="suijinAdminStatus" aria-live="polite"></p>
  </div>
  <div class="panel"><h2>選択会員の予想購入履歴（最新100件）</h2><div id="suijinMemberPurchases" class="small muted">会員を選択すると購入履歴を表示します。</div></div><div class="panel"><h2>選択会員のポイント履歴</h2><div id="suijinMemberTransactions" class="small muted">会員を選択すると履歴を表示します。</div></div>
