@@ -1634,7 +1634,7 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
 #racecards #racecardList .suijin-training-hold{width:100%;margin:8px 0;background:#47285e!important;color:#ebc8ff!important;border:1px solid #cb83ff!important;}
 </style></head>
 <body>
-<header><div class="brand">BOAT <span>MOTOR</span> LAB</div><div class="sub">MOTOR PERFORMANCE & RACE HISTORY</div><nav><button class="active" data-tab="home">🚩<br>開催一覧</button><button data-tab="prediction">🎯<br>予想</button><button data-tab="mainPrediction">🎯<br>本線予想</button><button data-tab="todayTest">🧪<br>穴検証</button><button data-tab="shadowCompare">📈<br>方式別検証</button><button data-tab="memberOnly">🔒<br>メンバー専用</button><button data-tab="entry">✍️<br>データ入力</button><button data-tab="analysis">📊<br>機力分析</button><button data-tab="history">🗂️<br>記録一覧</button><button data-tab="fHistory">🚩<br>F情報</button><button data-tab="backtest">🎯<br>検証</button><button data-tab="suijinAdmin" id="suijinAdminNav" class="hidden">👥<br>会員管理</button><button data-tab="backup">☁️<br>保存・設定</button></nav></header>
+<header><div class="brand">BOAT <span>MOTOR</span> LAB</div><div class="sub">MOTOR PERFORMANCE & RACE HISTORY</div><nav><button class="active" data-tab="home">🚩<br>開催一覧</button><button data-tab="prediction">🎯<br>予想</button><button data-tab="mainPrediction" class="hidden">🎯<br>本線予想</button><button data-tab="todayTest">🧪<br>穴検証</button><button data-tab="shadowCompare">📈<br>方式別検証</button><button data-tab="memberOnly">🔒<br>メンバー専用</button><button data-tab="entry">✍️<br>データ入力</button><button data-tab="analysis">📊<br>機力分析</button><button data-tab="history">🗂️<br>記録一覧</button><button data-tab="fHistory">🚩<br>F情報</button><button data-tab="backtest">🎯<br>検証</button><button data-tab="suijinAdmin" id="suijinAdminNav" class="hidden">👥<br>会員管理</button><button data-tab="backup">☁️<br>保存・設定</button></nav></header>
 <main>
 <section id="home" class="home-page">
 
@@ -1645,7 +1645,7 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
   <div class="suijin-home-menu">
    <button type="button" class="suijin-menu-tile" data-home-action="venues"><span class="suijin-menu-icon">▦</span><strong>開催一覧</strong></button>
    <button type="button" class="suijin-menu-tile" data-home-action="analysis"><span class="suijin-menu-icon">▥</span><strong>機力分析</strong></button>
-   <button type="button" class="suijin-menu-tile" data-home-action="mainPrediction"><span class="suijin-menu-icon">◉</span><strong>本線予想</strong></button>
+   <button type="button" class="suijin-menu-tile" data-home-action="dailyPurchase"><span class="suijin-menu-icon">◉</span><strong>本線予想</strong></button>
    <button type="button" class="suijin-menu-tile" data-home-action="mainPrediction"><span class="suijin-menu-icon">◎</span><strong>狙い目レース</strong></button>
    <button type="button" class="suijin-menu-tile" data-home-action="todayTest"><span class="suijin-menu-icon">◇</span><strong>穴検証</strong></button>
    <button type="button" class="suijin-menu-tile" data-home-action="entry"><span class="suijin-menu-icon">▤</span><strong>出走表</strong></button>
@@ -2030,6 +2030,15 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
   <div id="racePatternRows"></div>
  </div>
   </section>
+<section id="dailyPurchase" class="hidden">
+<div style="padding:16px;border:1px solid #c8a45b;border-radius:14px;background:#101c25;color:#e9f5ff">
+<h2 style="color:#f4d58a">本線予想｜全レース一括購入</h2>
+<p id="dailyPurchaseDate"></p><p>全国全レースの事前予想・展示後予想</p>
+<p id="dailyPurchasePrice"></p><p id="dailyPurchaseBalance"></p>
+<p id="dailyPurchaseStatus" role="status"></p>
+<button id="dailyPurchaseConfirm" type="button" disabled style="background:#e4be63;color:#171717;width:100%;padding:14px;border-radius:8px">本日の全レース予想を購入する</button>
+<button type="button" onclick="showTab('home')" style="margin-top:12px">戻る</button>
+</div></section>
 <section id="mainPrediction" class="hidden">
  <h1>本線予想</h1>
  <p class="muted small">全レースの初回予想を自動作成・保存します。保存済み予想と買い目・結果照合はこのタブで確認できます。</p>
@@ -4254,8 +4263,27 @@ async function checkMotorAnalysisAccess(){
   return data===true&&suijinEffectiveTestMode()!=='free';
  }catch(e){console.warn('機力分析の会員確認失敗',e);return false;}
 }
+async function renderDailyPurchase(){
+ const date=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const status=$('dailyPurchaseStatus'),button=$('dailyPurchaseConfirm');
+ $('dailyPurchaseDate').textContent=date+' 開催分';$('dailyPurchasePrice').textContent='';$('dailyPurchaseBalance').textContent='';button.disabled=true;
+ status.textContent='会員情報を確認中…';
+ if(!cloudClient||!cloudUser){status.textContent='ログインが必要です。';return;}
+ const preview=cloudUser.id===suijinTestOwner;
+ try{
+ const {data,error}=await cloudClient.rpc('suijin_daily_purchase',{p_date:date,p_confirm:false});
+ if(error)throw error;
+ const mode=suijinEffectiveTestMode(),price=preview?(mode==='admin'?0:mode==='free'?4500:3000):data.price_points;
+ $('dailyPurchasePrice').textContent='一括購入価格：'+Number(price).toLocaleString('ja-JP')+' pt';
+ $('dailyPurchaseBalance').textContent=preview?'管理者テストモード：ポイント消費なし':'保有ポイント：'+Number(data.balance||0).toLocaleString('ja-JP')+' pt';
+ status.textContent='購入後の予想閲覧機能は準備中です。現在は決済できません。';
+ if(preview&&mode==='admin'){button.textContent='管理者用の本線予想を開く';button.disabled=false;button.onclick=()=>showTab('mainPrediction');}
+ else {button.textContent='本日の全レース予想を購入する';button.onclick=null;}
+ }catch(e){status.textContent='会員情報を取得できません。再度お試しください。';}
+}
 function showTab(tab){
  const serial=++motorAnalysisNavigationSerial;
+ if(tab==='dailyPurchase'){showTabUnchecked(tab);renderDailyPurchase();return;}
  if(tab==='mainPrediction' && (!cloudUser || cloudUser.id!==suijinTestOwner || suijinEffectiveTestMode()!=='admin')){
   showTabUnchecked('home');
   alert('本線予想の一括購入機能は準備中です。');
@@ -9125,8 +9153,8 @@ main .highlight,main .important{
    const {data,error}=await cloudClient.from('suijin_admins').select('user_id').eq('user_id',cloudUser.id).maybeSingle();
    admin=!error&&!!data;nav.classList.toggle('hidden',!admin);
    if(!admin||suijinTestOwner!==cloudUser.id)suijinTestMode='admin';
-   suijinTestOwner=admin?cloudUser.id:null;modePanel?.classList.toggle('hidden',!admin);
-   if(modeSelect){modeSelect.value=suijinTestMode;modeSelect.onchange=()=>{if(!admin||cloudUser?.id!==suijinTestOwner)return;suijinTestMode=modeSelect.value;nav.classList.toggle('hidden',suijinTestMode!=='admin');};}
+   suijinTestOwner=admin?cloudUser.id:null;document.querySelector('nav button[data-tab="mainPrediction"]')?.classList.toggle('hidden',!admin||suijinTestMode!=='admin');modePanel?.classList.toggle('hidden',!admin);
+   if(modeSelect){modeSelect.value=suijinTestMode;modeSelect.onchange=()=>{if(!admin||cloudUser?.id!==suijinTestOwner)return;suijinTestMode=modeSelect.value;document.querySelector('nav button[data-tab="mainPrediction"]')?.classList.toggle('hidden',suijinTestMode!=='admin');nav.classList.toggle('hidden',suijinTestMode!=='admin');};}
    if(admin)loadMembers();
    loadWallet();
   }catch(_){admin=false;suijinTestOwner=null;suijinTestMode='admin';modePanel?.classList.add('hidden');nav.classList.add('hidden')}
