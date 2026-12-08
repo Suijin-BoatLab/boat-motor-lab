@@ -2090,12 +2090,12 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
   <div><div class="small muted">ポイント残高合計</div><div class="metric" id="suijinAdminPointTotal">-</div></div>
  </div></div>
  <div class="panel"><h2>会員一覧</h2>
-  <div class="field"><label for="suijinMemberSearch">メール・会員IDで検索</label><input id="suijinMemberSearch" placeholder="検索"></div>
+  <div class="field"><label for="suijinMemberSearch">メール・会員IDで検索</label><input id="suijinMemberSearch" placeholder="管理名・メール・会員ID"></div>
   <div class="actions"><button class="btn secondary" id="suijinMemberReload">一覧を更新</button><button class="btn secondary" id="suijinSelectAllMembers">全員選択</button><button class="btn secondary" id="suijinClearMemberSelection">選択解除</button></div>
   <div id="suijinMemberRows" class="small muted">会員情報を読み込んでいます。</div>
  </div>
  <div class="panel"><h2>ポイント配布・調整</h2>
-  <p class="small muted" id="suijinSelectedMember">対象会員を選択してください。</p>
+  <p class="small muted" id="suijinSelectedMember">対象会員を選択してください。</p><div class="field"><label>管理名（管理者専用）</label><input id="suijinManagementName" maxlength="100"></div><div class="field"><label>管理者専用メモ</label><textarea id="suijinAdminMemo" maxlength="4000" rows="4"></textarea></div><button class="btn secondary" id="suijinSaveMemberNote">管理名・メモを保存</button>
   <div class="grid">
    <div class="field"><label for="suijinPointAmount">ポイント数（増減）</label><input id="suijinPointAmount" type="number" step="1" placeholder="例：500"></div>
    <div class="field"><label for="suijinPointReason">理由</label><input id="suijinPointReason" placeholder="例：キャンペーン特典"></div>
@@ -9203,7 +9203,7 @@ main .highlight,main .important{
   const box=$id('suijinMemberRows');box.textContent='読み込み中…';
   const {data,error}=await cloudClient.from('suijin_members').select('user_id,email,display_name,status,created_at,point_accounts(balance)').order('created_at',{ascending:false}).limit(1000);
   if(error){box.textContent='会員一覧を取得できません：'+error.message;return}
-  members=data||[];
+  const notes=await cloudClient.from("suijin_member_admin_notes").select("user_id,management_name,admin_memo").limit(1000); if(notes.error){box.textContent="管理情報取得エラー："+notes.error.message;return;} const noteMap=new Map((notes.data||[]).map(n=>[n.user_id,n])); members=(data||[]).map(m=>({...m,...noteMap.get(m.user_id)}));
   $id('suijinAdminMemberCount').textContent=fmt(members.length)+'人';
   $id('suijinAdminPointTotal').textContent=fmt(members.reduce((a,m)=>a+Number(m.point_accounts?.balance||0),0))+' pt';
   renderMembers();
@@ -9211,13 +9211,13 @@ main .highlight,main .important{
  function renderMembers(){
  const box=$id('suijinMemberRows');
  const q=($id('suijinMemberSearch').value||'').toLowerCase();
- const rows=members.filter(m=>(m.email||'').toLowerCase().includes(q)||m.user_id.toLowerCase().includes(q)||(m.display_name||'').toLowerCase().includes(q));
- box.innerHTML=rows.length?rows.map(m=>'<div class="panel" style="min-width:0;overflow-wrap:anywhere;margin:8px 0"><label><input type="checkbox" class="suijin-member-check" value="'+esc(m.user_id)+'" '+(selectedId===m.user_id?'checked':'')+'> <strong>'+esc(m.display_name||m.email||m.user_id.slice(0,8))+'</strong></label><div class="small muted">登録日：'+esc(new Date(m.created_at).toLocaleDateString('ja-JP'))+' ／ '+esc(m.status)+'</div><div class="metric">'+fmt(m.point_accounts?.balance)+' pt</div><button type="button" class="btn secondary suijin-member-detail" data-id="'+esc(m.user_id)+'">会員詳細</button></div>').join(''):'該当する会員はいません。';
+ const rows=members.filter(m=>(m.email||'').toLowerCase().includes(q)||m.user_id.toLowerCase().includes(q)||(m.display_name||'').toLowerCase().includes(q)||(m.management_name||'').toLowerCase().includes(q));
+ box.innerHTML=rows.length?rows.map(m=>'<div class="panel" style="min-width:0;overflow-wrap:anywhere;margin:8px 0"><label><input type="checkbox" class="suijin-member-check" value="'+esc(m.user_id)+'" '+(selectedId===m.user_id?'checked':'')+'> <strong>'+esc(m.management_name||m.display_name||m.email||m.user_id.slice(0,8))+'</strong></label><div class="small muted">登録日：'+esc(new Date(m.created_at).toLocaleDateString('ja-JP'))+' ／ '+esc(m.status)+'</div><div class="metric">'+fmt(m.point_accounts?.balance)+' pt</div><button type="button" class="btn secondary suijin-member-detail" data-id="'+esc(m.user_id)+'">会員詳細</button></div>').join(''):'該当する会員はいません。';
  box.querySelectorAll('.suijin-member-detail').forEach(b=>b.onclick=()=>selectMember(b.dataset.id));
- box.querySelectorAll('.suijin-member-check').forEach(c=>c.onchange=()=>{if(c.checked)selectedId=c.value;});
+ box.querySelectorAll('.suijin-member-check').forEach(c=>c.onchange=()=>{if(c.checked){selectedId=c.value; const m=members.find(x=>x.user_id===selectedId); $id('suijinManagementName').value=m?.management_name||''; $id('suijinAdminMemo').value=m?.admin_memo||'';}});
  }
  async function selectMember(id){
-  selectedId=id;const m=members.find(x=>x.user_id===id);
+  selectedId=id;const m=members.find(x=>x.user_id===id); $id('suijinManagementName').value=m?.management_name||''; $id('suijinAdminMemo').value=m?.admin_memo||'';
   $id('suijinSelectedMember').textContent='対象：'+(m?.email||id)+' ／ 現在 '+fmt(m?.point_accounts?.balance)+' pt';
   $id('suijinMemberRows').querySelectorAll('.suijin-member-check').forEach(c=>c.checked=c.value===id);
   const out=$id('suijinMemberTransactions');out.textContent='履歴を読み込み中…';
@@ -9244,6 +9244,7 @@ main .highlight,main .important{
   $id('suijinAdminStatus').textContent=data+'人への一括配布が完了しました。';await loadMembers();
  }
  function bind(){
+  $id('suijinSaveMemberNote').onclick=async()=>{if(!admin||!selectedId||!members.some(m=>m.user_id===selectedId)){alert('会員詳細から対象会員を選択してください');return;} const id=selectedId;const {error}=await cloudClient.from('suijin_member_admin_notes').upsert({user_id:id,management_name:$id('suijinManagementName').value.trim(),admin_memo:$id('suijinAdminMemo').value,updated_at:new Date().toISOString()});if(error){alert(error.message);return;}await loadMembers();await selectMember(id);alert('保存しました');};
   $id('suijinMemberReload').onclick=loadMembers;
   $id('suijinMemberSearch').oninput=renderMembers;
   $id('suijinSelectAllMembers').onclick=()=>{$id('suijinMemberRows').querySelectorAll('.suijin-member-check').forEach(c=>c.checked=true)};
