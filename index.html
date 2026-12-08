@@ -1647,7 +1647,7 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
    <button type="button" class="suijin-menu-tile" data-home-action="venues"><span class="suijin-menu-icon">▦</span><strong>開催一覧</strong></button>
    <button type="button" class="suijin-menu-tile" data-home-action="analysis"><span class="suijin-menu-icon">▥</span><strong>機力分析</strong></button>
    <button type="button" class="suijin-menu-tile" data-home-action="dailyPurchase"><span class="suijin-menu-icon">◉</span><strong>本線予想</strong></button>
-   <button type="button" class="suijin-menu-tile" data-home-action="targetSale"><span class="suijin-menu-icon">◎</span><strong>狙い目レース</strong></button>
+   <button type="button" class="suijin-menu-tile" data-home-action="targetSale"><span class="suijin-menu-icon">◎</span><strong>穴狙いレース</strong></button>
    <button type="button" class="suijin-menu-tile" data-home-action="todayTest"><span class="suijin-menu-icon">◇</span><strong>穴検証</strong></button>
    <button type="button" class="suijin-menu-tile" data-home-action="entry"><span class="suijin-menu-icon">▤</span><strong>出走表</strong></button>
    <button type="button" class="suijin-menu-tile premium-tile" data-home-action="backtest"><span class="suijin-premium-emblem" aria-hidden="true">♛</span><strong>特別会員限定</strong></button>
@@ -1662,7 +1662,7 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
    <div class="suijin-home-panel suijin-upcoming-panel">
     <div class="suijin-home-panel-title">締切の近いレース</div>
     <div id="suijinUpcomingRaces"><p class="small muted">締切の近い保存済み予想を読み込んでいます…</p></div>
-    <button type="button" class="suijin-home-link" data-home-action="targetSale">狙い目レースを開く　›</button>
+    <button type="button" class="suijin-home-link" data-home-action="targetSale">穴狙いレースを開く　›</button>
    </div>
   </div>
  </div>
@@ -1812,7 +1812,7 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
  <div class="notice">出典：<a href="https://www.kyoteibiyori.com/" target="_blank" rel="noopener">ボートレース日和</a>。コメントに記載された表現を原文のまま保存し、独自の勝負がけ判定や予想評価は行いません。</div>
 </section>
 
-<section id="targetSale" class="hidden"><div class="panel"><h2>狙い目レース</h2><p class="small muted">ロジック・パターンの抽出レース｜1レース 500pt</p><button class="btn" type="button" onclick="renderTargetSale()">更新</button><p id="targetSaleStatus" role="status"></p><div id="targetSaleRows"></div><button class="btn" type="button" onclick="showTab('home')">戻る</button></div></section>
+<section id="targetSale" class="hidden"><div class="panel"><h2>穴狙いレース</h2><p class="small muted">ロジック・パターンの抽出レース｜1レース 500pt</p><button class="btn" type="button" onclick="renderTargetSale()">更新</button><p id="targetSaleStatus" role="status"></p><div id="targetSaleRows"></div><button class="btn" type="button" onclick="showTab('home')">戻る</button></div></section>
 <section id="prediction" class="hidden">
  <div class="notice">率は対象日の前日までの過去6か月間を対象に、選手本人の実際の進入コース別に算出しています。対象日当日の結果は含みません。抽出時は枠なりを前提とし、直前情報の展示進入6艇分が揃い、1〜6コースの有効な組み合わせで枠なり以外と確認できたレースは除外します。展示進入は本番進入と異なる場合があります。展示進入未取得のレースは枠なり未確認として暫定判定します。履歴がない選手・コースは判定対象外です。表示率の横に分子／出走数を表示します。</div>
  <div class="panel" id="predictionMethodTrialCumulativePanel">
