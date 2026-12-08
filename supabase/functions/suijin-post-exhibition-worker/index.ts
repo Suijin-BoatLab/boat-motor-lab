@@ -96,11 +96,11 @@ const {data:rows,error}=await admin.from("race_prediction_trials").select("venue
 if(error)throw error;
 const saved=new Set(rows.filter(r=>r.engine_version===engine&&r.bet_combinations?.length).map(r=>r.venue_code+":"+r.race_no));
 const pre=new Map(rows.filter(r=>r.engine_version!==engine).map(r=>[r.venue_code+":"+r.race_no,r]));
-const outcomes=[],targets=[];
+const outcomes=[],targets=[]; let scanned=0, invalidDeadlines=0;
 for(const [v,stadium] of Object.entries(payload?.programs?.stadiums||{})){for(const [n,race] of Object.entries(stadium.races||{})){
 const id=Number(v)+":"+Number(n),raw=String(race.closed_at||"").trim();
-const deadline=Date.parse(/^\d{1,2}:\d{2}(:\d{2})?$/.test(raw)?date+"T"+raw.padStart(raw.length===4||raw.length===7?raw.length+1:raw.length,"0")+"+09:00":raw);
-if(!Number.isFinite(deadline)||saved.has(id))continue;
+const deadline=Date.parse(/^\d{1,2}:\d{2}(:\d{2})?$/.test(raw)?date+"T"+raw.padStart(raw.length===4||raw.length===7?raw.length+1:raw.length,"0")+"+09:00":/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2})?$/.test(raw)?raw.replace(" ","T")+"+09:00":raw);
+scanned++; if(!Number.isFinite(deadline)){invalidDeadlines++;continue;} if(saved.has(id))continue;
 const minutes=(deadline-Date.now())/60000;
 if(minutes>35)continue;
 const preview=race.preview||{},racers=preview.racers||{},ready=Array.from({length:6},(_,i)=>Number(racers[String(i+1)]?.exhibition_time)).every(x=>Number.isFinite(x)&&x>0);
@@ -127,6 +127,6 @@ outcomes.push({race:t.id,status:dryRun?"dry_run":"saved",minutes:(t.deadline-Dat
 }catch(e){outcomes.push({race:t.id,status:"error",error:String(e?.message??e)});}
 }));
 console.log(JSON.stringify({date,targets:targets.length,outcomes}));
-return reply({success:true,date,dryRun,targets:targets.length,outcomes});
+return reply({success:true,date,dryRun,scanned,invalidDeadlines,targets:targets.length,outcomes});
 }catch(e){return reply({error:String(e?.message??e)},500);}
 });
