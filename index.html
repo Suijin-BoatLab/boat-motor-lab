@@ -2080,7 +2080,7 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
  </div>
 </section>
 <section id="memberOnly" class="hidden">
- <div class="panel" id="suijinWalletPanel"><h2>💎 保有ポイント</h2><div id="suijinWalletBalance" class="metric">ログイン後に表示されます</div><p class="small muted" id="suijinWalletStatus">ポイント残高を確認しています。</p></div>
+ <div class="panel" id="suijinWalletPanel"><h2>💎 保有ポイント</h2><div id="suijinWalletBalance" class="metric">ログイン後に表示されます</div><p class="small muted" id="suijinWalletStatus">ポイント残高を確認しています。</p><div id="suijinWalletExpiry" style="min-width:0;overflow-wrap:anywhere"></div></div>
 </section>
 <section id="suijinAdmin" class="hidden">
  <h1>👥 酔神 会員管理</h1>
@@ -9192,11 +9192,16 @@ main .highlight,main .important{
   }catch(_){admin=false;suijinTestOwner=null;suijinTestMode='admin';modePanel?.classList.add('hidden');nav.classList.add('hidden')}
  };
  async function loadWallet(){
-  const out=$id('suijinWalletBalance'),status=$id('suijinWalletStatus');
-  if(!out||!cloudClient||!cloudUser)return;
-  const {data,error}=await cloudClient.from('point_accounts').select('balance').eq('user_id',cloudUser.id).maybeSingle();
-  if(error){out.textContent='取得できません';status.textContent=error.message;return}
-  out.textContent=fmt(data?.balance||0)+' pt';status.textContent='現在の保有ポイント';
+  const out=$id('suijinWalletBalance'),status=$id('suijinWalletStatus'),detail=$id('suijinWalletExpiry');
+  if(!out||!detail)return;detail.textContent='';out.textContent='ログイン後に表示されます';
+  if(!cloudClient||!cloudUser)return;
+  const uid=cloudUser.id;status.textContent='ポイント残高を確認しています。';
+  const {data,error}=await cloudClient.rpc('suijin_point_expiry_summary');
+  if(cloudUser?.id!==uid)return;
+  if(error){out.textContent='取得できません';status.textContent='ポイント内訳を取得できません。';return}
+  const rows=data||[],unlimited=rows.filter(x=>!x.expires_at).reduce((a,x)=>a+Number(x.points),0),limited=rows.filter(x=>x.expires_at),total=limited.reduce((a,x)=>a+Number(x.points),0);
+  out.textContent=fmt(unlimited+total)+' pt';status.textContent='現在の利用可能ポイント';
+  detail.innerHTML='<div class="grid"><div class="panel" style="min-width:0"><div class="small muted">無期限</div><strong>'+fmt(unlimited)+' pt</strong></div><div class="panel" style="min-width:0"><div class="small muted">期限あり</div><strong>'+fmt(total)+' pt</strong></div></div><h3>有効期限の内訳</h3>'+ (limited.length?limited.map(x=>{const near=Date.parse(x.expires_at)-Date.now()<=7*86400000;return '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:8px 0;'+(near?'color:#ff7777;':'')+'"><span>'+esc(new Date(x.expires_at).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'}))+(near?'（期限間近）':'')+'</span><strong>'+fmt(x.points)+' pt</strong></div>'}).join(''):'<p class="small muted">期限付きポイントはありません。</p>');
  }
  async function loadMembers(){
   if(!admin||!cloudClient)return;
