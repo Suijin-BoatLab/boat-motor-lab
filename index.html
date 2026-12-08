@@ -2110,7 +2110,7 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
   <div class="actions"><button class="btn primary" id="suijinBulkGrant">選択会員へ一括配布</button></div>
   <p class="small muted" id="suijinAdminStatus" aria-live="polite"></p>
  </div>
- <div class="panel"><h2>選択会員のポイント履歴</h2><div id="suijinMemberTransactions" class="small muted">会員を選択すると履歴を表示します。</div></div>
+ <div class="panel"><h2>選択会員の予想購入履歴（最新100件）</h2><div id="suijinMemberPurchases" class="small muted">会員を選択すると購入履歴を表示します。</div></div><div class="panel"><h2>選択会員のポイント履歴</h2><div id="suijinMemberTransactions" class="small muted">会員を選択すると履歴を表示します。</div></div>
 </section>
 <section id="backup" class="hidden"><div id="suijinModePanel" class="panel hidden" style="border:1px solid #b88b35;padding:12px"><h3>管理者専用｜会員モード切り替え</h3><select id="suijinModeSelect"><option value="admin">管理者</option><option value="free">無料会員</option><option value="monthly">月額会員</option><option value="special">特別会員</option></select><p class="small muted">表示テスト専用。実際の会員権限・ポイントは変更しません。</p></div>
   <h1>保存・データ移行</h1>
@@ -9221,6 +9221,7 @@ main .highlight,main .important{
   selectedId=id;const m=members.find(x=>x.user_id===id); $id('suijinEditTier').value=m?.tier||'free'; $id('suijinEditStatus').value=m?.status||'active'; $id('suijinSaveMemberStatus').disabled=!m; $id('suijinSaveMemberStatus').dataset.target=id; $id('suijinManagementName').value=m?.management_name||''; $id('suijinAdminMemo').value=m?.admin_memo||'';
   $id('suijinSelectedMember').textContent='対象：'+(m?.email||id)+' ／ 現在 '+fmt(m?.point_accounts?.balance)+' pt';
   
+  const purchaseOut=$id('suijinMemberPurchases');purchaseOut.textContent='購入履歴を読み込み中…';cloudClient.rpc('suijin_admin_purchase_history',{p_user_id:id}).then(({data,error})=>{if(selectedId!==id)return;if(error){purchaseOut.textContent='購入履歴取得エラー：'+error.message;return;}purchaseOut.innerHTML=data?.length?data.map(p=>'<div class="panel" style="overflow-wrap:anywhere"><strong>'+esc(({daily:'本線予想・全レース',individual:'個別予想',target:'穴狙いレース'})[p.kind]||p.kind)+'</strong><div>'+esc(p.race_date)+(p.race_no?' ／ 場コード '+esc(p.venue_code)+' ／ '+esc(p.race_no)+'R':'')+'</div><div>'+fmt(p.points_paid)+' pt</div><div class="small muted">'+esc(new Date(p.purchased_at).toLocaleString('ja-JP'))+'</div></div>').join(''):'予想購入履歴はありません。';});
   const out=$id('suijinMemberTransactions');out.textContent='履歴を読み込み中…';
   const {data,error}=await cloudClient.from('point_transactions').select('transaction_type,amount,balance_after,reason,created_at').eq('user_id',id).order('created_at',{ascending:false}).limit(50);
   if(error){out.textContent='履歴取得エラー：'+error.message;return}
