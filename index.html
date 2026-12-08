@@ -5593,13 +5593,13 @@ function cloudQueueSync(){
 }
 const persistLocal=persist;
 persist=function(){persistLocal();cloudQueueSync()};
-const legalPendingKey='suijin-legal-pending-v1-draft';
+const legalPendingKey='suijin-legal-pending-v1-1-draft';
 async function legalRefreshConsent(){
  const user=cloudUser;if(!user||!cloudClient)return;
  const panel=$('legalConsentPanel'),status=$('legalConsentStatus');
  panel.classList.remove('hidden');
  try{
- const filter={user_id:user.id,terms_version:'1.0-draft',privacy_version:'1.0-draft'};
+ const filter={user_id:user.id,terms_version:'1.1-draft',privacy_version:'1.1-draft'};
  const {data,error}=await cloudClient.from('legal_consent_history').select('accepted_at').match(filter).maybeSingle();
  if(error)throw error;if(cloudUser?.id!==user.id)return;
  if(data){panel.classList.add('hidden');return}
@@ -5809,7 +5809,7 @@ $('originalCollectVenue').value='びわこ';
 
 $('cloudBackfill').onclick=cloudBackfillExisting;
 
-$('legalConsentSave').onclick=async()=>{const status=$('legalConsentStatus'),btn=$('legalConsentSave');if(!cloudClient||!cloudUser){status.textContent='ログインしてください。';return}if(!$('legalConsentConfirm').checked){status.textContent='規約を確認して同意してください。';return}btn.disabled=true;try{const row={user_id:cloudUser.id,terms_version:'1.0-draft',privacy_version:'1.0-draft'};const {error}=await cloudClient.from('legal_consent_history').insert(row);if(error&&error.code!=='23505')throw error;status.textContent='同意履歴を保存済みです。';}catch(e){status.textContent='保存できませんでした：'+e.message}finally{btn.disabled=false}};
+$('legalConsentSave').onclick=async()=>{const status=$('legalConsentStatus'),btn=$('legalConsentSave');if(!cloudClient||!cloudUser){status.textContent='ログインしてください。';return}if(!$('legalConsentConfirm').checked){status.textContent='規約を確認して同意してください。';return}btn.disabled=true;try{const row={user_id:cloudUser.id,terms_version:'1.1-draft',privacy_version:'1.1-draft'};const {error}=await cloudClient.from('legal_consent_history').insert(row);if(error&&error.code!=='23505')throw error;status.textContent='同意履歴を保存済みです。';}catch(e){status.textContent='保存できませんでした：'+e.message}finally{btn.disabled=false}};
 $('cloudLogin').onclick=async()=>{
  const email=$('cloudEmail').value.trim();
  if(!$('cloudSignupConsent')?.checked){cloudStatus('利用規約およびプライバシーポリシーへの同意が必要です。');return}
