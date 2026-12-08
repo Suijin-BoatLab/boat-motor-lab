@@ -9209,11 +9209,12 @@ main .highlight,main .important{
   renderMembers();
  }
  function renderMembers(){
-  const q=($id('suijinMemberSearch').value||'').toLowerCase();
-  const rows=members.filter(m=>(m.email||'').toLowerCase().includes(q)||m.user_id.toLowerCase().includes(q)||(m.display_name||'').toLowerCase().includes(q));
-  $id('suijinMemberRows').innerHTML=rows.length?'<div class="table-wrap"><table><thead><tr><th>選択</th><th>会員</th><th>登録日</th><th>残高</th><th>状態</th><th>詳細</th></tr></thead><tbody>'+rows.map(m=>'<tr><td><input type="checkbox" class="suijin-member-check" value="'+m.user_id+'" '+(selectedId===m.user_id?'checked':'')+'></td><td>'+esc(m.email||m.display_name||m.user_id.slice(0,8))+'</td><td>'+esc(new Date(m.created_at).toLocaleDateString('ja-JP'))+'</td><td>'+fmt(m.point_accounts?.balance)+' pt</td><td>'+esc(m.status)+'</td><td><button type="button" class="btn secondary suijin-member-detail" data-id="'+m.user_id+'">開く</button></td></tr>').join('')+'</tbody></table></div>':'該当する会員はいません。';
-  box.querySelectorAll('.suijin-member-detail').forEach(b=>b.onclick=()=>selectMember(b.dataset.id));
-  box.querySelectorAll('.suijin-member-check').forEach(c=>c.onchange=()=>{if(c.checked)selectedId=c.value;});
+ const box=$id('suijinMemberRows');
+ const q=($id('suijinMemberSearch').value||'').toLowerCase();
+ const rows=members.filter(m=>(m.email||'').toLowerCase().includes(q)||m.user_id.toLowerCase().includes(q)||(m.display_name||'').toLowerCase().includes(q));
+ box.innerHTML=rows.length?rows.map(m=>'<div class="panel" style="min-width:0;overflow-wrap:anywhere;margin:8px 0"><label><input type="checkbox" class="suijin-member-check" value="'+esc(m.user_id)+'" '+(selectedId===m.user_id?'checked':'')+'> <strong>'+esc(m.display_name||m.email||m.user_id.slice(0,8))+'</strong></label><div class="small muted">登録日：'+esc(new Date(m.created_at).toLocaleDateString('ja-JP'))+' ／ '+esc(m.status)+'</div><div class="metric">'+fmt(m.point_accounts?.balance)+' pt</div><button type="button" class="btn secondary suijin-member-detail" data-id="'+esc(m.user_id)+'">会員詳細</button></div>').join(''):'該当する会員はいません。';
+ box.querySelectorAll('.suijin-member-detail').forEach(b=>b.onclick=()=>selectMember(b.dataset.id));
+ box.querySelectorAll('.suijin-member-check').forEach(c=>c.onchange=()=>{if(c.checked)selectedId=c.value;});
  }
  async function selectMember(id){
   selectedId=id;const m=members.find(x=>x.user_id===id);
