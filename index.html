@@ -2100,14 +2100,14 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
    <div class="field"><label for="suijinPointAmount">ポイント数（増減）</label><input id="suijinPointAmount" type="number" step="1" placeholder="例：500"></div>
    <div class="field"><label for="suijinPointReason">理由</label><input id="suijinPointReason" placeholder="例：キャンペーン特典"></div>
   </div>
-  <div class="actions"><button class="btn primary" id="suijinPointApply">選択会員へ個別付与・調整</button></div>
+  <div class="field"><label for="suijinPointExpiry">有効期限（空欄＝無期限）</label><input type="date" id="suijinPointExpiry"><p class="small muted">指定日の23:59まで（日本時間）</p></div><div class="actions"><button class="btn primary" id="suijinPointApply">選択会員へ個別付与・調整</button></div>
   <hr>
   <h3>一括配布</h3><p class="small muted">会員一覧で選択した複数会員へ同じポイントを付与します。</p>
   <div class="grid">
    <div class="field"><label for="suijinBulkAmount">配布ポイント</label><input id="suijinBulkAmount" type="number" min="1" step="1" placeholder="例：300"></div>
    <div class="field"><label for="suijinBulkReason">配布理由</label><input id="suijinBulkReason" placeholder="例：12月キャンペーン"></div>
   </div>
-  <div class="actions"><button class="btn primary" id="suijinBulkGrant">選択会員へ一括配布</button></div>
+  <div class="field"><label for="suijinBulkExpiry">有効期限（空欄＝無期限）</label><input type="date" id="suijinBulkExpiry"><p class="small muted">指定日の23:59まで（日本時間）</p></div><div class="actions"><button class="btn primary" id="suijinBulkGrant">選択会員へ一括配布</button></div>
   <p class="small muted" id="suijinAdminStatus" aria-live="polite"></p>
  </div>
  <div class="panel"><h2>選択会員の予想購入履歴（最新100件）</h2><div id="suijinMemberPurchases" class="small muted">会員を選択すると購入履歴を表示します。</div></div><div class="panel"><h2>選択会員のポイント履歴</h2><div id="suijinMemberTransactions" class="small muted">会員を選択すると履歴を表示します。</div></div>
@@ -9227,24 +9227,22 @@ main .highlight,main .important{
   if(error){out.textContent='履歴取得エラー：'+error.message;return}
   out.innerHTML=data?.length?'<table><thead><tr><th>日時</th><th>内容</th><th>増減</th><th>残高</th><th>理由</th></tr></thead><tbody>'+data.map(t=>'<tr><td>'+esc(new Date(t.created_at).toLocaleString('ja-JP'))+'</td><td>'+esc(t.transaction_type)+'</td><td>'+fmt(t.amount)+' pt</td><td>'+fmt(t.balance_after)+' pt</td><td>'+esc(t.reason)+'</td></tr>').join('')+'</tbody></table>':'ポイント履歴はありません。';
  }
- async function applyOne(){
-  if(!selectedId){alert('会員を選択してください');return}
-  const amount=Number($id('suijinPointAmount').value),reason=$id('suijinPointReason').value.trim();
-  if(!Number.isInteger(amount)||amount===0||!reason){alert('ポイント数と理由を入力してください');return}
-  if(!confirm((amount>0?'+' : '')+amount+'ポイントを調整します。よろしいですか？'))return;
-  const {error}=await cloudClient.rpc('suijin_admin_adjust_points',{p_user_id:selectedId,p_amount:amount,p_reason:reason,p_idempotency_key:'admin-ui:'+crypto.randomUUID()});
-  if(error){$id('suijinAdminStatus').textContent='失敗：'+error.message;return}
-  $id('suijinAdminStatus').textContent='ポイントを更新しました。';await loadMembers();await selectMember(selectedId);await loadWallet();
+ let pointGrantBusy=false;
+ async function grantPoints(bulk){
+  if(!admin||pointGrantBusy)return;
+  const ids=bulk?[...memberSelection].filter(id=>members.some(m=>m.user_id===id)):[selectedId].filter(id=>id&&members.some(m=>m.user_id===id));
+  const prefix=bulk?'suijinBulk':'suijinPoint',amount=Number($id(prefix+'Amount').value),reason=$id(prefix+'Reason').value.trim(),date=$id(prefix+'Expiry').value;
+  const expires=date?new Date(date+'T23:59:59+09:00'):null;
+  if(!ids.length||!Number.isInteger(amount)||!amount||Math.abs(amount)>1000000||!reason||(bulk&&amount<0)||(expires&&(amount<0||!Number.isFinite(+expires)||+expires<=Date.now()))){alert('対象・ポイント数・理由・有効期限を確認してください');return}
+  if(expires&&ids.length>1000){alert('期限付き配布は一度に1000人までです');return}
+  if(!confirm(ids.length+'人に '+amount+' pt（合計 '+fmt(ids.length*amount)+' pt）／期限：'+(date||'無期限')+'。よろしいですか？'))return;
+  pointGrantBusy=true;const buttons=[$id('suijinPointApply'),$id('suijinBulkGrant')];buttons.forEach(b=>b.disabled=true);
+  try{const key=crypto.randomUUID();const result=expires?await cloudClient.rpc('suijin_admin_campaign_grant',{p_users:ids,p_amount:amount,p_reason:reason,p_expires_at:expires.toISOString(),p_request_id:key}):bulk?await cloudClient.rpc('suijin_admin_bulk_adjust_points',{p_user_ids:ids,p_amount:amount,p_reason:reason,p_batch_key:'admin-bulk:'+key}):await cloudClient.rpc('suijin_admin_adjust_points',{p_user_id:ids[0],p_amount:amount,p_reason:reason,p_idempotency_key:'admin-ui:'+key});
+  if(result.error)throw result.error;$id('suijinAdminStatus').textContent='ポイントを更新しました。';if(bulk)memberSelection.clear();await loadMembers();if(!bulk)await selectMember(ids[0]);await loadWallet();
+  }catch(e){$id('suijinAdminStatus').textContent='処理結果を確認してください：'+e.message;}finally{pointGrantBusy=false;buttons.forEach(b=>b.disabled=false);}
  }
- async function bulkGrant(){
-  const ids=[...memberSelection].filter(id=>members.some(m=>m.user_id===id));
-  const amount=Number($id('suijinBulkAmount').value),reason=$id('suijinBulkReason').value.trim();
-  if(!ids.length||!Number.isInteger(amount)||amount<=0||!reason){alert('会員を選択し、正のポイント数と理由を入力してください');return}
-  if(!confirm(ids.length+'人に'+amount+'ポイントずつ配布します（合計'+fmt(ids.length*amount)+'ポイント）。よろしいですか？'))return;
-  const {data,error}=await cloudClient.rpc('suijin_admin_bulk_adjust_points',{p_user_ids:ids,p_amount:amount,p_reason:reason,p_batch_key:'admin-bulk:'+crypto.randomUUID()});
-  if(error){$id('suijinAdminStatus').textContent='一括配布失敗：'+error.message;return}
-  $id('suijinAdminStatus').textContent=data+'人への一括配布が完了しました。';memberSelection.clear();await loadMembers();
- }
+ async function applyOne(){return grantPoints(false)}
+ async function bulkGrant(){return grantPoints(true)}
  function bind(){
   $id('suijinSaveMemberNote').onclick=async()=>{if(!admin||!selectedId||!members.some(m=>m.user_id===selectedId)){alert('会員詳細から対象会員を選択してください');return;} const id=selectedId;const {error}=await cloudClient.from('suijin_member_admin_notes').upsert({user_id:id,management_name:$id('suijinManagementName').value.trim(),admin_memo:$id('suijinAdminMemo').value,updated_at:new Date().toISOString()});if(error){alert(error.message);return;}await loadMembers();await selectMember(id);alert('保存しました');};
   $id('suijinSaveMemberStatus').onclick=async()=>{const b=$id('suijinSaveMemberStatus'),id=b.dataset.target; if(!admin||!id||id!==selectedId)return alert('会員詳細から対象会員を選択してください'); const m=members.find(x=>x.user_id===id);if(!m)return;const tier=$id('suijinEditTier').value,status=$id('suijinEditStatus').value;if(!confirm((m.management_name||m.email||id)+' の会員区分・利用状態を変更します。決済契約は変更されません。よろしいですか？'))return;b.disabled=true;try{const {error}=await cloudClient.rpc('suijin_admin_set_member',{p_user_id:id,p_tier:tier,p_status:status});if(error){alert(error.message);return;}await loadMembers();await selectMember(id);alert('保存しました');}finally{b.disabled=false;}};
