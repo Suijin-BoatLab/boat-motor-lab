@@ -4256,6 +4256,11 @@ async function checkMotorAnalysisAccess(){
 }
 function showTab(tab){
  const serial=++motorAnalysisNavigationSerial;
+ if(tab==='mainPrediction' && (!cloudUser || cloudUser.id!==suijinTestOwner || suijinEffectiveTestMode()!=='admin')){
+  showTabUnchecked('home');
+  alert('本線予想の一括購入機能は準備中です。');
+  return;
+ }
  if(tab!=='analysis')return showTabUnchecked(tab);
  return checkMotorAnalysisAccess().then(allowed=>{
   if(serial!==motorAnalysisNavigationSerial)return;
