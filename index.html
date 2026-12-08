@@ -1647,7 +1647,7 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
    <button type="button" class="suijin-menu-tile" data-home-action="venues"><span class="suijin-menu-icon">▦</span><strong>開催一覧</strong></button>
    <button type="button" class="suijin-menu-tile" data-home-action="analysis"><span class="suijin-menu-icon">▥</span><strong>機力分析</strong></button>
    <button type="button" class="suijin-menu-tile" data-home-action="dailyPurchase"><span class="suijin-menu-icon">◉</span><strong>本線予想</strong></button>
-   <button type="button" class="suijin-menu-tile" data-home-action="mainPrediction"><span class="suijin-menu-icon">◎</span><strong>狙い目レース</strong></button>
+   <button type="button" class="suijin-menu-tile" data-home-action="targetSale"><span class="suijin-menu-icon">◎</span><strong>狙い目レース</strong></button>
    <button type="button" class="suijin-menu-tile" data-home-action="todayTest"><span class="suijin-menu-icon">◇</span><strong>穴検証</strong></button>
    <button type="button" class="suijin-menu-tile" data-home-action="entry"><span class="suijin-menu-icon">▤</span><strong>出走表</strong></button>
    <button type="button" class="suijin-menu-tile premium-tile" data-home-action="backtest"><span class="suijin-premium-emblem" aria-hidden="true">♛</span><strong>特別会員限定</strong></button>
@@ -1662,7 +1662,7 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
    <div class="suijin-home-panel suijin-upcoming-panel">
     <div class="suijin-home-panel-title">締切の近いレース</div>
     <div id="suijinUpcomingRaces"><p class="small muted">締切の近い保存済み予想を読み込んでいます…</p></div>
-    <button type="button" class="suijin-home-link" data-home-action="mainPrediction">狙い目レースを開く　›</button>
+    <button type="button" class="suijin-home-link" data-home-action="targetSale">狙い目レースを開く　›</button>
    </div>
   </div>
  </div>
@@ -1812,6 +1812,7 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
  <div class="notice">出典：<a href="https://www.kyoteibiyori.com/" target="_blank" rel="noopener">ボートレース日和</a>。コメントに記載された表現を原文のまま保存し、独自の勝負がけ判定や予想評価は行いません。</div>
 </section>
 
+<section id="targetSale" class="hidden"><div class="panel"><h2>狙い目レース</h2><p class="small muted">ロジック・パターンの抽出レース｜1レース 500pt</p><button class="btn" type="button" onclick="renderTargetSale()">更新</button><p id="targetSaleStatus" role="status"></p><div id="targetSaleRows"></div><button class="btn" type="button" onclick="showTab('home')">戻る</button></div></section>
 <section id="prediction" class="hidden">
  <div class="notice">率は対象日の前日までの過去6か月間を対象に、選手本人の実際の進入コース別に算出しています。対象日当日の結果は含みません。抽出時は枠なりを前提とし、直前情報の展示進入6艇分が揃い、1〜6コースの有効な組み合わせで枠なり以外と確認できたレースは除外します。展示進入は本番進入と異なる場合があります。展示進入未取得のレースは枠なり未確認として暫定判定します。履歴がない選手・コースは判定対象外です。表示率の横に分子／出走数を表示します。</div>
  <div class="panel" id="predictionMethodTrialCumulativePanel">
@@ -4296,7 +4297,11 @@ async function renderDailyPurchase(selectedDate){
  if(data.payment_enabled&&date===today&&Number(data.balance)>=Number(price)){button.disabled=false;button.onclick=async()=>{if(!valid()||!confirm(price+'ptで購入しますか？'))return;button.disabled=true;try{await rpc('suijin_daily_purchase',{p_date:date,p_confirm:true});}catch(e){if(valid())alert('購入できませんでした。');}if(valid())renderDailyPurchase(date);};}
  }catch(e){if(valid()){results.replaceChildren();status.textContent='取得できません。再度お試しください。';}}
 }
+async function renderTargetSale(){
+ const status=$('targetSaleStatus'),box=$('targetSaleRows'),uid=cloudUser?.id,mode=suijinEffectiveTestMode();box.replaceChildren();status.textContent='読み込み中…';if(!cloudClient||!uid){status.textContent='ログインが必要です。';return;}
+ const date=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());try{const {data,error}=await cloudClient.rpc('suijin_target_catalog',{p_date:date});if(error)throw error;if(cloudUser?.id!==uid||suijinEffectiveTestMode()!==mode)return;const esc=v=>escapeHtml(String(v??''));const preview=uid===suijinTestOwner&&mode!=='admin';for(const r of data||[]){const card=document.createElement('article');card.className='panel';card.innerHTML='<h3>'+esc(r.venue_name)+' '+esc(r.race_no)+'R</h3><p class="small muted">該当ロジック・パターン '+esc(r.method_count)+'件</p>';if(r.purchased&&!preview){const detail=document.createElement('details');detail.innerHTML='<summary>予想詳細を開く（管理者 0pt）</summary>'+ (r.methods||[]).map(m=>'<h4>'+esc(m.category==='logic'?'ロジック':'パターン')+'｜'+esc(m.name)+'</h4><div class="pattern-bets">'+(m.bets||[]).map(b=>'<span style="display:inline-block;padding:6px;margin:3px;border:1px solid #435466;border-radius:7px;color:'+((m.hits||[]).includes(b)?'#ff7373':'#eef4fc')+'">'+esc(b)+'</span>').join('')+'</div><p class="small muted">結果：'+esc(m.result||'未確定')+(m.payout!=null?' ／ '+esc(m.payout)+'円':'')+'</p>').join('');card.append(detail);}else{const b=document.createElement('button');b.className='btn';b.disabled=true;b.textContent='予想購入 500pt（決済準備中）';card.append(b);}box.append(card);}status.textContent=date+'｜'+(data||[]).length+'レース';}catch(e){status.textContent='取得できません。再度お試しください。';}}
 function showTab(tab){
+ if(tab==='targetSale'){showTabUnchecked(tab);renderTargetSale();return;}
  const serial=++motorAnalysisNavigationSerial;
  if(tab==='dailyPurchase'){showTabUnchecked(tab);renderDailyPurchase();return;}
  if(tab==='mainPrediction' && (!cloudUser || cloudUser.id!==suijinTestOwner || suijinEffectiveTestMode()!=='admin')){
