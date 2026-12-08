@@ -5593,6 +5593,24 @@ function cloudQueueSync(){
 }
 const persistLocal=persist;
 persist=function(){persistLocal();cloudQueueSync()};
+const legalPendingKey='suijin-legal-pending-v1-draft';
+async function legalRefreshConsent(){
+ const user=cloudUser;if(!user||!cloudClient)return;
+ const panel=$('legalConsentPanel'),status=$('legalConsentStatus');
+ panel.classList.remove('hidden');
+ try{
+ const filter={user_id:user.id,terms_version:'1.0-draft',privacy_version:'1.0-draft'};
+ const {data,error}=await cloudClient.from('legal_consent_history').select('accepted_at').match(filter).maybeSingle();
+ if(error)throw error;if(cloudUser?.id!==user.id)return;
+ if(data){panel.classList.add('hidden');return}
+ let pending=null;try{pending=JSON.parse(localStorage.getItem(legalPendingKey)||'null')}catch{}
+ if(pending&&pending.email===String(user.email||'').trim().toLowerCase()&&Date.now()-pending.at>=0&&Date.now()-pending.at<86400000){
+ const {error:saveError}=await cloudClient.from('legal_consent_history').insert(filter);
+ if(saveError&&saveError.code!=='23505')throw saveError;
+ localStorage.removeItem(legalPendingKey);if(cloudUser?.id===user.id)panel.classList.add('hidden');
+ }else{status.textContent='規約を確認し、同意を保存してください。'}
+ }catch(e){status.textContent='同意履歴を確認できませんでした。再度お試しください。'}
+}
 function cloudRenderAuth(){
  const signed=!!cloudUser;
  $('cloudSignedOut').classList.toggle('hidden',signed);
@@ -5606,10 +5624,10 @@ async function cloudInit(){
  const {data:{session},error}=await cloudClient.auth.getSession();
  if(error){cloudStatus('ログイン状態を確認できません：'+error.message);return}
  cloudUser=session?.user||null;cloudRenderAuth();
- if(cloudUser){await cloudSync();await loadOriginalExhibitionVenueStatus();await loadSuijinTodayHighPayoutTop3();await loadSuijinUpcomingRaces();}
+ if(cloudUser){void legalRefreshConsent();await cloudSync();await loadOriginalExhibitionVenueStatus();await loadSuijinTodayHighPayoutTop3();await loadSuijinUpcomingRaces();}
  cloudClient.auth.onAuthStateChange((_event,sessionNow)=>{
   cloudUser=sessionNow?.user||null;cloudRenderAuth();if(document.getElementById('specialStatsTables')){document.getElementById('specialStatsTables').replaceChildren();if(!document.getElementById('backtest').classList.contains('hidden'))loadSpecialTrainingStats();}
-  if(cloudUser)setTimeout(()=>{cloudSync();loadOriginalExhibitionVenueStatus();loadSuijinTodayHighPayoutTop3();if(!$('analysis').classList.contains('hidden'))loadHistoricalMotorHistory()},0);
+  if(cloudUser)setTimeout(()=>{void legalRefreshConsent();cloudSync();loadOriginalExhibitionVenueStatus();loadSuijinTodayHighPayoutTop3();if(!$('analysis').classList.contains('hidden'))loadHistoricalMotorHistory()},0);
   else cloudStatus('ログアウトしました。端末内の記録と自動バックアップは残っています。');
  });
 }
@@ -5798,10 +5816,11 @@ $('cloudLogin').onclick=async()=>{
  if(!email||! /^\S+@\S+\.\S+$/.test(email)){cloudStatus('有効なメールアドレスを入力してください。');return}
  $('cloudLogin').disabled=true;cloudStatus('認証リンクを送信しています…');
  try{
+  try{localStorage.setItem(legalPendingKey,JSON.stringify({email:email.toLowerCase(),at:Date.now()}))}catch{}
   const {error}=await cloudClient.auth.signInWithOtp({email,options:{emailRedirectTo:window.location.href.split('#')[0],shouldCreateUser:true}});
   if(error)throw error;
   cloudStatus('認証リンクを送信しました。メールを開いてリンクをタップしてください。初めての方は認証完了後に会員登録され、1,000ポイントが付与されます。');
- }catch(err){cloudStatus('送信できませんでした：'+err.message)}
+ }catch(err){try{localStorage.removeItem(legalPendingKey)}catch{}cloudStatus('送信できませんでした：'+err.message)}
  finally{$('cloudLogin').disabled=false}
 };
 
