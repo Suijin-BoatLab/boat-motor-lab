@@ -2127,7 +2127,7 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
       <p class="small muted">登録済みの方も同じボタンからログインできます。</p>
     </div>
     <div id="cloudSignedIn" class="hidden">
-      <p class="small" id="cloudUser"></p>
+      <p class="small" id="cloudUser"></p><div id="legalConsentPanel" class="panel"><p class="small">規約同意履歴（開発版 v1.0）</p><label class="small"><input type="checkbox" id="legalConsentConfirm" style="width:auto"> <a href="./legal.html#terms" target="_blank" rel="noopener">利用規約</a>・<a href="./legal.html#privacy" target="_blank" rel="noopener">プライバシーポリシー</a>に同意します。</label><button class="btn secondary" id="legalConsentSave" type="button">同意を保存</button><p class="small" id="legalConsentStatus" aria-live="polite"></p></div>
       <div class="actions"><button class="btn primary" id="cloudSync">今すぐ同期</button><button class="btn secondary" id="cloudBackfill">既存記録の不足項目を補完</button><button class="btn secondary" id="cloudLogout">ログアウト</button></div>
     </div>
     <p class="small"><a href="./legal.html#terms" target="_blank" rel="noopener">利用規約</a> ／ <a href="./legal.html#privacy" target="_blank" rel="noopener">プライバシーポリシー</a> ／ <a href="./legal.html#commerce" target="_blank" rel="noopener">特定商取引法に基づく表記</a></p><p class="small muted" id="cloudStatus" aria-live="polite">クラウド未接続。端末内の記録と自動バックアップはこれまで通り維持されます。</p>
@@ -5791,6 +5791,7 @@ $('originalCollectVenue').value='びわこ';
 
 $('cloudBackfill').onclick=cloudBackfillExisting;
 
+$('legalConsentSave').onclick=async()=>{const status=$('legalConsentStatus'),btn=$('legalConsentSave');if(!cloudClient||!cloudUser){status.textContent='ログインしてください。';return}if(!$('legalConsentConfirm').checked){status.textContent='規約を確認して同意してください。';return}btn.disabled=true;try{const row={user_id:cloudUser.id,terms_version:'1.0-draft',privacy_version:'1.0-draft'};const {error}=await cloudClient.from('legal_consent_history').insert(row);if(error&&error.code!=='23505')throw error;status.textContent='同意履歴を保存済みです。';}catch(e){status.textContent='保存できませんでした：'+e.message}finally{btn.disabled=false}};
 $('cloudLogin').onclick=async()=>{
  const email=$('cloudEmail').value.trim();
  if(!$('cloudSignupConsent')?.checked){cloudStatus('利用規約およびプライバシーポリシーへの同意が必要です。');return}
