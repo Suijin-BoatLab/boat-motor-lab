@@ -2037,7 +2037,7 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
 <p id="dailyPurchasePrice"></p><p id="dailyPurchaseBalance"></p>
 <p id="dailyPurchaseStatus" role="status"></p>
 <button id="dailyPurchaseConfirm" type="button" disabled style="background:#e4be63;color:#171717;width:100%;padding:14px;border-radius:8px">本日の全レース予想を購入する</button>
-<button type="button" onclick="showTab('home')" style="margin-top:12px">戻る</button>
+<h3>購入履歴</h3><div id="dailyPurchaseHistory"></div><div id="dailyPurchaseRows"></div><button type="button" onclick="showTab('home')" style="margin-top:12px">戻る</button>
 </div></section>
 <section id="mainPrediction" class="hidden">
  <h1>本線予想</h1>
@@ -4263,30 +4263,40 @@ async function checkMotorAnalysisAccess(){
   return data===true&&suijinEffectiveTestMode()!=='free';
  }catch(e){console.warn('機力分析の会員確認失敗',e);return false;}
 }
-async function renderDailyPurchase(){
- const date=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
- const status=$('dailyPurchaseStatus'),button=$('dailyPurchaseConfirm');
- $('dailyPurchaseDate').textContent=date+' 開催分';$('dailyPurchasePrice').textContent='';$('dailyPurchaseBalance').textContent='';button.disabled=true;
- status.textContent='会員情報を確認中…';
- if(!cloudClient||!cloudUser){status.textContent='ログインが必要です。';return;}
- const preview=cloudUser.id===suijinTestOwner;
- try{
- const {data,error}=await cloudClient.rpc('suijin_daily_purchase',{p_date:date,p_confirm:false});
- if(error)throw error;
- const mode=suijinEffectiveTestMode(),price=preview?(mode==='admin'?0:mode==='free'?4500:3000):data.price_points;
+let dailyPurchaseSerial=0,dailyPreviewPurchased=false;
+async function renderDailyPurchase(selectedDate){
+ const serial=++dailyPurchaseSerial,today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()),date=selectedDate||today;
+ const status=$('dailyPurchaseStatus'),button=$('dailyPurchaseConfirm'),results=$('dailyPurchaseRows'),history=$('dailyPurchaseHistory'),user=cloudUser?.id,mode=suijinEffectiveTestMode(),preview=user===suijinTestOwner&&mode!=='admin';
+ const valid=()=>serial===dailyPurchaseSerial&&cloudUser?.id===user&&suijinEffectiveTestMode()===mode;
+ results.replaceChildren();history.replaceChildren();button.disabled=true;button.onclick=null;status.textContent='会員情報を確認中…';
+ $('dailyPurchaseDate').textContent=date+' 開催分';$('dailyPurchasePrice').textContent='';$('dailyPurchaseBalance').textContent='';
+ if(!cloudClient||!user){status.textContent='ログインが必要です。';return;}
+ const rpc=async(name,args)=>{const {data,error}=await cloudClient.rpc(name,args);if(error)throw error;return data;};
+ const line=(parent,value)=>{const p=document.createElement('p');p.textContent=value;parent.append(p);};
+ const display=async()=>{const rows=await rpc('suijin_daily_predictions',{p_date:date});if(!valid())return;
+ const groups=new Map();for(const r of rows||[]){const k=r.venue_code+'-'+r.race_no;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);}
+ for(const group of groups.values()){const box=document.createElement('div');box.className='panel';const r=group[0];line(box,r.venue_name+' '+r.race_no+'R');
+ for(const stage of [false,true]){const t=group.find(x=>(x.engine_version==='standard_post_exhibition_v1')===stage);line(box,(stage?'展示後予想':'事前予想')+'：'+(t?.bet_combinations?.join(' / ')||'未取得'));if(!t)continue;
+ if(stage){const raw=t.post_odds?.trifecta,norm=v=>String(v??'').replace(/[^1-6]/g,'');const bets=t.bet_combinations||[];const nums=bets.map(b=>{const k=norm(b),row=Array.isArray(raw)?raw.find(v=>norm(v?.combination??v?.bet??v?.key??v?.betting_number??v?.bet_no)===k):null;return Number(Array.isArray(raw)?row?.odds??row?.odds_value??row?.value??row?.payout_odds:raw?.[k[0]]?.[k[1]]?.[k[2]]??raw?.[k]);});line(box,'合成オッズ：'+(nums.length&&nums.every(n=>Number.isFinite(n)&&n>0)?(1/nums.reduce((a,n)=>a+1/n,0)).toFixed(2)+'倍':'未取得'));}
+ line(box,'結果：'+(t.actual_payout_combination||'未確定')+(t.actual_payout_yen!=null?' ／ '+t.actual_payout_yen+'円':''));}results.append(box);}if(!groups.size)line(results,'予想はまだありません。');};
+ try{const data=await rpc('suijin_daily_purchase',{p_date:date,p_confirm:false});if(!valid())return;
+ const price=preview?(mode==='free'?4500:3000):data.price_points;
  $('dailyPurchasePrice').textContent='一括購入価格：'+Number(price).toLocaleString('ja-JP')+' pt';
- $('dailyPurchaseBalance').textContent=preview?'管理者テストモード：ポイント消費なし':'保有ポイント：'+Number(data.balance||0).toLocaleString('ja-JP')+' pt';
- status.textContent='購入後の予想閲覧機能は準備中です。現在は決済できません。';
- if(preview&&mode==='admin'){button.textContent='管理者用の本線予想を開く';button.disabled=false;button.onclick=()=>showTab('mainPrediction');}
- else {button.textContent='本日の全レース予想を購入する';button.onclick=null;}
- }catch(e){status.textContent='会員情報を取得できません。再度お試しください。';}
+ $('dailyPurchaseBalance').textContent=preview||data.admin_preview?'ポイント消費なし':'保有ポイント：'+Number(data.balance||0).toLocaleString('ja-JP')+' pt';
+ const entries=await rpc('suijin_daily_history',{});if(!valid())return;
+ for(const entry of [{race_date:today},...(entries||[]).filter(x=>x.race_date!==today)]){const b=document.createElement('button');b.type='button';b.textContent=entry.race_date+(entry.points_paid!=null?' ／ '+entry.points_paid+'pt':'');b.onclick=()=>renderDailyPurchase(entry.race_date);history.append(b);}
+ if(preview){status.textContent=dailyPreviewPurchased?'購入済み表示のテスト':'未購入表示のテスト';button.textContent=dailyPreviewPurchased?'未購入表示に戻す':'購入済み表示をテスト';button.disabled=false;button.onclick=()=>{dailyPreviewPurchased=!dailyPreviewPurchased;renderDailyPurchase(date);};if(dailyPreviewPurchased)await display();return;}
+ if(data.purchased){status.textContent=data.admin_preview?'管理者閲覧':'購入済み';button.textContent='予想を更新';button.disabled=false;button.onclick=()=>renderDailyPurchase(date);await display();return;}
+ button.textContent='本日の全レース予想を購入する';status.textContent=data.payment_enabled?'未購入':'決済は安全確認中のため停止しています。';
+ if(data.payment_enabled&&date===today&&Number(data.balance)>=Number(price)){button.disabled=false;button.onclick=async()=>{if(!valid()||!confirm(price+'ptで購入しますか？'))return;button.disabled=true;try{await rpc('suijin_daily_purchase',{p_date:date,p_confirm:true});}catch(e){if(valid())alert('購入できませんでした。');}if(valid())renderDailyPurchase(date);};}
+ }catch(e){if(valid()){results.replaceChildren();status.textContent='取得できません。再度お試しください。';}}
 }
 function showTab(tab){
  const serial=++motorAnalysisNavigationSerial;
  if(tab==='dailyPurchase'){showTabUnchecked(tab);renderDailyPurchase();return;}
  if(tab==='mainPrediction' && (!cloudUser || cloudUser.id!==suijinTestOwner || suijinEffectiveTestMode()!=='admin')){
   showTabUnchecked('home');
-  alert('本線予想の一括購入機能は準備中です。');
+  return showTab('dailyPurchase');
   return;
  }
  if(tab!=='analysis')return showTabUnchecked(tab);
