@@ -1,0 +1,846 @@
+{
+  "date": "2026-12-09",
+  "scope": "read-only SQL and local Node replay; not deployed",
+  "coverage": {
+    "races": 48,
+    "accepted": 38,
+    "match": 228,
+    "scoreEqual": 38,
+    "oldMs": 19.86543299999994,
+    "newMs": 8.787748999999877,
+    "resolveMs": 0.9914460000000247,
+    "detail": [
+      {
+        "id": "2:1",
+        "matched": 6,
+        "ready": true,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "2:2",
+        "matched": 6,
+        "ready": true,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "2:3",
+        "matched": 6,
+        "ready": true,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "2:4",
+        "matched": 6,
+        "ready": true,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "2:5",
+        "matched": 0,
+        "ready": false,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "2:6",
+        "matched": 0,
+        "ready": false,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "5:1",
+        "matched": 6,
+        "ready": true,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "5:2",
+        "matched": 6,
+        "ready": true,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "5:3",
+        "matched": 6,
+        "ready": true,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "5:4",
+        "matched": 6,
+        "ready": true,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "5:5",
+        "matched": 6,
+        "ready": true,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "5:6",
+        "matched": 0,
+        "ready": false,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "8:1",
+        "matched": 6,
+        "ready": true,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "8:2",
+        "matched": 6,
+        "ready": true,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "8:3",
+        "matched": 6,
+        "ready": true,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "8:4",
+        "matched": 6,
+        "ready": true,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "8:5",
+        "matched": 6,
+        "ready": true,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "8:6",
+        "matched": 0,
+        "ready": false,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "10:1",
+        "matched": 6,
+        "ready": true,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "10:2",
+        "matched": 6,
+        "ready": true,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "10:3",
+        "matched": 6,
+        "ready": true,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "10:4",
+        "matched": 6,
+        "ready": true,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "10:5",
+        "matched": 6,
+        "ready": true,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 0,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "10:6",
+        "matched": 6,
+        "ready": true,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 0,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "10:7",
+        "matched": 6,
+        "ready": true,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 0,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "10:8",
+        "matched": 6,
+        "ready": true,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 0,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "10:9",
+        "matched": 0,
+        "ready": false,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 0,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "10:10",
+        "matched": 0,
+        "ready": false,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 0,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "13:1",
+        "matched": 6,
+        "ready": true,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 0,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "13:2",
+        "matched": 6,
+        "ready": true,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 0,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "13:3",
+        "matched": 6,
+        "ready": true,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 0,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "13:4",
+        "matched": 6,
+        "ready": true,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 0,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "13:5",
+        "matched": 0,
+        "ready": false,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 0,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "13:6",
+        "matched": 0,
+        "ready": false,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 0,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "14:1",
+        "matched": 6,
+        "ready": true,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "14:2",
+        "matched": 6,
+        "ready": true,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "14:3",
+        "matched": 6,
+        "ready": true,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "14:4",
+        "matched": 6,
+        "ready": true,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "14:5",
+        "matched": 6,
+        "ready": true,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "14:6",
+        "matched": 6,
+        "ready": true,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "14:7",
+        "matched": 6,
+        "ready": true,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "14:8",
+        "matched": 6,
+        "ready": true,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "14:9",
+        "matched": 6,
+        "ready": true,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "14:10",
+        "matched": 0,
+        "ready": false,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "22:1",
+        "matched": 6,
+        "ready": true,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "22:2",
+        "matched": 6,
+        "ready": true,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "22:4",
+        "matched": 6,
+        "ready": true,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      },
+      {
+        "id": "22:5",
+        "matched": 0,
+        "ready": false,
+        "complete": {
+          "exhibition_time": 6,
+          "lap_time": 6,
+          "half_lap_time": 0,
+          "straight_time": 6,
+          "turn_time": 6,
+          "exhibition_st_raw": 6
+        }
+      }
+    ]
+  },
+  "replay": {
+    "n": 38,
+    "eq": 38,
+    "storedBets": 35,
+    "storedRanks": 35,
+    "oldMs": 23.843526999999952,
+    "newMs": 16.29105499999997,
+    "details": [
+      {
+        "race": "2:1",
+        "bets": false,
+        "ranks": false
+      },
+      {
+        "race": "2:2",
+        "bets": true,
+        "ranks": true
+      },
+      {
+        "race": "2:3",
+        "bets": true,
+        "ranks": true
+      },
+      {
+        "race": "2:4",
+        "bets": false,
+        "ranks": false
+      },
+      {
+        "race": "5:1",
+        "bets": true,
+        "ranks": true
+      },
+      {
+        "race": "5:2",
+        "bets": true,
+        "ranks": true
+      },
+      {
+        "race": "5:3",
+        "bets": true,
+        "ranks": true
+      },
+      {
+        "race": "5:4",
+        "bets": true,
+        "ranks": true
+      },
+      {
+        "race": "5:5",
+        "bets": true,
+        "ranks": true
+      },
+      {
+        "race": "8:1",
+        "bets": true,
+        "ranks": true
+      },
+      {
+        "race": "8:2",
+        "bets": false,
+        "ranks": false
+      },
+      {
+        "race": "8:3",
+        "bets": true,
+        "ranks": true
+      },
+      {
+        "race": "8:4",
+        "bets": true,
+        "ranks": true
+      },
+      {
+        "race": "8:5",
+        "bets": true,
+        "ranks": true
+      },
+      {
+        "race": "10:1",
+        "bets": true,
+        "ranks": true
+      },
+      {
+        "race": "10:2",
+        "bets": true,
+        "ranks": true
+      },
+      {
+        "race": "10:3",
+        "bets": true,
+        "ranks": true
+      },
+      {
+        "race": "10:4",
+        "bets": true,
+        "ranks": true
+      },
+      {
+        "race": "10:5",
+        "bets": true,
+        "ranks": true
+      },
+      {
+        "race": "10:6",
+        "bets": true,
+        "ranks": true
+      },
+      {
+        "race": "10:7",
+        "bets": true,
+        "ranks": true
+      },
+      {
+        "race": "10:8",
+        "bets": true,
+        "ranks": true
+      },
+      {
+        "race": "13:1",
+        "bets": true,
+        "ranks": true
+      },
+      {
+        "race": "13:2",
+        "bets": true,
+        "ranks": true
+      },
+      {
+        "race": "13:3",
+        "bets": true,
+        "ranks": true
+      },
+      {
+        "race": "13:4",
+        "bets": true,
+        "ranks": true
+      },
+      {
+        "race": "14:1",
+        "bets": true,
+        "ranks": true
+      },
+      {
+        "race": "14:2",
+        "bets": true,
+        "ranks": true
+      },
+      {
+        "race": "14:3",
+        "bets": true,
+        "ranks": true
+      },
+      {
+        "race": "14:4",
+        "bets": true,
+        "ranks": true
+      },
+      {
+        "race": "14:5",
+        "bets": true,
+        "ranks": true
+      },
+      {
+        "race": "14:6",
+        "bets": true,
+        "ranks": true
+      },
+      {
+        "race": "14:7",
+        "bets": true,
+        "ranks": true
+      },
+      {
+        "race": "14:8",
+        "bets": true,
+        "ranks": true
+      },
+      {
+        "race": "14:9",
+        "bets": true,
+        "ranks": true
+      },
+      {
+        "race": "22:1",
+        "bets": true,
+        "ranks": true
+      },
+      {
+        "race": "22:2",
+        "bets": true,
+        "ranks": true
+      },
+      {
+        "race": "22:4",
+        "bets": true,
+        "ranks": true
+      }
+    ]
+  },
+  "limitations": [
+    "Original exact 46-race list unavailable; current qualifying query returned 48.",
+    "Roster reference is historical_racer_entries, not timestamped official roster.",
+    "Original full analysis payload not persisted; replay uses reconstructed raw_inputs and inferred coverage flag.",
+    "No end-to-end latency or deadline freshness verified.",
+    "No BOATCAST requests made."
+  ]
+}
