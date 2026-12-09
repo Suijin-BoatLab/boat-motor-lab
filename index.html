@@ -5304,18 +5304,22 @@ async function renderTargetRaces(){
  if(!regs.size){status.textContent='開催データから選手登録番号を取得できません。開催情報を更新してください。';box.innerHTML='';return;}
  status.textContent='出走選手 '+regs.size+'名のコース別決まり手率を照合中…';
  const regList=[...regs];
- // DB側でログインユーザーの履歴だけを1回の集計クエリで処理する。
- // 旧方式は全ユーザー分の履歴を25名単位で何度も走査してstatement timeoutを起こしていた。
- const {data:statsData,error:statsError}=await cloudClient.rpc('get_racer_course_decision_method_stats_6m_pre_race',{
-  p_target_date:date,
-  p_registration_numbers:regList
- });
- if(statsError){
-  status.textContent='選手別決まり手率を取得できません：'+statsError.message+'。再読み込みしてもう一度お試しください。';
-  box.innerHTML='';
-  return;
+ // RPCの返却上限（1000件）を超えないよう、選手100名単位（最大600コース）で取得。
+ // ログインユーザーの履歴・集計期間・判定条件は従来と同じ。
+ const stats=[];
+ const batchSize=100;
+ for(let offset=0;offset<regList.length;offset+=batchSize){
+  const {data:statsData,error:statsError}=await cloudClient.rpc('get_racer_course_decision_method_stats_6m_pre_race',{
+   p_target_date:date,
+   p_registration_numbers:regList.slice(offset,offset+batchSize)
+  });
+  if(statsError){
+   status.textContent='選手別決まり手率を取得できません：'+statsError.message+'。再読み込みしてもう一度お試しください。';
+   box.innerHTML='';
+   return;
+  }
+  stats.push(...(statsData||[]));
  }
- const stats=statsData||[];
  const byKey=new Map(stats.map(x=>[String(x.racer_registration_no)+'|'+Number(x.course_no),x]));
  const rows=[],unavailable=[];
  let attackHistoryMissing=0,attackHistoryAvailable=0,firstRateOverThreshold=0,noAttackRate=0;
