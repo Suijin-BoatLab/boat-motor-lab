@@ -1966,6 +1966,12 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
 </section>
 <section id="shadowCompare" class="hidden">
  <h1>方式別検証｜A・B4・B1</h1>
+ <div class="panel" id="combinedTodayPanel" style="border:1px solid #22d3ee;background:#080d16;box-shadow:0 0 12px #22d3ee22">
+  <h2 style="color:#67e8f9">本日の総合成績</h2>
+  <p class="small muted">本線予想（展示後優先・未生成時は事前）＋ロジック・パターン予想｜仮想検証</p>
+  <p id="combinedTodayStatus" class="small muted" aria-live="polite">ログイン後に集計できます。</p>
+  <div id="combinedTodayCards"></div>
+ </div>
  <p class="muted small">通常予想A・B4・B1を維持し、A拡張・B4拡張は基本買い目＋追加5点を合算して比較します。拡張分は基本版と別記録し、仮想買い目による比較です。</p>
  <div class="panel">
   <h2>検証期間</h2>
@@ -4399,7 +4405,48 @@ async function loadCombinedOddsReview(){
 }
 $('oddsReviewReload').addEventListener('click',loadCombinedOddsReview);
 for(const id of ['oddsReviewStage','oddsReviewEngine','oddsReviewPoints','oddsReviewDate'])$(id).addEventListener('change',renderCombinedOddsReview);
+let combinedTodayRequest=0;
+function combinedTodaySummarize(rows,betField){
+ const checked=rows.filter(x=>x.result_status==='checked');
+ return {races:rows.length,checked:checked.length,hits:checked.filter(x=>Array.isArray(x.hit_combinations)&&x.hit_combinations.length>0).length,investment:checked.reduce((n,x)=>n+Number(x.investment_yen??((x[betField]||[]).length*Number(x.unit_stake_yen||100))),0),returned:checked.reduce((n,x)=>n+Number(x.returned_yen||0),0)};
+}
+function combinedTodayDedup(rows,main){
+ const map=new Map();
+ const rank=x=>main?(x.engine_version==='standard_post_exhibition_v1'?2:x.engine_version==='standard_pre_exhibition_v1'?1:0):0;
+ for(const x of rows){
+  const k=[x.venue_code,x.race_no,main?'main':x.method_key].join('|'),old=map.get(k);
+  const score=x=>rank(x)*1e15+(x.result_status==='checked'?1e14:0)+(Date.parse(x.updated_at||'')||0);
+  if(!old||score(x)>score(old))map.set(k,x);
+ }
+ return [...map.values()].filter(x=>x.result_status!=='cancelled');
+}
+async function loadCombinedToday(){
+ const box=$('combinedTodayCards'),status=$('combinedTodayStatus'),request=++combinedTodayRequest;
+ if(!box||!status)return;
+ if(!cloudClient||!cloudUser){box.replaceChildren();status.textContent='ログイン後に集計できます。';return;}
+ const owner=cloudUser.id,date=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ try{
+  const fetchRows=async(main)=>{
+   const all=[];
+   for(let offset=0;;offset+=500){
+    let q=cloudClient.from(main?'race_prediction_trials':'prediction_method_trials').select('id,venue_code,race_no,result_status,hit_combinations,investment_yen,returned_yen,unit_stake_yen,updated_at,'+(main?'engine_version,bet_combinations':'method_key,test_bets')).eq('user_id',owner).eq('race_date',date);
+    q=main?q.in('engine_version',['standard_v1','standard_pre_exhibition_v1','standard_post_exhibition_v1']):q.neq('method_key','logic_inner_123').neq('method_key','pattern_3course_late_avg_fast_actual');
+    const {data,error}=await q.order('id').range(offset,offset+499);if(error)throw error;
+    all.push(...(data||[]));if((data||[]).length<500)break;
+   }return all;
+  };
+  const [m,h]=await Promise.all([fetchRows(true),fetchRows(false)]);
+  if(request!==combinedTodayRequest||cloudUser?.id!==owner)return;
+  const a=combinedTodaySummarize(combinedTodayDedup(m,true),'bet_combinations'),b=combinedTodaySummarize(combinedTodayDedup(h,false),'test_bets');
+  const t=Object.fromEntries(Object.keys(a).map(k=>[k,a[k]+b[k]]));
+  const money=n=>n.toLocaleString('ja-JP')+'円',rate=(n,d)=>d?(n/d*100).toFixed(2)+'%':'—',roi=x=>rate(x.returned,x.investment),diff=t.returned-t.investment;
+  const metric=(label,value,color)=>'<div class="main-daily-metric" style="min-width:0;background:#111d2c;padding:10px;border-radius:9px"><span>'+label+'</span><b style="overflow-wrap:anywhere;color:'+(color||'#f1f5f9')+'">'+value+'</b></div>';
+  box.innerHTML='<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">'+[['予想件数',t.races+'件'],['結果確定',t.checked+'件'],['的中件数',t.hits+'件'],['総購入金額',money(t.investment)],['総払戻金額',money(t.returned)],['収支',(diff>0?'+':'')+money(diff),diff>=0?'#4ade80':'#f87171']].map(x=>metric(...x)).join('')+'</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px">'+metric('総合的中率',rate(t.hits,t.checked),'#67e8f9')+metric('総合回収率',roi(t),t.investment&&t.returned>=t.investment?'#4ade80':'#67e8f9')+'</div><p class="small">本線予想 回収率：'+roi(a)+'　｜　ロジック・パターン 回収率：'+roi(b)+'</p>';
+  status.textContent=date+' JST｜金額・率は結果確定分のみ。同一レースの異なる方式は別件。';
+ }catch(e){if(request!==combinedTodayRequest)return;box.replaceChildren();status.textContent='総合成績を読み込めませんでした。';console.warn('combined today',e);}
+}
 async function loadShadowComparison(){
+ void loadCombinedToday();
  const status=$('shadowStatus'),overall=$('shadowOverall'),venueBox=$('shadowVenueTable'),dailyBox=$('shadowDailyTable');
  if(!status||!overall||!venueBox||!dailyBox)return;
  if(!cloudClient||!cloudUser){status.textContent='ログイン後に方式別成績を確認できます。';return}
