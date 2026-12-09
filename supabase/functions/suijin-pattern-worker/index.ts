@@ -7,7 +7,7 @@ const num=(v:any)=>v!==null&&v!==undefined&&v!==""&&Number.isFinite(Number(v));
 const venueNames:Record<number,string>={1:"桐生",2:"戸田",3:"江戸川",4:"平和島",5:"多摩川",6:"浜名湖",7:"蒲郡",8:"常滑",9:"津",10:"三国",11:"びわこ",12:"住之江",13:"尼崎",14:"鳴門",15:"丸亀",16:"児島",17:"宮島",18:"徳山",19:"下関",20:"若松",21:"芦屋",22:"福岡",23:"唐津",24:"大村"};
 
 const defs:any[]=[
- {category:"logic",key:"logic_3_top",name:"ロジック①｜3号艇優位型",bets:["312","314","315","321","324","325"]},
+ {category:"logic",key:"logic_3_top",name:"ロジック①｜3号艇優位型（12/9保留）",bets:["312","314","315","321","324","325"]},
  {category:"logic",key:"logic_inner_123",name:"ロジック②｜内3艇・差し＋まくり差し型",bets:["123","132","213","231","312","321"]},
  {category:"pattern",key:"pattern_4_start_5_follow_20261209_v2",name:"パターン①｜4号艇スタート一撃＋5号艇連動型（12/9買い目変更）",bets:["412","413","415","416","451","452","456","425","321","152","135","314","123","125","145"]},
  {category:"pattern",key:"pattern_3course_late_avg_fast_actual",name:"パターン②｜3コース平均ST遅め・本番先手まくり型",bets:[],afterRace:true},

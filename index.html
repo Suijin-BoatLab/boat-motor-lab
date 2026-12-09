@@ -1852,7 +1852,7 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
   <div class="notice" id="methodTrialDiagnostics" aria-live="polite">抽出時にデータ充足状況を表示します。</div>
   <div class="venue-grid" id="methodTrialSummary"></div>
   <div id="methodTrialRows"></div>
-  <div class="notice">初期登録：ロジック①「3号艇優位型」／ロジック②「内3艇・差し＋まくり差し型」／パターン①「4号艇スタート一撃＋5号艇連動型（12/9買い目変更）」。2号艇1着固定型は買い目範囲と抽出条件が未確定のため、参考仮説として自動購入集計には含めません。展示・直線・回り足の保存値がない場合は、その条件を満たした扱いにしません。パターン⑦「56・5号艇先着型（12/6追加）」とパターン⑧「56・6号艇逆転型（12/6追加）」を追加。候補は独立保存し、結果確定後に自動照合します。</div>
+  <div class="notice">初期登録：ロジック①「3号艇優位型（12/9保留）」／ロジック②「内3艇・差し＋まくり差し型」／パターン①「4号艇スタート一撃＋5号艇連動型（12/9買い目変更）」。2号艇1着固定型は買い目範囲と抽出条件が未確定のため、参考仮説として自動購入集計には含めません。展示・直線・回り足の保存値がない場合は、その条件を満たした扱いにしません。パターン⑦「56・5号艇先着型（12/6追加）」とパターン⑧「56・6号艇逆転型（12/6追加）」を追加。候補は独立保存し、結果確定後に自動照合します。</div>
  </div>
 </section>
 <section id="racePredictionWorkspace" class="hidden">
@@ -3582,7 +3582,7 @@ async function extractRacePatternTrials(){
 }
 
 const methodTrialDefinitions=[
- {category:'logic',key:'logic_3_top',name:'ロジック①｜3号艇優位型',bets:['312','314','315','321','324','325']},
+ {category:'logic',key:'logic_3_top',name:'ロジック①｜3号艇優位型（12/9保留）',bets:['312','314','315','321','324','325']},
  {category:'logic',key:'logic_inner_123',name:'ロジック②｜内3艇・差し＋まくり差し型',bets:['123','132','213','231','312','321']},
  {category:'pattern',key:'pattern_4_start_5_follow_20261209_v2',name:'パターン①｜4号艇スタート一撃＋5号艇連動型（12/9買い目変更）',bets:['412','413','415','416','451','452','456','425','321','152','135','314','123','125','145']},
  {category:'pattern',key:'pattern_3course_late_avg_fast_actual',name:'パターン②｜3コース平均ST遅め・本番先手まくり型',bets:[],afterRace:true},

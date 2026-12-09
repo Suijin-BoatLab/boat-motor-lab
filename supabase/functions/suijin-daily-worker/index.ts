@@ -158,7 +158,7 @@ Deno.serve(async(req:Request)=>{
      const recent=recent10ByName.get(String(b.name||"").trim())||[],racerSource=ex.source_data?.racer||{};return {...b,lane:Number(b.lane),overallScore:Number(b.score),motorScore:Number(raw.motor_score),averageSt:Number(raw.start_st),recent10AvgSt:recent.length>=10?recent.reduce((a,v)=>a+v,0)/10:null,motor2Rate:Number(racerSource.motor_top_2_percent??ex.source_data?.motor_top_2_percent),tilt:Number(racerSource.tilt_adjustment??racerSource.tilt??ex.source_data?.tilt_adjustment??ex.source_data?.tilt),courseFit:Number(raw.course_fit_delta??courseComponent?.score),attackProfile:{course:courseStats},exhibitionTime:ex.exhibition_time??null,exhibitionSt:ex.exhibition_st??null,straightTime:ex.straight_time??null,turnTime:ex.turn_time??null,lapTime:ex.lap_time??null,halfLapTime:ex.half_lap_time??null,actualSt:Number(today.actual_st),finishRank:Number(today.finish_rank),decisionMethod:String(today.decision_method||""),actualCourse:Number(today.actual_course??ex.actual_course)};
     }).sort((a,b)=>a.lane-b.lane);
     const mDefs:any[]=[
-     {category:"logic",key:"logic_3_top",name:"ロジック①｜3号艇優位型",bets:["312","314","315","321","324","325"]},
+     {category:"logic",key:"logic_3_top",name:"ロジック①｜3号艇優位型（12/9保留）",bets:["312","314","315","321","324","325"]},
      {category:"logic",key:"logic_inner_123",name:"ロジック②｜内3艇・差し＋まくり差し型",bets:["123","132","213","231","312","321"]},
      {category:"pattern",key:"pattern_4_start_5_follow_20261209_v2",name:"パターン①｜4号艇スタート一撃＋5号艇連動型（12/9買い目変更）",bets:["412","413","415","416","451","452","456","425","321","152","135","314","123","125","145"]},
      {category:"pattern",key:"pattern_3course_late_avg_fast_actual",name:"パターン②｜3コース平均ST遅め・本番先手まくり型",bets:[],afterRace:true},
