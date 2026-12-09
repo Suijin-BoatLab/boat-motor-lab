@@ -16,7 +16,7 @@ const defs:any[]=[
  {category:"pattern",key:"pattern_56_5_first_20261209_v2",name:"パターン⑦｜56・5号艇先着型（12/6追加）（12/9買い目変更）",bets:["512","513","514","531","532","534","312","314","315","425"]},
  {category:"pattern",key:"pattern_56_6_reversal_20261206",name:"パターン⑧｜56・6号艇逆転型（12/6追加）",bets:["651","652","653","654"]},
  {category:"pattern",key:"pattern_45_linked_20261206",name:"45連動型（12/6追加）",bets:["451","452","453","456","541","542","543","546","123","135","415","234","425","524","625"]},
- {category:"pattern",key:"pattern_45_reverse_20261206",name:"45連動型・逆転（12/6追加）",bets:["451","452","453","456","541","542","543","546"]},
+ {category:"pattern",key:"pattern_45_reverse_20261209_v2",name:"45連動型・逆転（12/6追加）（12/9買い目追加）",bets:["451","452","453","456","541","542","543","546","532","245","261","315"]},
  {category:"pattern",key:"pattern_35_linked_20261209_v2",name:"35連動型・展開6点（12/9改）",bets:["245","231","214","436","425","421"]},
  {category:"pattern",key:"pattern_35_reverse_20261206",name:"35連動型・逆転（12/6追加）",bets:["531","532","534","536","351","352","354","356"]},
  {category:"pattern",key:"pattern_3course_attack_20261206",name:"3コース攻撃型（12/6追加）（廃止候補）",bets:["341","342","345","346","431","432","435","436"]},
@@ -30,7 +30,7 @@ function match(def:any,boats:any[]){
  const method=(b:any,c:number)=>String(b?.attackProfile?.course?.[String(c)]?.dominant_method||b?.attackProfile?.course?.[c]?.dominant_method||b?.attackProfile?.dominant_method||"");
  const valid=(n:number)=>by.has(n);
  if(def.key==="logic_3_top"){const b3:any=by.get(3),b1:any=by.get(1),b2:any=by.get(2);return !!(b3&&b1&&b2&&Number.isFinite(score(b3))&&score(b3)>=Math.max(...boats.map(score).filter(Number.isFinite))&&Number.isFinite(fit(b3))&&fit(b3)>=Math.max(...boats.map(fit).filter(Number.isFinite))&&Number.isFinite(st(b3))&&Number.isFinite(st(b1))&&st(b3)<st(b1));}
- if(def.key==="pattern_45_linked_20261206"||def.key==="pattern_45_reverse_20261206"||def.key==="pattern_35_linked_20261209_v2"||def.key==="pattern_35_reverse_20261206"){const a:any=by.get(def.key.startsWith("pattern_45")?4:3),b:any=by.get(5);if(!a||!b)return false;const sa=st(a),sb=st(b),ea=Number(a.exhibitionTime),eb=Number(b.exhibitionTime);if(![sa,sb,ea,eb].every(v=>Number.isFinite(v)&&v>0))return false;const rev=def.key.endsWith("_reverse_20261206");return rev?(sb<sa&&ea<eb):(sa<sb&&eb<ea);}
+ if(def.key==="pattern_45_linked_20261206"||def.key==="pattern_45_reverse_20261209_v2"||def.key==="pattern_35_linked_20261209_v2"||def.key==="pattern_35_reverse_20261206"){const a:any=by.get(def.key.startsWith("pattern_45")?4:3),b:any=by.get(5);if(!a||!b)return false;const sa=st(a),sb=st(b),ea=Number(a.exhibitionTime),eb=Number(b.exhibitionTime);if(![sa,sb,ea,eb].every(v=>Number.isFinite(v)&&v>0))return false;const rev=(def.key.endsWith("_reverse_20261206")||def.key==="pattern_45_reverse_20261209_v2");return rev?(sb<sa&&ea<eb):(sa<sb&&eb<ea);}
  if(def.key==="pattern_3course_attack_20261206"){const b3:any=by.get(3),c=b3?.attackProfile?.course?.["3"]||b3?.attackProfile?.course?.[3]||{};const rate=Number(c.makuri_rate);return Number.isFinite(rate)&&rate>=80;}
  if(def.key==="pattern_6head_5course_exhibition_top3_20261206"){const b6:any=by.get(6);if(!b6||Number(b6.actualCourse)!==5)return false;const complete=boats.length===6&&boats.every(b=>num(b.exhibitionTime)&&Number(b.exhibitionTime)>0&&num(b.exhibitionSt)&&Number(b.exhibitionSt)>0);if(!complete)return false;return 1+boats.filter(b=>Number(b.exhibitionTime)<Number(b6.exhibitionTime)).length<=3&&1+boats.filter(b=>Number(b.exhibitionSt)<Number(b6.exhibitionSt)).length<=3;}
  if(def.key==="pattern_6head_6course_tilt3_20261209_v2"){const b6:any=by.get(6),tilt=Number(b6?.tilt);if(!b6||Number(b6.actualCourse)!==6||!Number.isFinite(tilt)||tilt!==3)return false;return boats.length===6&&boats.every(b=>num(b.exhibitionTime)&&Number(b.exhibitionTime)>0)&&1+boats.filter(b=>Number(b.exhibitionTime)<Number(b6.exhibitionTime)).length<=3;}
@@ -53,7 +53,7 @@ const ruleNotes:Record<string,string>={
  pattern_56_5_first_20261209_v2:"5・6号艇の直近10走平均STがともに0.16以下かつ内側4艇平均より速く、5号艇展示タイムが6号艇より速い",
  pattern_56_6_reversal_20261206:"内側4艇平均ST0.22以上、5・6号艇の直近10走平均STがともに0.16以下かつ内側平均より速く、5号艇展示タイム・モーター2連率が6号艇より優位",
  pattern_45_linked_20261206:"4号艇平均STが5号艇より速く、5号艇展示タイムが4号艇より速い",
- pattern_45_reverse_20261206:"5号艇平均STが4号艇より速く、4号艇展示タイムが5号艇より速い",
+ pattern_45_reverse_20261209_v2:"5号艇平均STが4号艇より速く、4号艇展示タイムが5号艇より速い",
  pattern_35_linked_20261209_v2:"3号艇平均STが5号艇より速く、5号艇展示タイムが3号艇より速い。展開6点：245・231・214・436・425・421",
  pattern_35_reverse_20261206:"5号艇平均STが3号艇より速く、3号艇展示タイムが5号艇より速い",
  pattern_3course_attack_20261206:"3号艇選手の3コース決まり手率（まくり＋まくり差し）が80%以上",
@@ -197,6 +197,7 @@ Deno.serve(async(req:Request)=>{
     }).sort((a:any,b:any)=>a.lane-b.lane);
     if(boats.length!==6||boats.some((b:any)=>!Number.isInteger(b.lane)||b.lane<1||b.lane>6)||new Set(boats.map((b:any)=>b.lane)).size!==6){missingSix++;continue;}
     for(const def of defs){
+     if(def.key==="pattern_45_reverse_20261209_v2"&&date<"2026-12-10")continue;
      if(def.key==="pattern_4_start_5_follow_20261209_v2"&&date<"2026-12-10")continue;
      if(def.key==="pattern_same_day_multi_exhibition_leaders_20261209_v2"&&date<"2026-12-10")continue;
      if(def.key==="pattern_4_start_gap_3_score_20261209_v2"&&date<"2026-12-10")continue;
@@ -204,7 +205,7 @@ Deno.serve(async(req:Request)=>{
      if(def.key==="pattern_56_5_first_20261209_v2"&&date<"2026-12-10")continue;
      if(def.key==="pattern_6head_6course_tilt3_20261209_v2"&&date<"2026-12-10")continue;
      const hasEarly=boats.every((b:any)=>num(b.overallScore)&&num(b.averageSt));
-     if(!hasEarly&&!["pattern_45_linked_20261206","pattern_45_reverse_20261206","pattern_35_linked_20261209_v2","pattern_35_reverse_20261206","pattern_3course_attack_20261206","pattern_6head_5course_exhibition_top3_20261206","pattern_6head_6course_tilt3_20261209_v2"].includes(def.key))continue;
+     if(!hasEarly&&!["pattern_45_linked_20261206","pattern_45_reverse_20261209_v2","pattern_35_linked_20261209_v2","pattern_35_reverse_20261206","pattern_3course_attack_20261206","pattern_6head_5course_exhibition_top3_20261206","pattern_6head_6course_tilt3_20261209_v2"].includes(def.key))continue;
      if(def.afterRace&&!boats.some((b:any)=>Number.isFinite(b.actualSt)&&b.actualSt>0&&b.finishRank>0&&b.decisionMethod))continue;
      if(def.afterExhibition&&!["pattern_6head_5course_exhibition_top3_20261206","pattern_6head_6course_tilt3_20261209_v2"].includes(def.key)&&["lapTime","turnTime","straightTime"].filter(k=>boats.filter((b:any)=>num(b[k])&&Number(b[k])>0).length>=4).length<2)continue;
      if(!match(def,boats))continue;
