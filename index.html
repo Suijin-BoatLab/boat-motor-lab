@@ -3771,15 +3771,31 @@ async function extractPredictionMethodTrials(dateOverride=null){
   // 180日分の選手別・実コース別決まり手履歴を取得。
   const historyByName=new Map();
   const recent10ByName=new Map();
-  const raceDayByName=new Map();
+  const raceDayByIdentity=new Map();
+  const resultNumber=v=>v==null||String(v).trim()===''||!Number.isFinite(Number(v))?null:Number(v);
+  const resultReg=v=>/^\d{4}$/.test(String(v??'').trim())?String(v).trim():'';
+  const resultKey=(d,v,r,l,n)=>[d,Number(v),Number(r),Number(l),n].join('|');
+  const verifiedByIdentity=new Map();
+  for(let offset=0;;offset+=500){
+   const {data:page,error:verifiedError}=await cloudClient.from("prediction_method_trials").select("id,race_date,venue_code,race_no,condition_snapshot").eq("user_id",cloudUser.id).eq("race_date",date).not("condition_snapshot->verified_result","is",null).order("id").range(offset,offset+499);
+   if(verifiedError)throw verifiedError;
+   for(const trial of page||[])for(const b of trial.condition_snapshot?.verified_result?.boats||[]){
+    const reg=resultReg(b.racerRegistrationNo);if(!reg)continue;
+    const key=resultKey(trial.race_date,trial.venue_code,trial.race_no,b.lane,reg);
+    const v={actual_st:b.actualSt??null,actual_course:b.actualCourse??null,finish_rank:b.finishRank??null,decision_method:b.decisionMethod??null};
+    if(!verifiedByIdentity.has(key))verifiedByIdentity.set(key,v);
+    else if(JSON.stringify(verifiedByIdentity.get(key))!==JSON.stringify(v))verifiedByIdentity.set(key,null);
+   }
+   if(!page||page.length<500)break;
+  }
   let historyRows=0,historyError='';
   if(names.length){
    try{
     const {data,error}=await cloudClient.from('historical_racer_entries')
-     .select('racer_name,actual_course,actual_st,finish_rank,decision_method')
+     .select('race_date,venue_code,race_no,lane,racer_registration_no,racer_name,actual_course,actual_st,finish_rank,decision_method')
      .eq('user_id',cloudUser.id).eq('race_date',date).in('racer_name',names);
     if(error)throw error;
-    for(const h of data||[])raceDayByName.set(String(h.racer_name||'').trim(),h);
+    for(const h of data||[]){const reg=resultReg(h.racer_registration_no);if(!reg)continue;const key=resultKey(h.race_date,h.venue_code,h.race_no,h.lane,reg);raceDayByIdentity.set(key,raceDayByIdentity.has(key)?null:h);}
    }catch(e){historyError=e?.message||String(e);}
   }
   if(names.length){
@@ -3810,6 +3826,7 @@ async function extractPredictionMethodTrials(dateOverride=null){
   }
 
   // 公式出走JSONから通常の展示タイムを全場分取得（BOATCAST非対応場も含む）。
+  const resultEntrants=new Map();
   const previewByRace=new Map();let previewRaceCount=0,previewLaneCount=0,previewError='';
   try{
    const compact=date.replaceAll('-','');
@@ -3819,6 +3836,7 @@ async function extractPredictionMethodTrials(dateOverride=null){
    for(const [venueCode,stadium] of Object.entries(stadiums)){
     for(const [raceNo,race] of Object.entries(stadium?.races||{})){
      const racers=race?.preview?.racers||{},laneMap=new Map();
+     for(const [lane,entry] of Object.entries(race?.racers||{})){const reg=resultReg(entry?.number??entry?.racer_registration_no);if(reg)resultEntrants.set(resultKey(date,venueCode,raceNo,lane,''),{reg,name:String(entry?.name||'').replace(/\s/g,'')});}
      for(let lane=1;lane<=6;lane++){
       const p=racers[String(lane)]||{};
       if(p.exhibition_time!==null&&p.exhibition_time!==undefined&&p.exhibition_time!==''){
@@ -3919,7 +3937,7 @@ async function extractPredictionMethodTrials(dateOverride=null){
     const raw=b.raw_inputs||{},breakdown=Array.isArray(b.score_breakdown)?b.score_breakdown:[];
     const courseComponent=breakdown.find(x=>String(x.component||'').includes('コース適性'));
     const ex=exMap.get(Number(b.lane)),preview=previewByRace.get(Number(race.venue_code)+'|'+Number(race.race_no))?.get(Number(b.lane));
-    const name=String(b.name||b.racer_name||'').trim(),hist=historyByName.get(name)||{},raceDay=raceDayByName.get(name)||{};
+    const name=String(b.name||b.racer_name||'').trim(),hist=historyByName.get(name)||{},entrant=resultEntrants.get(resultKey(date,race.venue_code,race.race_no,b.lane,'')),reg=resultReg(b.racerRegistrationNo??b.racer_registration_no??b.registration??b.reg) || (entrant?.name===name.replace(/\s/g,'')?entrant.reg:''),identity=resultKey(date,race.venue_code,race.race_no,b.lane,reg),raceDay=reg?((verifiedByIdentity.has(identity)?verifiedByIdentity.get(identity):raceDayByIdentity.get(identity))||{}):{};
     const courseStats={};
     for(let course=1;course<=6;course++){
      const g=hist[course];if(!g)continue;
@@ -3927,7 +3945,7 @@ async function extractPredictionMethodTrials(dateOverride=null){
      const dominant=Object.entries(methods).sort((a,b)=>b[1]-a[1])[0]?.[0]||'';
      courseStats[course]={dominant_method:dominant,makuri_rate:total?(Number(methods['まくり']||0)+Number(methods['まくり差し']||0))/total*100:0,makuri_sashi_rate:total?Number(methods['まくり差し']||0)/total*100:0,starts:total,method_counts:methods};
     }
-    return {...b,lane:Number(b.lane),name,
+    return {...b,lane:Number(b.lane),name,racerRegistrationNo:reg||null,
      overallScore:Number(b.overallScore??b.score),
      motorScore:Number(b.motorScore??b.motor_score??raw.motor_score),
      averageSt:Number(b.averageSt??b.average_st??raw.start_st),
@@ -3942,10 +3960,10 @@ async function extractPredictionMethodTrials(dateOverride=null){
      turnTime:ex?.turn_time??b.turnTime,
      lapTime:ex?.lap_time??b.lapTime,
      halfLapTime:ex?.half_lap_time??b.halfLapTime,
-     actualSt:Number(raceDay.actual_st),
-     finishRank:Number(raceDay.finish_rank),
-     decisionMethod:String(raceDay.decision_method||''),
-     actualCourse:Number(raceDay.actual_course)
+     actualSt:resultNumber(raceDay.actual_st),
+     finishRank:resultNumber(raceDay.finish_rank),
+     decisionMethod:raceDay.decision_method||null,
+     actualCourse:resultNumber(raceDay.actual_course)
     };
    }).sort((a,b)=>a.lane-b.lane);
    if(boats.length<6||boats.some(b=>!Number.isInteger(b.lane)||b.lane<1||b.lane>6)||new Set(boats.map(b=>b.lane)).size!==6)continue;
@@ -4004,7 +4022,7 @@ async function extractPredictionMethodTrials(dateOverride=null){
      '過去180日決まり手率と初回予想評価・平均ST・取得済み展示タイム／直線／回り足を照合';
     const laneMap=exhibitionByRace.get(Number(race.venue_code)+'|'+Number(race.race_no))||new Map();
     rows.push({user_id:cloudUser.id,race_date:date,venue_code:Number(race.venue_code),venue_name:race.venue_name||'',race_no:Number(race.race_no),method_category:def.category,method_key:def.key,method_name:def.name,
-     condition_snapshot:{rule_version:'2026-12-04-v4',data_sources:{forecast:'race_prediction_trials.input_snapshot.boat_score_snapshots / boat_rankings',history:'historical_racer_entries 180日・実コース別＋開催日結果',exhibition:'collect-original-exhibition → historical_motor_entries（開催日・場・レース・艇番）'},boats:boats.map(b=>({lane:b.lane,name:b.name,overallScore:b.overallScore,motorScore:b.motorScore,averageSt:b.averageSt,recent10AvgSt:b.recent10AvgSt,motor2Rate:b.motor2Rate,actualSt:b.actualSt,finishRank:b.finishRank,decisionMethod:b.decisionMethod,courseFit:b.courseFit,attackProfile:b.attackProfile,exhibitionTime:b.exhibitionTime,straightTime:b.straightTime,turnTime:b.turnTime,lapTime:b.lapTime})),rule_note:ruleNote},
+     condition_snapshot:{rule_version:'2026-12-04-v4',data_sources:{forecast:'race_prediction_trials.input_snapshot.boat_score_snapshots / boat_rankings',history:'historical_racer_entries 180日・実コース別＋開催日結果',exhibition:'collect-original-exhibition → historical_motor_entries（開催日・場・レース・艇番）'},boats:boats.map(b=>({lane:b.lane,name:b.name,racerRegistrationNo:b.racerRegistrationNo,actualCourse:b.actualCourse,overallScore:b.overallScore,motorScore:b.motorScore,averageSt:b.averageSt,recent10AvgSt:b.recent10AvgSt,motor2Rate:b.motor2Rate,actualSt:b.actualSt,finishRank:b.finishRank,decisionMethod:b.decisionMethod,courseFit:b.courseFit,attackProfile:b.attackProfile,exhibitionTime:b.exhibitionTime,straightTime:b.straightTime,turnTime:b.turnTime,lapTime:b.lapTime})),rule_note:ruleNote},
      forecast_snapshot:{engine_version:snap.version||snap.engine_version||race.engine_version||'saved_first_forecast',original_bets:race.bet_combinations||[],boat_count:boats.length,data_status:{early_ready:hasEarly,exhibition_ready:hasExhibition}},
      test_bets:bets,unit_stake_yen:Number(race.unit_stake_yen)||100,investment_yen:bets.length*(Number(race.unit_stake_yen)||100),result_status:'pending'});
    }
