@@ -2015,6 +2015,7 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
    <div class="field"><label for="dailyVenueRecoveryDate">集計日</label><input id="dailyVenueRecoveryDate" type="date" value="2026-12-04"></div>
    <button class="btn primary" id="dailyVenueRecoveryReload" type="button">集計を更新</button>
   </div>
+  <div class="field"><label for="dailyVenueRecoveryMode">集計区分</label><select id="dailyVenueRecoveryMode"><option value="combined">総合（展示後優先）</option><option value="pre">事前予想</option><option value="post">展示後予想</option></select></div>
   <p class="small muted" id="dailyVenueRecoveryStatus" aria-live="polite">通常予想の場別成績を読み込んでいます。</p>
   <div class="tablewrap" id="dailyVenueRecoveryTable"><div class="empty">データを読み込んでいます。</div></div>
  </div>
@@ -4550,16 +4551,33 @@ if(!shadowAutoRefreshTimer){
   if(panel&&!panel.classList.contains('hidden')&&cloudClient&&cloudUser)loadShadowComparison();
  },60000);
 }
+function dailyVenueUniqueRows(rows,mode){
+ const pre='standard_pre_exhibition_v1',post='standard_post_exhibition_v1',legacy='standard_v1';
+ const rank=x=>x.engine_version===post?2:x.engine_version===pre?1:0;
+ const map=new Map();
+ for(const x of rows){
+  if(x.result_status==='cancelled'||!Array.isArray(x.bet_combinations)||!x.bet_combinations.length||![pre,post,legacy].includes(x.engine_version))continue;
+  if(mode==='pre'&&x.engine_version===post||mode==='post'&&x.engine_version!==post)continue;
+  const key=[x.race_date,Number(x.venue_code),Number(x.race_no)].join('|');
+  const old=map.get(key);
+  if(!old||rank(x)>rank(old)||rank(x)===rank(old)&&(Date.parse(x.updated_at||'')||0)>(Date.parse(old.updated_at||'')||0))map.set(key,x);
+ }
+ return [...map.values()];
+}
+let dailyVenueRecoveryRequest=0;
 async function loadDailyVenueRecovery(){
  const status=$('dailyVenueRecoveryStatus'),box=$('dailyVenueRecoveryTable'),date=$('dailyVenueRecoveryDate')?.value||localDate();
  if(!status||!box)return;
+ const mode=$('dailyVenueRecoveryMode')?.value||'combined',request=++dailyVenueRecoveryRequest;
  if(!cloudClient||!cloudUser){status.textContent='ログイン後に通常予想の場別成績を確認できます。';return}
  status.textContent=date+'の通常予想と公式払戻を照合しています…';
  try{
-  const {data:rows,error}=await cloudClient.from('race_prediction_trials').select('race_date,venue_code,venue_name,race_no,bet_combinations,unit_stake_yen,investment_yen').eq('user_id',cloudUser.id).eq('race_date',date).order('venue_code').order('race_no');
+  const {data:rawRows,error}=await cloudClient.from('race_prediction_trials').select('race_date,venue_code,venue_name,race_no,bet_combinations,unit_stake_yen,investment_yen,engine_version,result_status,updated_at').eq('user_id',cloudUser.id).eq('race_date',date).in('engine_version',['standard_v1','standard_pre_exhibition_v1','standard_post_exhibition_v1']).order('venue_code').order('race_no');
   if(error)throw error;
   const {data:payouts,error:payoutError}=await cloudClient.from('race_payout_results').select('race_date,venue_code,race_no,result_combination,payout_yen,result_status').eq('user_id',cloudUser.id).eq('race_date',date).eq('result_status','fetched');
   if(payoutError)throw payoutError;
+  if(request!==dailyVenueRecoveryRequest)return;
+  const rows=dailyVenueUniqueRows(rawRows||[],mode);
   const payoutMap=new Map((payouts||[]).map(p=>[p.race_date+'|'+p.venue_code+'|'+p.race_no,p]));
   const venueNames={1:'桐生',2:'戸田',3:'江戸川',4:'平和島',5:'多摩川',6:'浜名湖',7:'蒲郡',8:'常滑',9:'津',10:'三国',11:'びわこ',12:'住之江',13:'尼崎',14:'鳴門',15:'丸亀',16:'児島',17:'宮島',18:'徳山',19:'下関',20:'若松',21:'芦屋',22:'福岡',23:'唐津',24:'大村'};
   const groups=new Map();
@@ -4587,13 +4605,14 @@ async function loadDailyVenueRecovery(){
    html+='</tbody></table>';box.innerHTML=html;
   }
   const totalChecked=list.reduce((a,g)=>a+g.checked,0),totalRaces=(rows||[]).length;
-  status.textContent=date+'｜通常予想 '+totalRaces+'レース／結果確定 '+totalChecked+'レース｜回収率の高い競艇場順';
- }catch(e){status.textContent='読み込みエラー：'+(e?.message||String(e));box.innerHTML='<div class="empty">場別回収率を読み込めませんでした。</div>';}
+  status.textContent=date+'｜'+({pre:'事前予想',post:'展示後予想',combined:'総合'})[mode]+' '+totalRaces+'レース／結果確定 '+totalChecked+'レース｜回収率の高い競艇場順';
+ }catch(e){if(request!==dailyVenueRecoveryRequest)return;status.textContent='読み込みエラー：'+(e?.message||String(e));box.innerHTML='<div class="empty">場別回収率を読み込めませんでした。</div>';}
 }
 
 $('shadowReload')?.addEventListener('click',loadShadowComparison);
 $('dailyVenueRecoveryReload')?.addEventListener('click',loadDailyVenueRecovery);
 $('dailyVenueRecoveryDate')?.addEventListener('change',loadDailyVenueRecovery);
+$('dailyVenueRecoveryMode')?.addEventListener('change',loadDailyVenueRecovery);
 async function loadBacktestRuns(){
  const box=$('backtestRuns');if(!box)return;
  if(!cloudClient||!cloudUser){box.textContent='検証履歴を見るにはログインしてください。';return}
