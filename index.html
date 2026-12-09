@@ -1825,6 +1825,7 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
    <div class="hole-cumulative-card"><span>回収率</span><b>—</b><small>払戻額 ÷ 検証投資額</small></div>
   </div>
   <p class="small muted" id="predictionMethodTrialCumulativeStatus" aria-live="polite">通算成績を読み込んでいます。</p>
+  <div id="fourStartFiveFollowPerformance"></div>
  </div>
  <div class="panel" id="predictionMethodTrialDailyPanel">
   <h2>穴ロジック・パターン｜日別・日付時点の累計成績</h2>
@@ -3583,7 +3584,7 @@ async function extractRacePatternTrials(){
 const methodTrialDefinitions=[
  {category:'logic',key:'logic_3_top',name:'ロジック①｜3号艇優位型',bets:['312','314','315','321','324','325']},
  {category:'logic',key:'logic_inner_123',name:'ロジック②｜内3艇・差し＋まくり差し型',bets:['123','132','213','231','312','321']},
- {category:'pattern',key:'pattern_4_start_5_follow',name:'パターン①｜4号艇スタート一撃＋5号艇連動型',bets:(()=>{const a=[];for(const second of [1,5])for(let third=1;third<=6;third++)if(third!==4&&third!==second)a.push('4'+second+third);for(let third=1;third<=6;third++)if(third!==5&&third!==4)a.push('54'+third);return [...new Set(a)];})()},
+ {category:'pattern',key:'pattern_4_start_5_follow_20261209_v2',name:'パターン①｜4号艇スタート一撃＋5号艇連動型（12/9買い目変更）',bets:['412','413','415','416','451','452','456','425','321','152','135','314','123','125','145']},
  {category:'pattern',key:'pattern_3course_late_avg_fast_actual',name:'パターン②｜3コース平均ST遅め・本番先手まくり型',bets:[],afterRace:true},
  {category:'pattern',key:'pattern_4_start_fast_motor1',name:'パターン③｜4コース・スタート優位＋1号艇機力上位型',bets:(()=>{const a=[];for(let third=1;third<=6;third++)if(third!==1&&third!==4)a.push('41'+third);for(const second of [2,3,5,6])a.push('4'+second+'1');return a;})()},
  {category:'pattern',key:'pattern_same_day_multi_exhibition_leaders',name:'パターン④｜当日展示・複数項目最速型',bets:[],afterExhibition:true},
@@ -3664,7 +3665,7 @@ function methodTrialMatch(def,boats){
   const timeRank=1+boats.filter(b=>Number(b.exhibitionTime)<Number(b6.exhibitionTime)).length;
   return timeRank<=3;
  }
- if(def.key==='pattern_4_start_5_follow'){
+ if(def.key==='pattern_4_start_5_follow_20261209_v2'){
   const b4=by.get(4),b5=by.get(5);if(!b4||!b5)return false;
   const st4=st(b4),innerSt=[1,2,3].map(n=>st(by.get(n))).filter(v=>Number.isFinite(v)&&v>0);
   const course4=b4?.attackProfile?.course?.['4']||b4?.attackProfile?.course?.[4]||{};
@@ -3975,6 +3976,7 @@ async function extractPredictionMethodTrials(dateOverride=null){
    if(boats.some(b=>!historyByName.has(b.name)))counts.historyMissing++;
 
    for(const def of methodTrialDefinitions){
+    if(def.key==='pattern_4_start_5_follow_20261209_v2'&&date<'2026-12-10')continue;
     if(def.key==='pattern_6head_6course_tilt3_20261209_v2'&&date<'2026-12-10')continue;
     if(def.key==='pattern_56_5_first_20261209_v2'&&date<'2026-12-10')continue;
     if(!hasEarly&&!['pattern_45_linked_20261206','pattern_45_reverse_20261206','pattern_35_linked_20261209_v2','pattern_35_reverse_20261206','pattern_3course_attack_20261206','pattern_6head_5course_exhibition_top3_20261206','pattern_6head_6course_tilt3_20261209_v2'].includes(def.key))continue;
@@ -3998,16 +4000,11 @@ async function extractPredictionMethodTrials(dateOverride=null){
     }
     if(!methodTrialMatch(def,boats)){counts.conditionMiss++;continue;}
     matchedByDefinition[def.key]=(matchedByDefinition[def.key]||0)+1;
-    let bets=[...(def.bets||[])];
-    if(def.key==='pattern_4_start_5_follow'){
-     const b5=boats.find(b=>b.lane===5),h5=historyByName.get(b5?.name)||{},c5=h5[5],m5=c5?.methods||{},n5=Number(c5?.total||0);
-     const isFiveMakuriSashi=n5>0&&Number(m5['まくり差し']||0)/n5>=0.10;
-     if(!isFiveMakuriSashi)bets=bets.filter(x=>!x.startsWith('54'));
-    }
+    const bets=[...(def.bets||[])];
     if(!bets.length){counts.sampleOnly++;}
     const ruleNote=def.key==='logic_3_top'?'初回予想6艇評価：3号艇が総合評価・コース適性とも最上位、平均STが1号艇より速い':
      def.key==='logic_inner_123'?'初回予想6艇評価＋過去180日実績：2号艇の実コース2決まり手最多が差し、3号艇の実コース3決まり手最多がまくり差し':
-     def.key==='pattern_4_start_5_follow'?'4号艇の平均STが3号艇より0.03秒以上速く、4号艇の総合評価が3号艇を上回る。5号艇がまくり差し型の場合のみ5-4-全を追加':
+     def.key==='pattern_4_start_5_follow_20261209_v2'?'4号艇の平均STが内3艇の最速と同等以上に速く、4号艇にまくり系実績があり、5号艇モーター評価が中央値以上。買い目は固定15点':
      def.key==='pattern_3course_late_avg_fast_actual'?'3号艇の平均STは1・2号艇より遅いが、本番STは全艇最速で、3号艇がまくりで1着（事後検証）':
      def.key==='pattern_same_day_multi_exhibition_leaders'?'当日オリジナル展示の1周・回り足・直線のうち、同じ艇が2項目以上で最速（展示後検証）':
      def.key==='pattern_4_start_fast_motor1'?'初回予想の平均STとモーター評価：4号艇が平均ST最速、1号艇のモーター評価が全艇最上位':
@@ -4066,6 +4063,8 @@ async function loadPredictionMethodTrialPerformance(){
  const cumulativeBox=$('predictionMethodTrialCumulative'),cumulativeStatus=$('predictionMethodTrialCumulativeStatus');
  const dailyBox=$('predictionMethodTrialDailyCards'),dailyStatus=$('predictionMethodTrialDailyStatus'),dateSelect=$('predictionMethodTrialDailyDate');
  if(!cumulativeBox||!cumulativeStatus||!dailyBox||!dailyStatus||!dateSelect)return;
+ const patternBox=$('fourStartFiveFollowPerformance');
+ patternBox.replaceChildren();
  if(!cloudClient||!cloudUser){
   cumulativeStatus.textContent='通算成績を見るにはログインしてください。';
   dailyStatus.textContent='日別成績を見るにはログインしてください。';
@@ -4076,8 +4075,8 @@ async function loadPredictionMethodTrialPerformance(){
   const all=[];let offset=0;const batchSize=1000;
   while(true){
    const {data,error}=await cloudClient.from('prediction_method_trials')
-    .select('race_date,test_bets,result_status,hit_combinations,investment_yen,returned_yen,unit_stake_yen')
-    .eq('user_id',cloudUser.id).order('race_date').range(offset,offset+batchSize-1);
+    .select('race_date,method_key,test_bets,result_status,actual_payout_combination,actual_payout_yen,hit_combinations,investment_yen,returned_yen,unit_stake_yen')
+    .eq('user_id',cloudUser.id).order('race_date').order('id').range(offset,offset+batchSize-1);
    if(error)throw error;
    const page=data||[];all.push(...page);
    if(page.length<batchSize)break;
@@ -4097,6 +4096,24 @@ async function loadPredictionMethodTrialPerformance(){
   ];
   cumulativeBox.innerHTML=values.map(v=>'<div class="hole-cumulative-card"><span>'+v[0]+'</span><b>'+v[1]+'</b><small>'+v[2]+'</small></div>').join('');
   cumulativeStatus.textContent='保存済み '+total.races+'レースを集計。通常予想・本線予想・他の独立検証データは含みません。';
+  const fixedPattern=methodTrialDefinitions.find(x=>x.key==='pattern_4_start_5_follow_20261209_v2');
+  const legacy=active.filter(x=>x.method_key==='pattern_4_start_5_follow'&&x.result_status==='checked');
+  const current=active.filter(x=>x.method_key===fixedPattern.key&&x.result_status==='checked');
+  const replay=legacy.flatMap(row=>{
+   const combo=String(row.actual_payout_combination||'').replace(/[^1-6]/g,'');
+   const payout=Number(row.actual_payout_yen),stake=Number(row.unit_stake_yen);
+   if(combo.length!==3||new Set(combo).size!==3||!(payout>0&&stake>0))return [];
+   const hits=fixedPattern.bets.filter(bet=>bet===combo);
+   return [{...row,test_bets:fixedPattern.bets,hit_combinations:hits,investment_yen:fixedPattern.bets.length*stake,returned_yen:hits.length?payout*stake/100:0}];
+  });
+  const patternRows=[['旧8/12点（履歴）',legacy],['固定15点（12/10以降）',current],['固定15点（過去再計算）',replay]];
+  patternBox.innerHTML='<h3>'+methodEsc(fixedPattern.name)+'</h3>'+
+   '<p class="small muted">結果確定分の成績。過去再計算は、確定出目と払戻を確認できた旧方式のレースに15点を当てた場合の試算です。</p>'+
+   '<div class="tablewrap"><table><thead><tr><th>方式</th><th>結果確定</th><th>的中</th><th>的中率</th><th>投資額</th><th>払戻</th><th>回収率</th></tr></thead><tbody>'+
+   patternRows.map(([label,rows])=>{
+    const s=methodTrialPerformanceSummary(rows);
+    return '<tr><th>'+label+'</th>'+[s.checked+'R',s.hits+'R',rate(s.hitRate),money(s.investment),money(s.returned),rate(s.recovery)].map(v=>'<td>'+v+'</td>').join('')+'</tr>';
+   }).join('')+'</tbody></table></div>';
   const dates=[...new Set(active.map(x=>x.race_date))].sort().reverse();
   if(!dates.length){
    dateSelect.innerHTML='<option value="">日付データなし</option>';
@@ -4156,7 +4173,7 @@ async function loadPredictionMethodTrials(){
   const {data,error}=await cloudClient.from('prediction_method_trials').select('*').eq('user_id',cloudUser.id).eq('race_date',date).order('method_category').order('venue_code').order('race_no');
   if(error)throw error;
   const list=data||[],filtered=list.filter(x=>methodTrialFilter==='all'||x.method_category===methodTrialFilter);
-  const groups=[...methodTrialDefinitions,{category:'pattern',key:'pattern_6head_6course_tilt_plus_20261206',name:'6頭・6コースチルト伸び型（12/6追加・事後抽出）・旧条件（履歴）'},{category:'pattern',key:'pattern_56_5_first_20261206',name:'パターン⑦｜56・5号艇先着型（12/6追加）・旧4点（履歴）'},{category:'pattern',key:'pattern_35_linked_20261206',name:'35連動型・旧8点（履歴）'}].map(d=>{const a=list.filter(x=>x.method_key===d.key),checked=a.filter(x=>x.result_status==='checked'),hits=checked.filter(x=>(x.hit_combinations||[]).length),investment=a.reduce((n,x)=>n+Number(x.investment_yen||0),0),returned=a.reduce((n,x)=>n+Number(x.returned_yen||0),0);return {d,a,checked,hits,investment,returned};});
+  const groups=[...methodTrialDefinitions,{category:'pattern',key:'pattern_4_start_5_follow',name:'パターン①｜4号艇スタート一撃＋5号艇連動型・旧8/12点（履歴）'},{category:'pattern',key:'pattern_6head_6course_tilt_plus_20261206',name:'6頭・6コースチルト伸び型（12/6追加・事後抽出）・旧条件（履歴）'},{category:'pattern',key:'pattern_56_5_first_20261206',name:'パターン⑦｜56・5号艇先着型（12/6追加）・旧4点（履歴）'},{category:'pattern',key:'pattern_35_linked_20261206',name:'35連動型・旧8点（履歴）'}].map(d=>{const a=list.filter(x=>x.method_key===d.key),checked=a.filter(x=>x.result_status==='checked'),hits=checked.filter(x=>(x.hit_combinations||[]).length),investment=a.reduce((n,x)=>n+Number(x.investment_yen||0),0),returned=a.reduce((n,x)=>n+Number(x.returned_yen||0),0);return {d,a,checked,hits,investment,returned};});
   summary.innerHTML=groups.filter(g=>methodTrialFilter==='all'||g.d.category===methodTrialFilter).map(g=>'<article class="panel"><b>'+methodEsc(g.d.name)+'</b><div class="pattern-summary-grid"><div><span>抽出</span><b>'+g.a.length+'R</b></div><div><span>結果確定</span><b>'+g.checked.length+'R</b></div><div><span>的中</span><b>'+g.hits.length+'R</b></div><div><span>的中率</span><b>'+(g.checked.length?(g.hits.length/g.checked.length*100).toFixed(1)+'%':'—')+'</b></div><div><span>購入額</span><b>'+g.investment.toLocaleString('ja-JP')+'円</b></div><div><span>払戻</span><b>'+g.returned.toLocaleString('ja-JP')+'円</b></div><div><span>回収率</span><b>'+(g.investment?(g.returned/g.investment*100).toFixed(1)+'%':'—')+'</b></div></div></article>').join('');
   box.innerHTML=filtered.length?filtered.map(x=>{const officialCombo=x.actual_payout_combination||x.actual_order||'';const officialPayout=Number(x.actual_payout_yen||0);const officialOdds=officialPayout>0?(officialPayout/100).toFixed(1)+'倍':'—';const resultInfo=x.result_status==='checked'&&officialCombo?'<div class="small" style="margin:8px 0;padding:9px 10px;border:1px solid #39877f;border-radius:8px;background:#182b35;color:#eaf2f8"><b style="color:#35e7ff">確定3連単：</b>'+methodEsc(officialCombo)+'　<b style="color:#35e7ff">公式払戻：</b>'+officialPayout.toLocaleString('ja-JP')+'円／100円（'+officialOdds+'）</div>':'<div class="small muted" style="margin:8px 0">公式払戻：結果確定待ち</div>';return '<article class="panel"><h3>'+methodEsc(x.venue_name)+' '+x.race_no+'R｜'+methodEsc(x.method_key==='pattern_3course_attack_20261206'?'3コース攻撃型（12/6追加）（廃止候補）':x.method_name)+'</h3><p class="small muted">状態：'+methodEsc(x.result_status)+'／結果：'+methodEsc(x.actual_order||'未確定')+'／自分の買い目払戻：'+Number(x.returned_yen||0).toLocaleString('ja-JP')+'円</p>'+resultInfo+'<div class="pattern-bets">'+(x.test_bets||[]).map((b,i)=>'<span style="display:inline-block;margin:3px;padding:5px 7px;border-radius:6px;background:'+( (x.hit_combinations||[]).includes(b)?'#fde2e0':'#eef2f7')+';font-weight:800">'+(i+1)+'. '+methodEsc(b)+'</span>').join('')+'</div><p class="small muted">'+methodEsc(x.condition_snapshot?.rule_note||'条件スナップショット保存済み')+'｜'+(x.method_key==='pattern_3course_late_avg_fast_actual'?'参考事例・自動買い目集計対象外':'投資 '+Number(x.investment_yen||0).toLocaleString('ja-JP')+'円')+'／自分の買い目払戻 '+Number(x.returned_yen||0).toLocaleString('ja-JP')+'円</p></article>';}).join(''):'<div class="empty">この日の該当候補はまだありません。初回予想データが保存された後に抽出してください。</div>';
   status.textContent=date+'｜ロジック '+list.filter(x=>x.method_category==='logic').length+'件／パターン '+list.filter(x=>x.method_category==='pattern').length+'件。結果照合済み '+list.filter(x=>x.result_status==='checked').length+'件。';
