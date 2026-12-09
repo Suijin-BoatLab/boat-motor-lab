@@ -1990,9 +1990,9 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
  </div>
  <div class="panel" id="combinedOddsReviewPanel">
   <h2>合成オッズ｜過去成績検証</h2>
-  <p class="small muted">確定済みの仮想予想成績。12/4〜8は開催後の取得値による復元、12/9〜11は取得時刻別の追加記録です。両期間は混合しません。将来の成績を保証するものではありません。</p>
+  <p class="small muted">確定済みの仮想予想成績。12/4〜8は開催後の取得値による復元、12/9〜11は取得時刻別の追加記録です。両期間は混合しません。初回取得は生成直後とは別集計、締切直前は正式締切値とは別集計です。将来の成績を保証するものではありません。</p>
   <div class="grid">
-   <label>記録区分 <select id="oddsReviewStage"><option value="historical">12/4〜8 開催後復元</option><option value="generation_near">12/9〜11 生成直後</option><option value="ten_minutes_before">12/9〜11 締切10分前</option><option value="closing_marked">12/9〜11 締切記録</option></select></label>
+   <label>記録区分 <select id="oddsReviewStage"><option value="historical">12/4〜8 開催後復元</option><option value="generation_near">12/9〜11 生成直後（2分以内）</option><option value="first_available">12/9〜11 生成後初回取得</option><option value="ten_minutes_before">12/9〜11 締切10分前</option><option value="closing_near">12/9〜11 締切直前（2分以内）</option><option value="closing_marked">12/9〜11 正式締切記録</option></select></label>
    <label>予想 <select id="oddsReviewEngine"><option value="standard_v1">事前予想</option><option value="standard_post_exhibition_v1">展示後予想</option></select></label>
    <label>点数 <select id="oddsReviewPoints"><option value="6">6点</option><option value="10">10点</option></select></label>
    <label>日付 <select id="oddsReviewDate"><option value="">通算</option></select></label>
