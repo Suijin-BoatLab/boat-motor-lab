@@ -8,7 +8,6 @@ const venueNames:Record<number,string>={1:"桐生",2:"戸田",3:"江戸川",4:"�
 
 const defs:any[]=[
  {category:"logic",key:"logic_3_top",name:"ロジック①｜3号艇優位型（12/9保留）",bets:["312","314","315","321","324","325"]},
- {category:"logic",key:"logic_inner_123",name:"ロジック②｜内3艇・差し＋まくり差し型",bets:["123","132","213","231","312","321"]},
  {category:"pattern",key:"pattern_4_start_5_follow_20261209_v2",name:"パターン①｜4号艇スタート一撃＋5号艇連動型（12/9買い目変更）",bets:["412","413","415","416","451","452","456","425","321","152","135","314","123","125","145"]},
  {category:"pattern",key:"pattern_3course_late_avg_fast_actual",name:"パターン②｜3コース平均ST遅め・本番先手まくり型",bets:[],afterRace:true},
  {category:"pattern",key:"pattern_4_start_fast_motor1",name:"パターン③｜4コース・スタート優位＋1号艇機力上位型",bets:(()=>{const a:string[]=[];for(let t=1;t<=6;t++)if(t!==1&&t!==4)a.push("41"+t);for(const s of [2,3,5,6])a.push("4"+s+"1");return a;})()},
@@ -32,7 +31,6 @@ function match(def:any,boats:any[]){
  const method=(b:any,c:number)=>String(b?.attackProfile?.course?.[String(c)]?.dominant_method||b?.attackProfile?.course?.[c]?.dominant_method||b?.attackProfile?.dominant_method||"");
  const valid=(n:number)=>by.has(n);
  if(def.key==="logic_3_top"){const b3:any=by.get(3),b1:any=by.get(1),b2:any=by.get(2);return !!(b3&&b1&&b2&&Number.isFinite(score(b3))&&score(b3)>=Math.max(...boats.map(score).filter(Number.isFinite))&&Number.isFinite(fit(b3))&&fit(b3)>=Math.max(...boats.map(fit).filter(Number.isFinite))&&Number.isFinite(st(b3))&&Number.isFinite(st(b1))&&st(b3)<st(b1));}
- if(def.key==="logic_inner_123")return [1,2,3].every(valid)&&[1,2,3].every(n=>Number.isFinite(score(by.get(n))))&&method(by.get(2),2)==="差し"&&method(by.get(3),3)==="まくり差し";
  if(def.key==="pattern_45_linked_20261206"||def.key==="pattern_45_reverse_20261206"||def.key==="pattern_35_linked_20261209_v2"||def.key==="pattern_35_reverse_20261206"){const a:any=by.get(def.key.startsWith("pattern_45")?4:3),b:any=by.get(5);if(!a||!b)return false;const sa=st(a),sb=st(b),ea=Number(a.exhibitionTime),eb=Number(b.exhibitionTime);if(![sa,sb,ea,eb].every(v=>Number.isFinite(v)&&v>0))return false;const rev=def.key.endsWith("_reverse_20261206");return rev?(sb<sa&&ea<eb):(sa<sb&&eb<ea);}
  if(def.key==="pattern_3course_attack_20261206"){const b3:any=by.get(3),c=b3?.attackProfile?.course?.["3"]||b3?.attackProfile?.course?.[3]||{};const rate=Number(c.makuri_rate);return Number.isFinite(rate)&&rate>=80;}
  if(def.key==="pattern_6head_5course_exhibition_top3_20261206"){const b6:any=by.get(6);if(!b6||Number(b6.actualCourse)!==5)return false;const complete=boats.length===6&&boats.every(b=>num(b.exhibitionTime)&&Number(b.exhibitionTime)>0&&num(b.exhibitionSt)&&Number(b.exhibitionSt)>0);if(!complete)return false;return 1+boats.filter(b=>Number(b.exhibitionTime)<Number(b6.exhibitionTime)).length<=3&&1+boats.filter(b=>Number(b.exhibitionSt)<Number(b6.exhibitionSt)).length<=3;}
@@ -48,7 +46,6 @@ function match(def:any,boats:any[]){
 }
 const ruleNotes:Record<string,string>={
  logic_3_top:"初回予想6艇評価：3号艇が総合評価・コース適性とも最上位、平均STが1号艇より速い",
- logic_inner_123:"初回予想6艇評価＋過去180日実績：2号艇の実コース2決まり手最多が差し、3号艇の実コース3決まり手最多がまくり差し",
  pattern_4_start_5_follow_20261209_v2:"4号艇の平均STが内3艇の最速と同等以上に速く、4号艇にまくり系実績があり、5号艇モーター評価が中央値以上。買い目は固定15点",
  pattern_3course_late_avg_fast_actual:"3号艇の平均STは1・2号艇より遅いが、本番STは全艇最速で、3号艇がまくりで1着（事後検証）",
  pattern_same_day_multi_exhibition_leaders:"当日オリジナル展示の1周・回り足・直線のうち、同じ艇が2項目以上で最速（展示後検証）",
