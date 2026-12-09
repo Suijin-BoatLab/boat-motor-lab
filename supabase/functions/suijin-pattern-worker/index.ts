@@ -9,7 +9,7 @@ const venueNames:Record<number,string>={1:"桐生",2:"戸田",3:"江戸川",4:"�
 const defs:any[]=[
  {category:"logic",key:"logic_3_top",name:"ロジック①｜3号艇優位型（12/9保留）",bets:["312","314","315","321","324","325"]},
  {category:"pattern",key:"pattern_4_start_5_follow_20261209_v2",name:"パターン①｜4号艇スタート一撃＋5号艇連動型（12/9買い目変更）",bets:["412","413","415","416","451","452","456","425","321","152","135","314","123","125","145"]},
- {category:"pattern",key:"pattern_4_start_fast_motor1",name:"パターン③｜4コース・スタート優位＋1号艇機力上位型",bets:(()=>{const a:string[]=[];for(let t=1;t<=6;t++)if(t!==1&&t!==4)a.push("41"+t);for(const s of [2,3,5,6])a.push("4"+s+"1");return a;})()},
+ {category:"pattern",key:"pattern_4_start_fast_motor1_20261209_v2",name:"パターン③｜4コース・スタート優位＋1号艇機力上位型（12/9買い目変更）",bets:["412","415","416","461","462","431","435","436","632","634"]},
  {category:"pattern",key:"pattern_same_day_multi_exhibition_leaders_20261209_v2",name:"パターン④｜当日展示・複数項目最速型（12/9買い目変更）",bets:["231","234","235","312","321","365","563","423"],afterExhibition:true},
  {category:"pattern",key:"pattern_4_start_gap_3_score_20261209_v2",name:"パターン⑤｜4号艇スタート優位＋3号艇低スコア型（12/9買い目変更）",bets:["412","415","416","451","452","314","213"]},
  {category:"pattern",key:"pattern_35_branch_20261209_v2",name:"パターン⑥｜35-35分岐型（12/9買い目追加）",bets:["351","352","354","356","531","532","534","536","512","513","514","516","136","315","321"]},
@@ -37,7 +37,7 @@ function match(def:any,boats:any[]){
  if(def.key==="pattern_56_5_first_20261209_v2"||def.key==="pattern_56_6_reversal_20261206"){const b5:any=by.get(5),b6:any=by.get(6),inner=[1,2,3,4].map(n=>by.get(n));if(!b5||!b6||inner.some(b=>!b))return false;const avg=inner.map(b=>Number(b.averageSt)),innerAvg=avg.every(v=>Number.isFinite(v)&&v>0)?avg.reduce((a,v)=>a+v,0)/4:NaN,st5=Number(b5.recent10AvgSt),st6=Number(b6.recent10AvgSt),ex5=Number(b5.exhibitionTime),ex6=Number(b6.exhibitionTime);if(![innerAvg,st5,st6,ex5,ex6].every(Number.isFinite))return false;const common=st5<=.16&&st6<=.16&&st5<innerAvg&&st6<innerAvg&&ex5<ex6;if(def.key==="pattern_56_5_first_20261209_v2")return common;const m5=Number(b5.motor2Rate),m6=Number(b6.motor2Rate);return common&&innerAvg>=.22&&Number.isFinite(m5)&&Number.isFinite(m6)&&m5>m6;}
  if(def.key==="pattern_4_start_5_follow_20261209_v2"){const b4:any=by.get(4),b5:any=by.get(5);if(!b4||!b5)return false;const s4=st(b4),inner=[1,2,3].map(n=>st(by.get(n))).filter(v=>Number.isFinite(v)&&v>0),c4=b4.attackProfile?.course?.["4"]||{},m4=String(c4.dominant_method||b4.attackProfile?.dominant_method||""),ms=boats.map(b=>Number(b.motorScore)).filter(Number.isFinite),m5=Number(b5.motorScore),attack=["まくり","まくり差し"].some(x=>m4.includes(x))||Number(c4.makuri_rate||0)>=10||Number(c4.makuri_sashi_rate||0)>=10,mid=ms.length>=4&&Number.isFinite(m5)&&m5>=ms.sort((a,b)=>a-b)[Math.floor((ms.length-1)/2)];return Number.isFinite(s4)&&s4>0&&inner.length>=2&&s4<=Math.min(...inner)&&attack&&mid;}
  if(def.key==="pattern_same_day_multi_exhibition_leaders_20261209_v2"){const b3:any=by.get(3);if(!b3)return false;const metrics=["lapTime","turnTime","straightTime"],validMetrics=metrics.filter(k=>boats.filter(b=>num(b[k])&&Number(b[k])>0).length>=4);if(validMetrics.length<2)return false;return validMetrics.filter(k=>{const v=Number(b3[k]),values=boats.map(x=>Number(x[k])).filter(x=>Number.isFinite(x)&&x>0);return Number.isFinite(v)&&v>0&&v===Math.min(...values);}).length>=2;}
- if(def.key==="pattern_4_start_fast_motor1"){const b4:any=by.get(4),b1:any=by.get(1);if(!b4||!b1)return false;const ss=boats.map(st).filter(v=>Number.isFinite(v)&&v>0),ms=boats.map(x=>x.motorScore).filter((v:any)=>num(v)).map(Number),s4=st(b4),m1=Number(b1.motorScore);return ss.length>=4&&Number.isFinite(s4)&&s4>0&&s4===Math.min(...ss)&&ms.length>=4&&Number.isFinite(m1)&&m1>0&&m1===Math.max(...ms);}
+ if(def.key==="pattern_4_start_fast_motor1_20261209_v2"){const b4:any=by.get(4),b1:any=by.get(1);if(!b4||!b1)return false;const ss=boats.map(st).filter(v=>Number.isFinite(v)&&v>0),ms=boats.map(x=>x.motorScore).filter((v:any)=>num(v)).map(Number),s4=st(b4),m1=Number(b1.motorScore);return ss.length>=4&&Number.isFinite(s4)&&s4>0&&s4===Math.min(...ss)&&ms.length>=4&&Number.isFinite(m1)&&m1>0&&m1===Math.max(...ms);}
  if(def.key==="pattern_4_start_gap_3_score_20261209_v2"){const b3:any=by.get(3),b4:any=by.get(4);if(!b3||!b4)return false;const s3=st(b3),s4=st(b4),v3=score(b3),v4=score(b4);return Number.isFinite(s3)&&s3>0&&Number.isFinite(s4)&&s4>0&&s3-s4>=.03&&Number.isFinite(v3)&&Number.isFinite(v4)&&v4>v3;}
  if(def.key==="pattern_35_branch_20261209_v2"){const b3:any=by.get(3),b5:any=by.get(5);if(!b3||!b5)return false;const pct=(boat:any,course:number,keys:string[])=>{const roots=[boat?.attackProfile?.course?.[String(course)],boat?.attackProfile?.course?.[course],boat?.attackProfile,boat?.decisionMethodStats?.[course],boat?.courseStats?.[course],boat];for(const root of roots)for(const k of keys){const v=Number(root?.[k]);if(root?.[k]!==null&&root?.[k]!==undefined&&root?.[k]!==""&&Number.isFinite(v))return v>1?v:v*100;}return NaN;};if(!(pct(b3,3,["makuri_rate","makuriRate","makuri"])>=10&&pct(b5,5,["makuri_sashi_rate","makuriSashiRate","makuri_sashi"])>=10))return false;return [{v:b3.averageSt,lower:true},{v:b3.courseFit,lower:false},{v:b3.straightTime,lower:true},{v:b3.turnTime,lower:true},{v:b3.exhibitionTime,lower:true}].some((m:any,i:number)=>{const keys=["averageSt","courseFit","straightTime","turnTime","exhibitionTime"],values=boats.map(x=>x[keys[i]]).filter(num).map(Number);return num(m.v)&&values.length>=4&&Number(m.v)===(m.lower?Math.min(...values):Math.max(...values));});}
  return false;
@@ -47,7 +47,7 @@ const ruleNotes:Record<string,string>={
  pattern_4_start_5_follow_20261209_v2:"4号艇の平均STが内3艇の最速と同等以上に速く、4号艇にまくり系実績があり、5号艇モーター評価が中央値以上。買い目は固定15点",
  
  pattern_same_day_multi_exhibition_leaders_20261209_v2:"当日オリジナル展示の1周・回り足・直線のうち、同じ艇が2項目以上で最速（展示後検証）",
- pattern_4_start_fast_motor1:"4号艇が平均ST最速、1号艇のモーター評価が全艇最上位",
+ pattern_4_start_fast_motor1_20261209_v2:"4号艇が平均ST最速、1号艇のモーター評価が全艇最上位",
  pattern_4_start_gap_3_score_20261209_v2:"4号艇が3号艇より平均STで0.03秒以上速く、総合評価も上回る",
  pattern_35_branch_20261209_v2:"3号艇のまくり率・5号艇のまくり差し率が各10%以上で、3号艇が平均ST・コース適性・展示項目のいずれかで突出",
  pattern_56_5_first_20261209_v2:"5・6号艇の直近10走平均STがともに0.16以下かつ内側4艇平均より速く、5号艇展示タイムが6号艇より速い",
@@ -197,6 +197,7 @@ Deno.serve(async(req:Request)=>{
     }).sort((a:any,b:any)=>a.lane-b.lane);
     if(boats.length!==6||boats.some((b:any)=>!Number.isInteger(b.lane)||b.lane<1||b.lane>6)||new Set(boats.map((b:any)=>b.lane)).size!==6){missingSix++;continue;}
     for(const def of defs){
+     if(def.key==="pattern_4_start_fast_motor1_20261209_v2"&&date<"2026-12-10")continue;
      if(def.key==="pattern_45_reverse_20261209_v2"&&date<"2026-12-10")continue;
      if(def.key==="pattern_4_start_5_follow_20261209_v2"&&date<"2026-12-10")continue;
      if(def.key==="pattern_same_day_multi_exhibition_leaders_20261209_v2"&&date<"2026-12-10")continue;
