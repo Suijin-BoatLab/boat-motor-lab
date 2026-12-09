@@ -3461,8 +3461,6 @@ async function loadRacePatternCumulative(){
    if(page.length<batchSize)break;
    offset+=batchSize;
   }
-  methodSummaryRows=all;
-  renderMethodCompactSummary();
   const active=all.filter(x=>x.result_status!=='cancelled')
    .map(x=>({...x,race_date:normalizeRaceDate(x.race_date)}))
    .filter(x=>x.race_date&&x.race_date>='2026-12-03');
@@ -3779,10 +3777,10 @@ function methodTrialMatch(def,boats){
 }
 let methodTrialExtractionBusy=false;
 async function extractPredictionMethodTrials(dateOverride=null){
- const btn=$('methodTrialExtract'),status=$('methodTrialStatus'),diag=$('methodTrialDiagnostics'),date=dateOverride||$('methodTrialDate')?.value||$('homeDate')?.value||localDate();
+ const btn=$('methodTrialExtract'),status=$('methodTrialStatus'),diag=$('methodTrialDiagnostics'),date=(typeof dateOverride==='string'&&dateOverride)||$('methodTrialDate')?.value||$('homeDate')?.value||localDate();
  if(methodTrialExtractionBusy)return;
  if(!cloudClient||!cloudUser){if(status)status.textContent='先にログインしてください。';return;}
- if(!date){if(status)status.textContent='検証日を指定してください。';return;}
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){if(status)status.textContent='有効な検証日を指定してください。';return;}
  methodTrialExtractionBusy=true;if(btn)btn.disabled=true;if(status)status.textContent=date+' の初回予想・選手履歴・展示データを照合しています…';
  if(diag)diag.textContent='初回予想データを確認しています。';
  try{
@@ -4097,7 +4095,7 @@ function renderMethodCompactSummary(){
  if(!box||!period||!date||!sort||!status)return;
  $('methodSummaryDateField').hidden=period.value!=='day';
  if(!date.value)date.value=localDate();
- if(!cloudUser||!methodSummaryRows){box.innerHTML='';status.textContent='ログイン後に成績を表示します。';return;}
+ if(!cloudUser||!methodSummaryRows){box.innerHTML='';status.textContent=cloudUser?'成績を読み込んでいます。':'ログイン後に成績を表示します。';return;}
  const selected=period.value==='today'?localDate():date.value;
  const list=methodSummaryRows.filter(x=>period.value==='all'||methodTrialNormalizeDate(x.race_date)===selected);
  const defs=[...methodTrialDefinitions,{category:'pattern',key:'pattern_4_start_fast_motor1',name:'パターン③｜4コース・スタート優位＋1号艇機力上位型・旧8点（履歴）'},{category:'pattern',key:'pattern_45_reverse_20261206',name:'45連動型・逆転・旧8点（履歴）'},{category:'pattern',key:'pattern_45_link_reverse_1206',name:'45連動型・逆転・旧識別キー（履歴）'},{category:'pattern',key:'pattern_35_branch',name:'パターン⑥｜35-35分岐型・旧12点（履歴）'},{category:'pattern',key:'pattern_4_start_gap_3_score',name:'パターン⑤｜4号艇スタート優位＋3号艇低スコア型・旧8点（履歴）'},{category:'pattern',key:'pattern_same_day_multi_exhibition_leaders',name:'パターン④｜当日展示・複数項目最速型・買い目なし（履歴）'},{category:'pattern',key:'pattern_4_start_5_follow',name:'パターン①｜4号艇スタート一撃＋5号艇連動型・旧8/12点（履歴）'},{category:'pattern',key:'pattern_6head_6course_tilt_plus_20261206',name:'6頭・6コースチルト伸び型（12/6追加・事後抽出）・旧条件（履歴）'},{category:'pattern',key:'pattern_56_5_first_20261206',name:'パターン⑦｜56・5号艇先着型（12/6追加）・旧4点（履歴）'},{category:'pattern',key:'pattern_35_linked_20261206',name:'35連動型・旧8点（履歴）'}];
@@ -4140,6 +4138,8 @@ async function loadPredictionMethodTrialPerformance(){
    if(page.length<batchSize)break;
    offset+=batchSize;
   }
+  methodSummaryRows=all;
+  renderMethodCompactSummary();
   const active=all.filter(x=>x.result_status!=='cancelled')
    .map(x=>({...x,race_date:methodTrialNormalizeDate(x.race_date)}))
    .filter(x=>x.race_date);
@@ -4237,7 +4237,7 @@ async function loadPredictionMethodTrials(){
   await loadPredictionMethodTrialPerformance();
  }catch(e){status.textContent='検証データの読み込みに失敗：'+(e?.message||String(e));}
 }
-$('methodTrialExtract')?.addEventListener('click',extractPredictionMethodTrials);
+$('methodTrialExtract')?.addEventListener('click',()=>extractPredictionMethodTrials());
 $('methodTrialReload')?.addEventListener('click',loadPredictionMethodTrials);
 $('methodTrialDate')?.addEventListener('change',loadPredictionMethodTrials);
 document.querySelectorAll('.method-trial-filter').forEach(b=>b.addEventListener('click',()=>{methodTrialFilter=b.dataset.methodFilter;document.querySelectorAll('.method-trial-filter').forEach(x=>x.classList.toggle('active',x===b));loadPredictionMethodTrials();}));
