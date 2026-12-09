@@ -2803,7 +2803,7 @@ async function loadSuijinTodayHighPayoutTop3(){
   const [mainResult,patternResult,logicResult]=await Promise.all([
    cloudClient.from('race_prediction_trials').select('venue_code,venue_name,race_no,result_status,actual_order,actual_payout_combination,actual_payout_yen,hit_combinations,returned_yen').eq('user_id',cloudUser.id).eq('race_date',date).limit(500),
    cloudClient.from('race_pattern_trials').select('venue_code,race_no,result_status,actual_order,actual_payout_combination,actual_payout_yen,hit_combinations,returned_yen').eq('pattern_type','45_attack').eq('user_id',cloudUser.id).eq('race_date',date).limit(500),
-   cloudClient.from('prediction_method_trials').select('venue_code,race_no,result_status,actual_order,actual_payout_combination,actual_payout_yen,hit_combinations,returned_yen,method_category').neq('method_key','logic_inner_123').eq('user_id',cloudUser.id).eq('race_date',date).limit(500)
+   cloudClient.from('prediction_method_trials').select('venue_code,race_no,result_status,actual_order,actual_payout_combination,actual_payout_yen,hit_combinations,returned_yen,method_category').neq('method_key','logic_inner_123').neq('method_key','pattern_3course_late_avg_fast_actual').eq('user_id',cloudUser.id).eq('race_date',date).limit(500)
   ]);
   if(mainResult.error)throw mainResult.error;
   if(patternResult.error)throw patternResult.error;
@@ -3378,7 +3378,7 @@ async function loadHoleValidationCumulative(){
    while(true){
     let query=cloudClient.from(table).select(columns).eq('user_id',cloudUser.id).gte('race_date',since);
     if(table==='race_pattern_trials')query=query.eq('pattern_type','45_attack');
-    if(table==='prediction_method_trials')query=query.neq('method_key','logic_inner_123');
+    if(table==='prediction_method_trials')query=query.neq('method_key','logic_inner_123').neq('method_key','pattern_3course_late_avg_fast_actual');
     const {data,error}=await query.order('race_date').range(offset,offset+batchSize-1);
     if(error)throw error;
     const page=data||[];all.push(...page);
@@ -3585,7 +3585,6 @@ async function extractRacePatternTrials(){
 const methodTrialDefinitions=[
  {category:'logic',key:'logic_3_top',name:'ロジック①｜3号艇優位型（12/9保留）',bets:['312','314','315','321','324','325']},
  {category:'pattern',key:'pattern_4_start_5_follow_20261209_v2',name:'パターン①｜4号艇スタート一撃＋5号艇連動型（12/9買い目変更）',bets:['412','413','415','416','451','452','456','425','321','152','135','314','123','125','145']},
- {category:'pattern',key:'pattern_3course_late_avg_fast_actual',name:'パターン②｜3コース平均ST遅め・本番先手まくり型',bets:[],afterRace:true},
  {category:'pattern',key:'pattern_4_start_fast_motor1',name:'パターン③｜4コース・スタート優位＋1号艇機力上位型',bets:(()=>{const a=[];for(let third=1;third<=6;third++)if(third!==1&&third!==4)a.push('41'+third);for(const second of [2,3,5,6])a.push('4'+second+'1');return a;})()},
  {category:'pattern',key:'pattern_same_day_multi_exhibition_leaders_20261209_v2',name:'パターン④｜当日展示・複数項目最速型（12/9買い目変更）',bets:['231','234','235','312','321','365','563','423'],afterExhibition:true},
  {category:'pattern',key:'pattern_4_start_gap_3_score_20261209_v2',name:'パターン⑤｜4号艇スタート優位＋3号艇低スコア型（12/9買い目変更）',bets:['412','415','416','451','452','314','213']},
@@ -4074,7 +4073,7 @@ async function loadPredictionMethodTrialPerformance(){
   while(true){
    const {data,error}=await cloudClient.from('prediction_method_trials')
     .select('race_date,method_key,test_bets,result_status,actual_payout_combination,actual_payout_yen,hit_combinations,investment_yen,returned_yen,unit_stake_yen')
-    .eq('user_id',cloudUser.id).neq('method_key','logic_inner_123').order('race_date').order('id').range(offset,offset+batchSize-1);
+    .eq('user_id',cloudUser.id).neq('method_key','logic_inner_123').neq('method_key','pattern_3course_late_avg_fast_actual').order('race_date').order('id').range(offset,offset+batchSize-1);
    if(error)throw error;
    const page=data||[];all.push(...page);
    if(page.length<batchSize)break;
@@ -4168,7 +4167,7 @@ async function loadPredictionMethodTrials(){
    const payload={result_status:'checked',actual_order:actual.split('').join('-'),actual_payout_combination:actual.split('').join('-'),actual_payout_yen:payout,hit_combinations:hits,returned_yen:hits.length?payout*Number(trial.unit_stake_yen||100)/100:0,checked_at:new Date().toISOString(),updated_at:new Date().toISOString()};
    const {error:updateError}=await cloudClient.from('prediction_method_trials').update(payload).eq('id',trial.id).eq('user_id',cloudUser.id).eq('result_status','pending');if(updateError)throw updateError;
   }
-  const {data,error}=await cloudClient.from('prediction_method_trials').select('*').eq('user_id',cloudUser.id).eq('race_date',date).neq('method_key','logic_inner_123').order('method_category').order('venue_code').order('race_no');
+  const {data,error}=await cloudClient.from('prediction_method_trials').select('*').eq('user_id',cloudUser.id).eq('race_date',date).neq('method_key','logic_inner_123').neq('method_key','pattern_3course_late_avg_fast_actual').order('method_category').order('venue_code').order('race_no');
   if(error)throw error;
   const list=data||[],filtered=list.filter(x=>methodTrialFilter==='all'||x.method_category===methodTrialFilter);
   const groups=[...methodTrialDefinitions,{category:'pattern',key:'pattern_35_branch',name:'パターン⑥｜35-35分岐型・旧12点（履歴）'},{category:'pattern',key:'pattern_4_start_gap_3_score',name:'パターン⑤｜4号艇スタート優位＋3号艇低スコア型・旧8点（履歴）'},{category:'pattern',key:'pattern_same_day_multi_exhibition_leaders',name:'パターン④｜当日展示・複数項目最速型・買い目なし（履歴）'},{category:'pattern',key:'pattern_4_start_5_follow',name:'パターン①｜4号艇スタート一撃＋5号艇連動型・旧8/12点（履歴）'},{category:'pattern',key:'pattern_6head_6course_tilt_plus_20261206',name:'6頭・6コースチルト伸び型（12/6追加・事後抽出）・旧条件（履歴）'},{category:'pattern',key:'pattern_56_5_first_20261206',name:'パターン⑦｜56・5号艇先着型（12/6追加）・旧4点（履歴）'},{category:'pattern',key:'pattern_35_linked_20261206',name:'35連動型・旧8点（履歴）'}].map(d=>{const a=list.filter(x=>x.method_key===d.key),checked=a.filter(x=>x.result_status==='checked'),hits=checked.filter(x=>(x.hit_combinations||[]).length),investment=a.reduce((n,x)=>n+Number(x.investment_yen||0),0),returned=a.reduce((n,x)=>n+Number(x.returned_yen||0),0);return {d,a,checked,hits,investment,returned};});
