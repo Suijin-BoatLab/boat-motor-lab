@@ -22,7 +22,7 @@ const defs:any[]=[
  {category:"pattern",key:"pattern_35_linked_20261209_v2",name:"35連動型・展開6点（12/9改）",bets:["245","231","214","436","425","421"]},
  {category:"pattern",key:"pattern_35_reverse_20261206",name:"35連動型・逆転（12/6追加）",bets:["531","532","534","536","351","352","354","356"]},
  {category:"pattern",key:"pattern_3course_attack_20261206",name:"3コース攻撃型（12/6追加）",bets:["341","342","345","346","431","432","435","436"]},
- {category:"pattern",key:"pattern_6head_5course_exhibition_top3_20261206",name:"6頭・5コース展示上位型（12/6追加・事後抽出）",bets:["641","642","643","621","623","624","631","632","634"],afterRace:true,afterExhibition:true},
+ {category:"pattern",key:"pattern_6head_5course_exhibition_top3_20261206",name:"6頭・5コース展示上位型（12/6追加・事後抽出）（12/9保留）",bets:["641","642","643","621","623","624","631","632","634"],afterRace:true,afterExhibition:true},
  {category:"pattern",key:"pattern_6head_6course_tilt_plus_20261206",name:"6頭・6コースチルト伸び型（12/6追加・事後抽出）",bets:["632","634","635","642","643","645","652","653","654"],afterRace:true,afterExhibition:true}
 ];
 
