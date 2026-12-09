@@ -2009,9 +2009,10 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
   <div class="tablewrap" id="oddsReviewTable"></div>
  </div>
  <div class="panel" id="dailyVenueRecoveryPanel">
-  <h2>通常予想｜日別・競艇場別回収率</h2>
-  <p class="small muted">通常予想の保存済み買い目と公式払戻を使い、日付ごとに競艇場別の回収率をランキング表示します。結果確定レースのみ集計します。</p>
+  <h2>通常予想｜競艇場別回収率</h2>
+  <p class="small muted">通常予想の保存済み買い目と公式払戻を使い、日別または全期間通算で競艇場別の回収率をランキング表示します。結果確定レースのみ集計します。</p>
   <div class="grid" style="grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:10px;margin:12px 0">
+   <div class="field"><label for="dailyVenueRecoveryPeriod">集計期間</label><select id="dailyVenueRecoveryPeriod"><option value="day">日別</option><option value="all">全期間通算</option></select></div>
    <div class="field"><label for="dailyVenueRecoveryDate">集計日</label><input id="dailyVenueRecoveryDate" type="date" value="2026-12-04"></div>
    <button class="btn primary" id="dailyVenueRecoveryReload" type="button">集計を更新</button>
   </div>
@@ -4569,20 +4570,35 @@ async function loadDailyVenueRecovery(){
  const status=$('dailyVenueRecoveryStatus'),box=$('dailyVenueRecoveryTable'),date=$('dailyVenueRecoveryDate')?.value||localDate();
  if(!status||!box)return;
  const mode=$('dailyVenueRecoveryMode')?.value||'combined',request=++dailyVenueRecoveryRequest;
+ const all=$('dailyVenueRecoveryPeriod')?.value==='all',periodLabel=all?'全期間通算':date;
+ $('dailyVenueRecoveryDate').disabled=all;
+ box.innerHTML='<div class="empty">集計中…</div>';
  if(!cloudClient||!cloudUser){status.textContent='ログイン後に通常予想の場別成績を確認できます。';return}
- status.textContent=date+'の通常予想と公式払戻を照合しています…';
+ status.textContent=periodLabel+'の通常予想と公式払戻を照合しています…';
  try{
-  const {data:rawRows,error}=await cloudClient.from('race_prediction_trials').select('race_date,venue_code,venue_name,race_no,bet_combinations,unit_stake_yen,investment_yen,engine_version,result_status,updated_at').eq('user_id',cloudUser.id).eq('race_date',date).in('engine_version',['standard_v1','standard_pre_exhibition_v1','standard_post_exhibition_v1']).order('venue_code').order('race_no');
-  if(error)throw error;
-  const {data:payouts,error:payoutError}=await cloudClient.from('race_payout_results').select('race_date,venue_code,race_no,result_combination,payout_yen,result_status').eq('user_id',cloudUser.id).eq('race_date',date).eq('result_status','fetched');
-  if(payoutError)throw payoutError;
-  if(request!==dailyVenueRecoveryRequest)return;
+  const owner=cloudUser.id;
+  const fetchAll=async(prediction)=>{
+   const out=[];
+   for(let offset=0;;offset+=500){
+    let q=prediction?cloudClient.from('race_prediction_trials').select('id,race_date,venue_code,venue_name,race_no,bet_combinations,unit_stake_yen,investment_yen,engine_version,result_status,updated_at').in('engine_version',['standard_v1','standard_pre_exhibition_v1','standard_post_exhibition_v1']):cloudClient.from('race_payout_results').select('id,race_date,venue_code,race_no,result_combination,payout_yen,result_status').eq('result_status','fetched');
+    q=q.eq('user_id',owner);
+    if(!all)q=q.eq('race_date',date);
+    const {data,error}=await q.order('id').range(offset,offset+499);
+    if(error)throw error;
+    if(request!==dailyVenueRecoveryRequest||cloudUser?.id!==owner)return [];
+    out.push(...(data||[]));
+    if((data||[]).length<500)break;
+   }
+   return out;
+  };
+  const [rawRows,payouts]=await Promise.all([fetchAll(true),fetchAll(false)]);
+  if(request!==dailyVenueRecoveryRequest||cloudUser?.id!==owner)return;
   const rows=dailyVenueUniqueRows(rawRows||[],mode);
-  const payoutMap=new Map((payouts||[]).map(p=>[p.race_date+'|'+p.venue_code+'|'+p.race_no,p]));
+  const payoutMap=new Map((payouts||[]).map(p=>[[p.race_date,Number(p.venue_code),Number(p.race_no)].join('|'),p]));
   const venueNames={1:'桐生',2:'戸田',3:'江戸川',4:'平和島',5:'多摩川',6:'浜名湖',7:'蒲郡',8:'常滑',9:'津',10:'三国',11:'びわこ',12:'住之江',13:'尼崎',14:'鳴門',15:'丸亀',16:'児島',17:'宮島',18:'徳山',19:'下関',20:'若松',21:'芦屋',22:'福岡',23:'唐津',24:'大村'};
   const groups=new Map();
   for(const row of rows||[]){
-   const key=String(row.venue_code),p=payoutMap.get(row.race_date+'|'+row.venue_code+'|'+row.race_no);
+   const key=String(Number(row.venue_code)),p=payoutMap.get([row.race_date,Number(row.venue_code),Number(row.race_no)].join('|'));
    if(!groups.has(key))groups.set(key,{code:Number(row.venue_code),name:row.venue_name||venueNames[Number(row.venue_code)]||key,races:0,checked:0,hits:0,investment:0,returned:0});
    const g=groups.get(key);g.races++;
    if(!p)continue;
@@ -4595,7 +4611,7 @@ async function loadDailyVenueRecovery(){
   const yen=n=>'¥'+Math.round(n||0).toLocaleString('ja-JP');
   const pct=(a,b)=>b?(a/b*100).toFixed(1)+'%':'—';
   const list=[...groups.values()].filter(g=>g.checked>0).sort((a,b)=>(b.investment?b.returned/b.investment:0)-(a.investment?a.returned/a.investment:0)||a.code-b.code);
-  if(!list.length){box.innerHTML='<div class="empty">'+date+'の結果確定済み通常予想はありません。</div>';}
+  if(!list.length){box.innerHTML='<div class="empty">'+periodLabel+'の結果確定済み通常予想はありません。</div>';}
   else{
    let html='<table><thead><tr><th>順位</th><th>競艇場</th><th>確定R</th><th>的中</th><th>的中率</th><th>投資</th><th>払戻</th><th>回収率</th><th>収支</th></tr></thead><tbody>';
    list.forEach((g,i)=>{
@@ -4605,7 +4621,7 @@ async function loadDailyVenueRecovery(){
    html+='</tbody></table>';box.innerHTML=html;
   }
   const totalChecked=list.reduce((a,g)=>a+g.checked,0),totalRaces=(rows||[]).length;
-  status.textContent=date+'｜'+({pre:'事前予想',post:'展示後予想',combined:'総合'})[mode]+' '+totalRaces+'レース／結果確定 '+totalChecked+'レース｜回収率の高い競艇場順';
+  status.textContent=periodLabel+'｜'+({pre:'事前予想',post:'展示後予想',combined:'総合'})[mode]+' '+totalRaces+'レース／結果確定 '+totalChecked+'レース｜回収率の高い競艇場順';
  }catch(e){if(request!==dailyVenueRecoveryRequest)return;status.textContent='読み込みエラー：'+(e?.message||String(e));box.innerHTML='<div class="empty">場別回収率を読み込めませんでした。</div>';}
 }
 
@@ -4613,6 +4629,7 @@ $('shadowReload')?.addEventListener('click',loadShadowComparison);
 $('dailyVenueRecoveryReload')?.addEventListener('click',loadDailyVenueRecovery);
 $('dailyVenueRecoveryDate')?.addEventListener('change',loadDailyVenueRecovery);
 $('dailyVenueRecoveryMode')?.addEventListener('change',loadDailyVenueRecovery);
+$('dailyVenueRecoveryPeriod')?.addEventListener('change',loadDailyVenueRecovery);
 async function loadBacktestRuns(){
  const box=$('backtestRuns');if(!box)return;
  if(!cloudClient||!cloudUser){box.textContent='検証履歴を見るにはログインしてください。';return}
