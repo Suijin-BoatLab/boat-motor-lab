@@ -14,10 +14,33 @@ Deno.serve(async(req:Request)=>{
  try{
   if(req.method!=="POST")return json({error:"POST only"},405);
   const authHeader=req.headers.get("Authorization")??"",token=authHeader.replace(/^Bearer\s+/i,"");
-  if(!token||token===authHeader)return json({error:"ログインが必要です"},401);
-  const supabase=createClient(Deno.env.get("SUPABASE_URL")??"",Deno.env.get("SUPABASE_ANON_KEY")??Deno.env.get("SUPABASE_PUBLISHABLE_KEY")??"",{global:{headers:{Authorization:authHeader}},auth:{persistSession:false}});
-  const {data:auth,error:authError}=await supabase.auth.getUser(token);
-  if(authError||!auth.user)return json({error:"認証を確認できません"},401);
+  const cronToken=req.headers.get("x-cron-token")??"";
+  const internalServiceKey=req.headers.get("x-internal-service-key")??"";
+  const projectUrl=Deno.env.get("SUPABASE_URL")??"";
+  const secretRaw=Deno.env.get("SUPABASE_SECRET_KEYS");
+  const serviceKey=secretRaw?(JSON.parse(secretRaw).default??""):(Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")??"");
+  let supabase:any, auth:any;
+  if(cronToken){
+   if(!projectUrl||!serviceKey)return json({error:"サーバー接続設定がありません"},500);
+   const admin=createClient(projectUrl,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
+   const {data:verified,error:verifyError}=await admin.rpc("verify_suijin_cron_token",{p_token:cronToken});
+   if(verifyError||verified!==true)return json({error:"cron認証に失敗しました"},401);
+   supabase=admin;auth={user:{id:"65e6ff34-ad46-4fbf-8a8a-1bf15a2795c1"}};
+  }else if(internalServiceKey&&serviceKey&&internalServiceKey===serviceKey){
+   // サーバー内ワーカー専用ヘッダー。値はサーバー環境の秘密鍵と完全一致する場合のみ許可。
+   supabase=createClient(projectUrl,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
+   auth={user:{id:"65e6ff34-ad46-4fbf-8a8a-1bf15a2795c1"}};
+  }else if(token&&serviceKey&&token===serviceKey){
+   // サーバー内ワーカーからの呼び出し。秘密鍵の完全一致のみを許可し、ブラウザーには公開しない。
+   supabase=createClient(projectUrl,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
+   auth={user:{id:"65e6ff34-ad46-4fbf-8a8a-1bf15a2795c1"}};
+  }else{
+   if(!token||token===authHeader)return json({error:"ログインが必要です"},401);
+   supabase=createClient(projectUrl,Deno.env.get("SUPABASE_ANON_KEY")??Deno.env.get("SUPABASE_PUBLISHABLE_KEY")??"",{global:{headers:{Authorization:authHeader}},auth:{persistSession:false}});
+   const result=await supabase.auth.getUser(token);
+   if(result.error||!result.data.user)return json({error:"認証を確認できません"},401);
+   auth=result.data;
+  }
   const body=await req.json(),date=String(body?.date??""),venueCode=Number(body?.venue_code),raceNo=Number(body?.race_no);const environmentContext={wind_direction:body?.wind_direction?String(body.wind_direction):null,wind_speed:body?.wind_speed==null||body.wind_speed===""?null:Number(body.wind_speed),wave_height:body?.wave_height==null||body.wave_height===""?null:Number(body.wave_height),entry_prediction:body?.entry_prediction?String(body.entry_prediction).slice(0,80):null};
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isInteger(venueCode)||venueCode<1||venueCode>24||!Number.isInteger(raceNo)||raceNo<1||raceNo>12)return json({error:"日付・競艇場・レース番号を確認してください"},400);
   const compact=date.replaceAll("-",""),url=`https://boatraceopenapi.github.io/api/v1/${date.slice(0,4)}/${compact}.json`;
@@ -67,7 +90,7 @@ Deno.serve(async(req:Request)=>{
   const allHistory:any[]=[];
   // Production history only: no production service key or member data is used.
   let sharedMotorClient:any=null,sharedMotorToken:string|null=null;
-  if(new URL(projectUrl).hostname==="czvszhezzeksfftlorbz.supabase.co" && motorNumbers.length){
+  if(new URL(projectUrl).hostname==="czvszhezzeksfftlorbz.supabase.co"){
    if(!serviceKey)return json({error:"共通モーター履歴接続設定なし"},500);
    const localAdmin=createClient(projectUrl,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
    const {data:readToken,error:tokenError}=await localAdmin.rpc("suijin_shared_motor_token");
@@ -104,7 +127,7 @@ Deno.serve(async(req:Request)=>{
   if(registrationNos.length){
    let racerOffset=0;
    while(true){
-    const {data:racerPage,error:racerError}=await supabase.from("historical_motor_entries").select("id,race_date,venue_code,venue_name,race_no,lane,actual_course,racer_registration_no,finish_rank,actual_st,actual_st_is_f").eq("user_id",auth.user.id).in("racer_registration_no",registrationNos).lt("race_date",date).gte("race_date",racerMinDate).order("race_date",{ascending:false}).order("race_no",{ascending:false}).order("id",{ascending:false}).range(racerOffset,racerOffset+999);
+    const {data:racerPage,error:racerError}=sharedMotorClient ? await sharedMotorClient.rpc("suijin_shared_racer_history",{p_token:sharedMotorToken,p_regs:registrationNos,p_date:date,p_mode:"motor",p_offset:racerOffset}) : await supabase.from("historical_motor_entries").select("id,race_date,venue_code,venue_name,race_no,lane,actual_course,racer_registration_no,finish_rank,actual_st,actual_st_is_f").eq("user_id",auth.user.id).in("racer_registration_no",registrationNos).lt("race_date",date).gte("race_date",racerMinDate).order("race_date",{ascending:false}).order("race_no",{ascending:false}).order("id",{ascending:false}).range(racerOffset,racerOffset+999);
     if(racerError)return json({error:"選手履歴取得失敗: "+racerError.message},500);
     for(const row of racerPage??[]){
      const reg=String(row.racer_registration_no);racerHistorySeen.add([reg,row.race_date,row.venue_code,row.race_no].join(':'));
@@ -126,7 +149,7 @@ Deno.serve(async(req:Request)=>{
    }
    let importedOffset=0;
    while(true){
-    const {data:importedPage,error:importedError}=await supabase.from("historical_racer_entries").select("id,race_date,venue_code,venue_name,race_no,lane,actual_course,racer_registration_no,finish_rank,actual_st,actual_st_is_f").eq("user_id",auth.user.id).in("racer_registration_no",registrationNos).lt("race_date",date).gte("race_date",racerMinDate).order("race_date",{ascending:false}).order("race_no",{ascending:false}).range(importedOffset,importedOffset+999);
+    const {data:importedPage,error:importedError}=sharedMotorClient ? await sharedMotorClient.rpc("suijin_shared_racer_history",{p_token:sharedMotorToken,p_regs:registrationNos,p_date:date,p_mode:"racer",p_offset:importedOffset}) : await supabase.from("historical_racer_entries").select("id,race_date,venue_code,venue_name,race_no,lane,actual_course,racer_registration_no,finish_rank,actual_st,actual_st_is_f").eq("user_id",auth.user.id).in("racer_registration_no",registrationNos).lt("race_date",date).gte("race_date",racerMinDate).order("race_date",{ascending:false}).order("race_no",{ascending:false}).range(importedOffset,importedOffset+999);
     if(importedError)return json({error:"CSV選手履歴取得失敗: "+importedError.message},500);
     for(const row of importedPage??[]){
      const reg=String(row.racer_registration_no),key=[reg,row.race_date,row.venue_code,row.race_no].join(':');
@@ -211,7 +234,7 @@ Deno.serve(async(req:Request)=>{
   if(registrationNos.length){
    let importedDecisionOffset=0;
    while(true){
-    const {data:importedDecisionPage,error:importedDecisionError}=await supabase.from("historical_racer_entries").select("race_date,venue_code,race_no,racer_registration_no,finish_rank,decision_method,actual_course").eq("user_id",auth.user.id).in("racer_registration_no",registrationNos).lt("race_date",date).gte("race_date",racer90MinDate).eq("finish_rank",1).not("decision_method","is",null).order("race_date",{ascending:false}).range(importedDecisionOffset,importedDecisionOffset+999);
+    const {data:importedDecisionPage,error:importedDecisionError}=sharedMotorClient ? await sharedMotorClient.rpc("suijin_shared_racer_history",{p_token:sharedMotorToken,p_regs:registrationNos,p_date:date,p_mode:"decision",p_offset:importedDecisionOffset}) : await supabase.from("historical_racer_entries").select("race_date,venue_code,race_no,racer_registration_no,finish_rank,decision_method,actual_course").eq("user_id",auth.user.id).in("racer_registration_no",registrationNos).lt("race_date",date).gte("race_date",racer90MinDate).eq("finish_rank",1).not("decision_method","is",null).order("race_date",{ascending:false}).range(importedDecisionOffset,importedDecisionOffset+999);
     if(importedDecisionError)return json({error:"CSV決まり手履歴取得失敗: "+importedDecisionError.message},500);
     for(const row of importedDecisionPage??[]){
      decisionRaceKeys.add([row.race_date,row.venue_code,row.race_no].join(':'));
@@ -334,7 +357,7 @@ Deno.serve(async(req:Request)=>{
   const environmentTrend=await (async()=>{const {data:records,error:recordError}=await supabase.from("race_records").select("id,race_date,venue_code,race_no,wind_direction,wind_speed,wave_height").eq("user_id",auth.user.id).eq("venue_code",venueCode).order("race_date",{ascending:false}).order("race_no",{ascending:false}).limit(500);if(recordError)return {status:"取得失敗",message:recordError.message,sample_count:0,groups:[],combined_groups:[],rolling_windows:[]};const dated=(records??[]).filter((x:any)=>x.wind_direction||x.wind_speed!=null||x.wave_height!=null);if(!dated.length)return {status:"環境記録なし",sample_count:0,record_count:0,groups:[],combined_groups:[],rolling_windows:[]};const dates=Array.from(new Set(dated.map((x:any)=>x.race_date).filter(Boolean)));const {data:outcomes,error:outcomeError}=await supabase.from("race_payout_results").select("race_date,venue_code,race_no,result_status,decision_method,winning_course").eq("user_id",auth.user.id).eq("venue_code",venueCode).eq("result_status","fetched").in("race_date",dates.slice(0,60));if(outcomeError)return {status:"結果照合失敗",message:outcomeError.message,sample_count:0,record_count:dated.length,groups:[],combined_groups:[],rolling_windows:[]};const resultByRace=new Map((outcomes??[]).filter((x:any)=>x.winning_course!=null).map((x:any)=>[x.race_date+"|"+x.venue_code+"|"+x.race_no,x]));const raceIds=dated.map((x:any)=>x.id);const {data:entries,error:entryError}=await supabase.from("race_entries").select("race_id,lane,actual_course,finish_rank").eq("user_id",auth.user.id).in("race_id",raceIds);if(entryError)return {status:"出走結果取得失敗",message:entryError.message,sample_count:0,record_count:dated.length,groups:[],combined_groups:[],rolling_windows:[]};const entriesByRace=new Map<string,any[]>();for(const e of entries??[]){const rows=entriesByRace.get(e.race_id)||[];rows.push(e);entriesByRace.set(e.race_id,rows);}const matchedRaces:any[]=[];for(const x of dated){const key=x.race_date+"|"+x.venue_code+"|"+x.race_no;const result=resultByRace.get(key);if(!result)continue;const raceEntries=entriesByRace.get(x.id)||[];const valid=raceEntries.filter((e:any)=>Number.isInteger(Number(e.actual_course))&&Number(e.actual_course)>=1&&Number(e.actual_course)<=6&&Number.isInteger(Number(e.finish_rank))&&Number(e.finish_rank)>=1&&Number(e.finish_rank)<=6);if(valid.length!==6||new Set(valid.map((e:any)=>Number(e.actual_course))).size!==6||new Set(valid.map((e:any)=>Number(e.finish_rank))).size!==6)continue;const winners=valid.filter((e:any)=>Number(e.finish_rank)===1);if(winners.length!==1||Number(winners[0].actual_course)!==Number(result.winning_course))continue;matchedRaces.push({race:x,result,entries:valid});}matchedRaces.sort((a:any,b:any)=>String(b.race.race_date).localeCompare(String(a.race.race_date))||Number(b.race.race_no)-Number(a.race.race_no));const speedBand=(v:any)=>Number(v)<2?"0〜1m":Number(v)<4?"2〜3m":"4m以上";const waveBand=(v:any)=>Number(v)<=2?"0〜2cm":Number(v)<=5?"3〜5cm":"6cm以上";const buildStats=(label:string,rows:any[])=>{const g:any={condition:label,races:rows.length,methods:{},winning_courses:{},course_stats:Object.fromEntries([1,2,3,4,5,6].map((c:number)=>[String(c),{starts:0,wins:0}]))};for(const item of rows){const result=item.result;if(result.decision_method)g.methods[result.decision_method]=(g.methods[result.decision_method]||0)+1;const wc=String(result.winning_course);g.winning_courses[wc]=(g.winning_courses[wc]||0)+1;for(const e of item.entries){const c=String(e.actual_course);g.course_stats[c].starts++;if(Number(e.finish_rank)===1)g.course_stats[c].wins++;}}const methods=Object.entries(g.methods).sort((a:any,b:any)=>b[1]-a[1]);const courses=Object.entries(g.winning_courses).sort((a:any,b:any)=>b[1]-a[1]);g.top_method=methods[0]?.[0]??null;g.top_method_count=methods[0]?.[1]??0;g.top_course=courses[0]?.[0]??null;g.top_course_count=courses[0]?.[1]??0;g.course_win_rates=Object.entries(g.course_stats).map(([course,v]:any)=>({course:Number(course),starts:Number(v.starts),wins:Number(v.wins),win_rate:Number(v.starts?(v.wins/v.starts*100).toFixed(1):0)}));g.confidence=g.races>=30?"参考傾向（30レース以上）":"サンプル不足";return g;};const groupRows=new Map<string,any[]>(),combinedRows=new Map<string,any[]>();const addGroup=(map:Map<string,any[]>,label:string,item:any)=>{const rows=map.get(label)||[];rows.push(item);map.set(label,rows);};for(const item of matchedRaces){const x=item.race;if(x.wind_direction)addGroup(groupRows,"風向："+x.wind_direction,item);if(x.wind_speed!=null)addGroup(groupRows,"風速："+speedBand(x.wind_speed),item);if(x.wave_height!=null)addGroup(groupRows,"波高："+waveBand(x.wave_height),item);if(x.wind_direction&&x.wind_speed!=null&&x.wave_height!=null)addGroup(combinedRows,x.wind_direction+" × "+speedBand(x.wind_speed)+" × "+waveBand(x.wave_height),item);}const groups=Array.from(groupRows.entries()).map(([label,rows])=>buildStats(label,rows)).sort((a:any,b:any)=>b.races-a.races);const combinedGroups=Array.from(combinedRows.entries()).map(([label,rows])=>buildStats(label,rows)).sort((a:any,b:any)=>b.races-a.races);const rollingWindows=[30,50,100].map(size=>{const rows=matchedRaces.slice(0,size);return {...buildStats("直近"+size+"レース",rows),window_size:size,sample_count:rows.length,required_count:size,ready:rows.length>=size,status:rows.length>=size?"集計可能":"サンプル不足"};});return {status:matchedRaces.length>=30?"集計可能":"データ蓄積中",sample_count:matchedRaces.length,record_count:dated.length,groups,combined_groups:combinedGroups,rolling_windows:rollingWindows,minimum_sample:30,note:"結果取得済みで、1着艇の実際の進入コースと払戻データの勝ちコースが一致し、6艇すべての進入コース・着順が一意に確認できたレースだけを集計。コース別1着率は各コースの実際の進入数を分母に算出。30レース未満は予想評価に反映しません。複合条件は風向・風速・波高がすべて記録されたレースのみです。"};})();
   const comboRegs=[...new Set(Array.from({length:6},(_,i)=>String(racers[String(i+1)]?.number??racers[String(i+1)]?.registration_number??"").trim()).filter(x=>/^\d+$/.test(x)))];
   let comboRows:any[]=[];
-  if(comboRegs.length){let comboOffset=0;while(true){const {data:comboPage,error:comboError}=await supabase.from("historical_racer_entries").select("race_date,venue_code,race_no,racer_registration_no,finish_rank,decision_method,actual_course").eq("user_id",auth.user.id).in("racer_registration_no",comboRegs).lt("race_date",date).gte("race_date",racerMinDate).order("race_date",{ascending:false}).range(comboOffset,comboOffset+999);if(comboError)return json({error:"展開組み合わせ履歴取得失敗: "+comboError.message},500);comboRows.push(...(comboPage??[]));if(!comboPage||comboPage.length<1000)break;comboOffset+=comboPage.length;}}
+  if(comboRegs.length){let comboOffset=0;while(true){const {data:comboPage,error:comboError}=sharedMotorClient ? await sharedMotorClient.rpc("suijin_shared_racer_history",{p_token:sharedMotorToken,p_regs:comboRegs,p_date:date,p_mode:"combo",p_offset:comboOffset}) : await supabase.from("historical_racer_entries").select("race_date,venue_code,race_no,racer_registration_no,finish_rank,decision_method,actual_course").eq("user_id",auth.user.id).in("racer_registration_no",comboRegs).lt("race_date",date).gte("race_date",racerMinDate).order("race_date",{ascending:false}).range(comboOffset,comboOffset+999);if(comboError)return json({error:"展開組み合わせ履歴取得失敗: "+comboError.message},500);comboRows.push(...(comboPage??[]));if(!comboPage||comboPage.length<1000)break;comboOffset+=comboPage.length;}}
   const comboRaceRows=new Map<string,any[]>();
   for(const row of comboRows){const key=[row.race_date,row.venue_code,row.race_no].join(":");const arr=comboRaceRows.get(key)??[];arr.push(row);comboRaceRows.set(key,arr);}
   const attackScenarios=(()=>{
