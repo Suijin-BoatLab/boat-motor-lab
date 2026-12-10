@@ -5795,7 +5795,7 @@ function cloudQueueSync(){
 }
 const persistLocal=persist;
 persist=function(){persistLocal();cloudQueueSync()};
-const legalPendingKey='suijin-legal-pending-v1-1-draft';
+const legalPendingKey='suijin-legal-pending-v1-2-draft';
 async function legalRefreshConsent(){
  const user=cloudUser;if(!user||!cloudClient)return;
  const panel=$('legalConsentPanel'),status=$('legalConsentStatus');
