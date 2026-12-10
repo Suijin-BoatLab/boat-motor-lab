@@ -3393,32 +3393,30 @@ $('mainPredictionRaceCards')?.addEventListener('keydown',event=>{
 $('mainPredictionSort')?.addEventListener('change',loadMainPredictionRaceCards);
 $('mainPredictionVenueFilter')?.addEventListener('change',loadMainPredictionRaceCards);
 
+async function loadCommonSummaryRows(from,to){
+ const all=[];
+ for(let start=from;start<=to;){
+  const next=new Date(start+'T00:00:00Z');next.setUTCDate(next.getUTCDate()+365);
+  const boundary=next.toISOString().slice(0,10),end=boundary<to?boundary:to;
+  const {data,error}=await cloudClient.rpc('suijin_common_summary_rows',{p_from:start,p_to:end});
+  if(error)throw error;
+  for(const x of data||[]){const bets=Array(Number(x.bet_count)||0).fill(null);all.push({...x,test_bets:bets,bet_combinations:bets,hit_combinations:Array(Number(x.hit_count)||0).fill(null)});}
+  next.setUTCDate(next.getUTCDate()+1);start=next.toISOString().slice(0,10);
+ }
+ return all;
+}
 async function loadHoleValidationCumulative(){
  const box=$('holeValidationCumulative'),status=$('holeValidationCumulativeStatus');
  if(!box||!status)return;
  if(!cloudClient||!cloudUser){status.textContent='累計成績を見るにはログインしてください。';return;}
  try{
   const since='2026-12-02';
-  const fetchAll=async (table,columns)=>{
-   const all=[];let offset=0,batchSize=1000;
-   while(true){
-    let query=cloudClient.from(table).select(columns).eq('user_id',cloudUser.id).gte('race_date',since);
-    if(table==='race_pattern_trials')query=query.eq('pattern_type','45_attack');
-    if(table==='prediction_method_trials')query=query.neq('method_key','logic_inner_123').neq('method_key','pattern_3course_late_avg_fast_actual');
-    const {data,error}=await query.order('race_date').range(offset,offset+batchSize-1);
-    if(error)throw error;
-    const page=data||[];all.push(...page);
-    if(page.length<batchSize)break;
-    offset+=batchSize;
-   }
-   return all;
-  };
-  const common='race_date,result_status,hit_combinations,investment_yen,returned_yen,unit_stake_yen';
-  const [patternRows,methodRows,predictionRows]=await Promise.all([
-   fetchAll('race_pattern_trials',common+',test_bets'),
-   fetchAll('prediction_method_trials',common+',test_bets'),
-   fetchAll('race_prediction_trials',common+',test_bets:bet_combinations')
-  ]);
+  const all=await loadCommonSummaryRows(since,localDate());
+  const patternRows=all.filter(x=>x.source==='pattern'),methodRows=all.filter(x=>x.source==='method');
+  const initial=all.filter(x=>x.source==='main'&&x.engine_version!=='standard_post_exhibition_v1');
+  const byRace=new Map();
+  for(const x of initial){const k=[x.race_date,x.venue_code,x.race_no].join('|'),old=byRace.get(k);if(!old||(x.engine_version==='standard_pre_exhibition_v1'&&old.engine_version!=='standard_pre_exhibition_v1')||(x.engine_version===old.engine_version&&Date.parse(x.updated_at||'')>Date.parse(old.updated_at||'')))byRace.set(k,x);}
+  const predictionRows=[...byRace.values()];
   const rows=[...patternRows,...methodRows,...predictionRows];
   const totalBets=rows.reduce((n,x)=>n+(Array.isArray(x.test_bets)?x.test_bets.length:0),0);
   const checked=rows.filter(x=>x.result_status==='checked');
@@ -4486,16 +4484,8 @@ async function loadCombinedToday(){
  if(!cloudClient||!cloudUser){box.replaceChildren();status.textContent='ログイン後に集計できます。';return;}
  const owner=cloudUser.id,date=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
  try{
-  const fetchRows=async(main)=>{
-   const all=[];
-   for(let offset=0;;offset+=500){
-    let q=cloudClient.from(main?'race_prediction_trials':'prediction_method_trials').select('id,venue_code,race_no,result_status,hit_combinations,investment_yen,returned_yen,unit_stake_yen,updated_at,'+(main?'engine_version,bet_combinations':'method_key,test_bets')).eq('user_id',owner).eq('race_date',date);
-    q=main?q.in('engine_version',['standard_v1','standard_pre_exhibition_v1','standard_post_exhibition_v1']):q.neq('method_key','logic_inner_123').neq('method_key','pattern_3course_late_avg_fast_actual');
-    const {data,error}=await q.order('id').range(offset,offset+499);if(error)throw error;
-    all.push(...(data||[]));if((data||[]).length<500)break;
-   }return all;
-  };
-  const [m,h]=await Promise.all([fetchRows(true),fetchRows(false)]);
+  const rows=await loadCommonSummaryRows(date,date);
+  const m=rows.filter(x=>x.source==='main'),h=rows.filter(x=>x.source==='method');
   if(request!==combinedTodayRequest||cloudUser?.id!==owner)return;
   const a=combinedTodaySummarize(combinedTodayDedup(m,true),'bet_combinations'),b=combinedTodaySummarize(combinedTodayDedup(h,false),'test_bets');
   const t=Object.fromEntries(Object.keys(a).map(k=>[k,a[k]+b[k]]));
