@@ -1650,7 +1650,7 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
 #prediction .method-compact .pattern-summary-grid{margin:0 12px 12px}
 #prediction .method-positive{color:#39ff88!important}
 </style>
-</head>
+<style id="suijin-membership-plan-style">#suijinMembershipPlans{background:#090e16;color:#dbe5f0;padding:14px;border-radius:14px;margin:12px 0}#suijinMembershipPlans h2,#suijinMembershipPlans>p{text-align:center;color:#cbd5e1}#suijinMembershipPlans .suijin-plan-card{background:#131b27;border:1px solid var(--plan-color);box-shadow:0 0 9px color-mix(in srgb,var(--plan-color) 25%,transparent);border-radius:12px;padding:14px;margin:12px 0;color:#e2e8f0}#suijinMembershipPlans .suijin-plan-card h3,#suijinMembershipPlans .suijin-plan-card>small,#suijinMembershipPlans .suijin-plan-price{color:var(--plan-color);margin:4px 0}#suijinMembershipPlans .suijin-plan-price{font-size:26px;font-weight:700}#suijinMembershipPlans .suijin-plan-price small{font-size:12px;color:#cbd5e1}#suijinMembershipPlans .suijin-plan-row{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid #303947;font-size:13px}#suijinMembershipPlans .suijin-plan-row strong{color:var(--plan-color);white-space:nowrap}</style></head>
 <body>
 <header><div class="brand">BOAT <span>MOTOR</span> LAB</div><div class="sub">MOTOR PERFORMANCE & RACE HISTORY</div><nav><button class="active" data-tab="home">🚩<br>開催一覧</button><button data-tab="prediction">🎯<br>予想</button><button data-tab="mainPrediction" class="hidden">🎯<br>本線予想</button><button data-tab="todayTest">🧪<br>穴検証</button><button data-tab="shadowCompare">📈<br>方式別検証</button><button data-tab="memberOnly">🔒<br>メンバー専用</button><button data-tab="entry">✍️<br>データ入力</button><button data-tab="analysis">📊<br>機力分析</button><button data-tab="history">🗂️<br>記録一覧</button><button data-tab="fHistory">🚩<br>F情報</button><button data-tab="backtest">🎯<br>検証</button><button data-tab="suijinAdmin" id="suijinAdminNav" class="hidden">👥<br>会員管理</button><button data-tab="backup">☁️<br>保存・設定</button></nav></header>
 <main>
@@ -1666,11 +1666,11 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
    <button type="button" class="suijin-menu-tile" data-home-action="dailyPurchase"><span class="suijin-menu-icon">◉</span><strong>本線予想</strong></button>
    <button type="button" class="suijin-menu-tile" data-home-action="targetSale"><span class="suijin-menu-icon">◎</span><strong>穴狙いレース</strong></button>
    <button type="button" class="suijin-menu-tile" data-home-action="todayTest"><span class="suijin-menu-icon">◇</span><strong>穴検証</strong></button>
-   <button type="button" class="suijin-menu-tile" data-home-action="entry"><span class="suijin-menu-icon">▤</span><strong>出走表</strong></button>
+   <button type="button" class="suijin-menu-tile" data-home-action="membershipPlans"><span class="suijin-menu-icon">♧</span><strong>会員プラン</strong></button>
    <button type="button" class="suijin-menu-tile premium-tile" data-home-action="backtest"><span class="suijin-premium-emblem" aria-hidden="true">♛</span><strong>特別会員限定</strong></button>
    <button type="button" class="suijin-menu-tile" data-home-action="backup"><span class="suijin-menu-icon">⚙</span><strong>設定</strong></button>
   </div>
-  <div class="suijin-home-panels">
+<div id="suijinMembershipPlans" class="hidden" aria-label="会員プラン・料金表"><button type="button" class="btn secondary" data-home-action="membershipPlansClose">‹ ダッシュボード</button><h2>SUIJIN WORKS</h2><p>MEMBERSHIP PLAN ｜ 会員プラン・料金表</p><article class="suijin-plan-card" style="--plan-color:#A1A1AA"><small>FREE MEMBER</small><h3>フリー会員</h3><div class="suijin-plan-price">¥0<small> / 月</small></div><div class="suijin-plan-row"><span>本線予想（1R）</span><strong>300pt</strong></div><div class="suijin-plan-row"><span>本線全レース一括</span><strong>4,500pt</strong></div><div class="suijin-plan-row"><span>穴予想（1R）</span><strong>500pt</strong></div><div class="suijin-plan-row"><span>機力分析</span><strong>利用不可</strong></div></article><article class="suijin-plan-card" style="--plan-color:#35D9F5"><small>STANDARD MEMBER</small><h3>スタンダード会員</h3><div class="suijin-plan-price">¥1,480<small> / 月</small></div><div class="suijin-plan-row"><span>本線予想（1R）</span><strong>100pt</strong></div><div class="suijin-plan-row"><span>本線全レース一括</span><strong>3,000pt</strong></div><div class="suijin-plan-row"><span>穴予想（1R）</span><strong>500pt</strong></div><div class="suijin-plan-row"><span>機力分析</span><strong>利用可能</strong></div></article><article class="suijin-plan-card" style="--plan-color:#FFD700"><small>GOLD MEMBER</small><h3>ゴールド会員</h3><div class="suijin-plan-price">¥9,800<small> / 月</small></div><div class="suijin-plan-row"><span>本線予想（1R）</span><strong>見放題</strong></div><div class="suijin-plan-row"><span>本線全レース一括</span><strong>見放題</strong></div><div class="suijin-plan-row"><span>穴予想（1R）</span><strong>500pt</strong></div><div class="suijin-plan-row"><span>機力分析</span><strong>利用可能</strong></div></article><article class="suijin-plan-card" style="--plan-color:#FF477E"><small>PREMIUM MEMBER</small><h3>プレミアム会員</h3><div class="suijin-plan-price">¥19,800<small> / 月</small></div><div class="suijin-plan-row"><span>本線予想（1R）</span><strong>見放題</strong></div><div class="suijin-plan-row"><span>本線全レース一括</span><strong>見放題</strong></div><div class="suijin-plan-row"><span>穴予想（1R）</span><strong>見放題</strong></div><div class="suijin-plan-row"><span>機力分析</span><strong>利用可能</strong></div></article><article class="suijin-plan-card" style="--plan-color:#BB72FF"><small>SPECIAL MEMBER</small><h3>特別会員</h3><p>管理者指定制・一般募集対象外</p><div class="suijin-plan-row"><span>本線予想（1R）</span><strong>100pt</strong></div><div class="suijin-plan-row"><span>本線全レース一括</span><strong>3,000pt</strong></div><div class="suijin-plan-row"><span>穴予想（1R）</span><strong>500pt</strong></div><div class="suijin-plan-row"><span>機力分析</span><strong>利用可能</strong></div><p>全国候補レース一覧・予想トレーニング・マイ予想・個人成績</p></article><p>1ポイント＝1円 ｜ 新規会員登録で1,000pt ｜ 有効期限180日</p><p>料金案内のみ。月額自動課金は準備中です。</p></div>  <div class="suijin-home-panels">
    <div class="suijin-home-panel suijin-top-hit-panel">
     <div class="suijin-home-panel-title">本日の高配当的中 TOP3</div>
     <div id="suijinTodayHighPayoutTop3"><p class="small muted">本日の的中結果を読み込んでいます…</p></div>
@@ -8694,6 +8694,14 @@ document.addEventListener('DOMContentLoaded',function(){
   const button=event.target.closest('[data-home-action]');
   if(!button)return;
   const action=button.getAttribute('data-home-action');
+  if(action==='membershipPlans'||action==='membershipPlansClose'){
+   const panel=document.getElementById('suijinMembershipPlans');
+   if(!panel)return;
+   panel.classList.toggle('hidden',action==='membershipPlansClose');
+   if(action==='membershipPlans')panel.scrollIntoView({behavior:'smooth',block:'start'});
+   else dashboard.scrollIntoView({behavior:'smooth',block:'start'});
+   return;
+  }
   if(action==='venues'){
    browser.classList.toggle('hidden');
    if(!browser.classList.contains('hidden'))browser.scrollIntoView({behavior:'smooth',block:'start'});
