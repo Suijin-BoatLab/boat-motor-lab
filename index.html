@@ -2833,18 +2833,9 @@ async function loadSuijinTodayHighPayoutTop3(){
   if(source==='logic')item.tags.add('ロジック');
  };
  try{
-  const [mainResult,patternResult,logicResult]=await Promise.all([
-   cloudClient.from('race_prediction_trials').select('venue_code,venue_name,race_no,result_status,actual_order,actual_payout_combination,actual_payout_yen,hit_combinations,returned_yen,engine_version,bet_combinations').eq('user_id',cloudUser.id).eq('race_date',date).limit(500),
-   cloudClient.from('race_pattern_trials').select('venue_code,race_no,result_status,actual_order,actual_payout_combination,actual_payout_yen,hit_combinations,returned_yen').eq('pattern_type','45_attack').eq('user_id',cloudUser.id).eq('race_date',date).limit(500),
-   cloudClient.from('prediction_method_trials').select('venue_code,race_no,result_status,actual_order,actual_payout_combination,actual_payout_yen,hit_combinations,returned_yen,method_category').neq('method_key','logic_inner_123').neq('method_key','pattern_3course_late_avg_fast_actual').eq('user_id',cloudUser.id).eq('race_date',date).limit(500)
-  ]);
-  if(mainResult.error)throw mainResult.error;
-  if(patternResult.error)throw patternResult.error;
-  if(logicResult.error)throw logicResult.error;
-  (mainResult.data||[]).forEach(row=>add(row,'main'));
-  (patternResult.data||[]).forEach(row=>add(row,'pattern'));
-  (logicResult.data||[]).forEach(row=>add(row,row.method_category==='pattern'?'pattern':'logic'));
-  const top=[...records.values()].sort((a,b)=>b.amount-a.amount).slice(0,3);
+  const {data,error}=await cloudClient.rpc('suijin_common_top_hits',{p_date:date});
+  if(error)throw error;
+  const top=(Array.isArray(data)?data:[]).map(x=>({...x,tags:new Set(x.tags||[])}));
   if(!top.length){box.innerHTML='<p class="small muted">本日の的中結果はまだありません。結果確定後に自動表示します。</p>';return;}
   box.innerHTML='<div class="suijin-top-hit-list">'+top.map((x,i)=>'<article class="suijin-top-hit-row"><div class="suijin-top-hit-rank">'+['🥇','🥈','🥉'][i]+'</div><div class="suijin-top-hit-info"><div class="suijin-top-hit-title"><strong>'+escapeHtml(x.venue_name)+' '+Number(x.race_no)+'R</strong><span>'+escapeHtml(x.combo.split('').join('-'))+'</span></div><div class="suijin-top-hit-tags">'+[...x.tags].map(tag=>'<span>'+tag+'</span>').join('')+'</div></div><b class="suijin-top-hit-amount">'+x.amount.toLocaleString('ja-JP')+'円</b></article>').join('')+'</div>';
  }catch(e){
