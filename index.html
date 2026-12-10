@@ -3790,9 +3790,9 @@ async function extractPredictionMethodTrials(dateOverride=null){
  try{
   const {data:source,error}=await cloudClient.from('race_prediction_trials')
    .select('race_date,venue_code,venue_name,race_no,forecast_snapshot,input_snapshot,boat_rankings,bet_combinations,unit_stake_yen,result_status')
-   .eq('user_id',cloudUser.id).eq('race_date',date).neq('result_status','cancelled').limit(500);
+   .eq('user_id',cloudUser.id).eq('race_date',date).in('engine_version',['standard_v1','standard_pre_exhibition_v1']).neq('result_status','cancelled').limit(500);
   if(error)throw error;
-  const races=source||[];
+  const races=[...new Map((source||[]).map(r=>[`${r.venue_code}|${r.race_no}`,r])).values()];
   const names=[...new Set(races.flatMap(r=>{
    const snap=r.forecast_snapshot||{},input=r.input_snapshot||{};
    const boats=Array.isArray(snap.boats)?snap.boats:Array.isArray(input.boat_score_snapshots)?input.boat_score_snapshots:Array.isArray(r.boat_rankings)?r.boat_rankings:[];
