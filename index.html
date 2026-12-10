@@ -8699,6 +8699,17 @@ document.addEventListener('DOMContentLoaded',function(){
    if(!browser.classList.contains('hidden'))browser.scrollIntoView({behavior:'smooth',block:'start'});
    return;
   }
+  if(action==='backtest'&&button.classList.contains('premium-tile')){
+   if(!suijinSpecialPreviewAllowed()){alert('特別会員専用の機能です。');return;}
+   if(!cloudUser||!cloudClient){alert('ログインしてください。');return;}
+   const uid=cloudUser.id;
+   cloudClient.rpc('suijin_training',{p_date:new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Tokyo'}),p_venue:1,p_race:1,p_action:'access',p_bets:[],p_target:null}).then(({data,error})=>{
+    if(cloudUser?.id!==uid||!suijinSpecialPreviewAllowed())return;
+    if(error||(!data?.admin&&!data?.special)){alert('特別会員専用の機能です。');return;}
+    window.showTab('backtest');
+   }).catch(()=>alert('会員権限を確認できません。'));
+   return;
+  }
   if(typeof window.showTab==='function')window.showTab(action);
  });
 });
