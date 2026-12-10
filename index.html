@@ -4323,7 +4323,7 @@ let specialStatsRequest=0;
 async function loadSpecialTrainingStats(){
  const seq=++specialStatsRequest, box=document.getElementById('specialStatsTables'), status=document.getElementById('specialStatsStatus'), date=document.getElementById('specialStatsDate');
  if(!box||!status||!date)return;
- box.replaceChildren();
+ box.replaceChildren();if(!suijinSpecialPreviewAllowed()){status.textContent='特別会員専用です。';return;}
  if(!date.value)date.value=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Tokyo'});
  if(!cloudUser||!cloudClient){status.textContent='ログイン後に集計できます。';return;}
  const uid=cloudUser.id;
@@ -4348,6 +4348,8 @@ document.getElementById('specialStatsDate').addEventListener('change',loadSpecia
 
 let suijinTestMode="admin",suijinTestOwner=null;
 function suijinEffectiveTestMode(){return cloudUser?.id===suijinTestOwner?suijinTestMode:"admin";}
+function suijinSpecialPreviewAllowed(){return ['admin','special'].includes(suijinEffectiveTestMode());}
+function suijinRefreshSpecialPreview(){const allowed=suijinSpecialPreviewAllowed();$('premiumTargetRacesPanel')?.classList.toggle('hidden',!allowed);document.querySelectorAll('[data-training-race]').forEach(b=>{b.classList.toggle('hidden',!allowed);if(!allowed){b.setAttribute('aria-expanded','false');const p=$('specialTrainingPanel-'+b.dataset.trainingRace);if(p){p.replaceChildren();p.classList.add('hidden');}}});if(!allowed){specialStatsRequest++;$('specialStatsTables')?.replaceChildren();$('targetsList')?.replaceChildren();}}
 let motorAnalysisNavigationSerial=0;
 async function checkMotorAnalysisAccess(){
  try{
@@ -5265,7 +5267,7 @@ setInterval(async()=>{if(document.visibilityState==='visible'&&$('homeDate').val
 async function renderTargetRaces(){
  const date=$('homeDate').value||$('predictionDate').value;
  $('targetsDateLabel').textContent=date;
- const box=$('targetsList'),status=$('targetsStatus');
+ const box=$('targetsList'),status=$('targetsStatus');if(!suijinSpecialPreviewAllowed()){box.replaceChildren();status.textContent='特別会員専用です。';return;}
  if(!homePayload?.programs?.stadiums){status.textContent='先に開催一覧で開催情報を更新してください。';box.innerHTML='';return;}
  if(!cloudClient){status.textContent='集計データベースに接続できません。通信状態を確認して「再読み込み」をお試しください。';box.innerHTML='';return;}
  const racePool=[];
@@ -5313,6 +5315,7 @@ async function renderTargetRaces(){
    p_target_date:date,
    p_registration_numbers:regList.slice(offset,offset+batchSize)
   });
+  if(!suijinSpecialPreviewAllowed())return;
   if(statsError){
    status.textContent='選手別決まり手率を取得できません：'+statsError.message+'。再読み込みしてもう一度お試しください。';
    box.innerHTML='';
@@ -5364,9 +5367,10 @@ function openRacePredictionWorkspace(date,venue,raceNo,returnTab='racecards'){pr
 
 async function renderSpecialTraining(date,venue,n,p,race){
  p.textContent='読み込み中…';
+ if(!suijinSpecialPreviewAllowed()){p.textContent='特別会員専用です。';return;}
  if(!cloudUser||!cloudClient){p.textContent='ログインしてください。';return;}
  const params={p_date:date,p_venue:Number(venueCodes[venue]),p_race:n};
- const rpc=async(action,bets=[],target=null)=>{const {data,error}=await cloudClient.rpc('suijin_training',{...params,p_action:action,p_bets:bets,p_target:target});if(error)throw error;return data;};
+ const rpc=async(action,bets=[],target=null)=>{if(!suijinSpecialPreviewAllowed())throw new Error('特別会員専用です。');if(suijinEffectiveTestMode()==='special'&&!['access','load','get','read'].includes(action))throw new Error('表示テスト中は実データを変更できません。');const {data,error}=await cloudClient.rpc('suijin_training',{...params,p_action:action,p_bets:bets,p_target:target});if(error)throw error;return data;};
  const el=(tag,txt,parent)=>{const x=document.createElement(tag);x.textContent=txt;if(parent)parent.append(x);return x;};
  const button=(txt,parent,fn)=>{const x=el('button',txt,parent);x.type='button';x.className='btn';x.onclick=fn;return x;};
  const fail=e=>{el('p','エラー：'+(e.message||e),p);};
@@ -7831,7 +7835,7 @@ async function renderVenueRaceCards(){
   if(section.dataset.loaded==='true')return;
   await renderRaceScoreRate({venue:homeVenue,date,entrants:scoreRateRacersByRace.get(n)||rs[String(n)]?.racers||{},race:rs[String(n)]||{},section,status,panel});section.dataset.loaded='true';
  });
- $('racecardList').querySelectorAll('[data-training-race]').forEach(b=>b.onclick=()=>{const n=Number(b.dataset.trainingRace),p=$('specialTrainingPanel-'+n);if(!p)return;const open=p.classList.contains('hidden');p.classList.toggle('hidden',!open);b.setAttribute('aria-expanded',String(open));if(open)renderSpecialTraining(date,venue,n,p,rs[String(n)]||{});});
+ suijinRefreshSpecialPreview();$('racecardList').querySelectorAll('[data-training-race]').forEach(b=>b.onclick=()=>{if(!suijinSpecialPreviewAllowed())return;const n=Number(b.dataset.trainingRace),p=$('specialTrainingPanel-'+n);if(!p)return;const open=p.classList.contains('hidden');p.classList.toggle('hidden',!open);b.setAttribute('aria-expanded',String(open));if(open)renderSpecialTraining(date,venue,n,p,rs[String(n)]||{});});
  $('racecardList').querySelectorAll('[data-prediction-build-race]').forEach(b=>b.onclick=async()=>{
   const card=b.closest('article[id^="racecard-"]');
   const cardRace=card?Number(card.id.replace('racecard-','')):NaN;
@@ -9428,7 +9432,7 @@ main .highlight,main .important{
    admin=!error&&!!data;nav.classList.toggle('hidden',!admin);
    if(!admin||suijinTestOwner!==cloudUser.id)suijinTestMode='admin';
    suijinTestOwner=admin?cloudUser.id:null;document.querySelector('nav button[data-tab="mainPrediction"]')?.classList.toggle('hidden',!admin||suijinTestMode!=='admin');modePanel?.classList.toggle('hidden',!admin);
-   if(modeSelect){modeSelect.value=suijinTestMode;modeSelect.onchange=()=>{if(!admin||cloudUser?.id!==suijinTestOwner)return;suijinTestMode=modeSelect.value;dailyPreviewPurchased=false;targetPreviewPurchases.clear();document.querySelector('nav button[data-tab="mainPrediction"]')?.classList.toggle('hidden',suijinTestMode!=='admin');nav.classList.toggle('hidden',suijinTestMode!=='admin');};}
+   if(modeSelect){modeSelect.value=suijinTestMode;modeSelect.onchange=()=>{if(!admin||cloudUser?.id!==suijinTestOwner)return;suijinTestMode=modeSelect.value;dailyPreviewPurchased=false;targetPreviewPurchases.clear();suijinRefreshSpecialPreview();document.querySelector('nav button[data-tab="mainPrediction"]')?.classList.toggle('hidden',suijinTestMode!=='admin');nav.classList.toggle('hidden',suijinTestMode!=='admin');};}
    const uid=cloudUser.id; const [member,special]=await Promise.all([cloudClient.from('suijin_members').select('status,monthly_subscription_status,subscription_plan').eq('user_id',uid).maybeSingle(),cloudClient.from('suijin_special_members').select('user_id').eq('user_id',uid).maybeSingle()]); if(cloudUser?.id!==uid)return; if(!member.error&&!special.error){const m=member.data;const tier=admin?'admin':special.data?'special':m?.monthly_subscription_status==='active'?m.subscription_plan:'free';const info=({admin:['管理者','全権限','#39FF88'],special:['特別会員','管理者指定','#BB72FF'],free:['フリー会員','無料','#A1A1AA'],standard:['スタンダード会員','月額 1,480円','#35D9F5'],gold:['ゴールド会員','月額 9,800円｜本線見放題','#FFD700'],premium:['プレミアム会員','月額 19,800円｜本線・穴予想見放題','#FF477E']})[tier];if(info){const panel=$id('suijinCurrentMembership');panel.hidden=false;panel.style.borderColor=info[2];$id('suijinCurrentMembershipName').textContent=info[0];$id('suijinCurrentMembershipName').style.color=info[2];$id('suijinCurrentMembershipPrice').textContent=info[1]+(m?.status==='suspended'?'｜利用停止中':'');}} if(admin)loadMembers();
    loadWallet();
   }catch(_){admin=false;suijinTestOwner=null;suijinTestMode='admin';modePanel?.classList.add('hidden');nav.classList.add('hidden')}
