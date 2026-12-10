@@ -2820,13 +2820,15 @@ async function loadSuijinTodayHighPayoutTop3(){
   if(row.result_status!=='checked'||!Array.isArray(row.hit_combinations)||!row.hit_combinations.length)return;
   const combo=norm(row.actual_payout_combination||row.actual_order);
   if(combo.length!==3)return;
+  if(!row.hit_combinations.some(b=>norm(b)===combo))return;
+  if(source==='main'&&(!Array.isArray(row.bet_combinations)||!row.bet_combinations.some(b=>norm(b)===combo)))return;
   const amount=Number(row.actual_payout_yen||0)||Number(row.returned_yen||0);
   if(!(amount>0))return;
   const key=String(row.venue_code)+'|'+String(row.race_no)+'|'+combo;
   if(!records.has(key))records.set(key,{venue_code:row.venue_code,venue_name:row.venue_name||venueName(row.venue_code),race_no:row.race_no,combo,amount,tags:new Set()});
   const item=records.get(key);
   item.amount=Math.max(item.amount,amount);
-  if(source==='main')item.tags.add('本線予想');
+  if(source==='main')item.tags.add(row.engine_version==='standard_post_exhibition_v1'?'本線・展示後':'本線・初回');
   if(source==='pattern')item.tags.add('パターン');
   if(source==='logic')item.tags.add('ロジック');
  };
