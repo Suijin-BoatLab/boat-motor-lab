@@ -1,0 +1,17 @@
+create function private.suijin_common_top_hits(p_date date) returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare a uuid; u uuid:=auth.uid(); r jsonb;
+begin
+if u is null or not (exists(select 1 from public.suijin_admins where user_id=u) or exists(select 1 from public.suijin_members where user_id=u and status='active')) then raise exception 'access denied' using errcode='42501'; end if;
+select user_id into a from public.suijin_admins order by created_at,user_id limit 1;
+with hits as (
+select venue_code,venue_name,race_no,regexp_replace(coalesce(actual_payout_combination,actual_order),'[^1-6]','','g') combo,coalesce(nullif(actual_payout_yen,0),returned_yen) amount,case when engine_version='standard_post_exhibition_v1' then '本線・展示後' else '本線・初回' end tag from public.race_prediction_trials t where user_id=a and race_date=p_date and result_status='checked' and engine_version in ('standard_v1','standard_pre_exhibition_v1','standard_post_exhibition_v1') and exists(select 1 from unnest(hit_combinations) h where regexp_replace(h,'[^1-6]','','g')=regexp_replace(coalesce(t.actual_payout_combination,t.actual_order),'[^1-6]','','g')) and exists(select 1 from unnest(bet_combinations) b where regexp_replace(b,'[^1-6]','','g')=regexp_replace(coalesce(t.actual_payout_combination,t.actual_order),'[^1-6]','','g'))
+union all select venue_code,venue_name,race_no,regexp_replace(coalesce(actual_payout_combination,actual_order),'[^1-6]','','g'),coalesce(nullif(actual_payout_yen,0),returned_yen),'パターン' from public.race_pattern_trials t where user_id=a and race_date=p_date and result_status='checked' and pattern_type='45_attack' and exists(select 1 from unnest(hit_combinations) h where regexp_replace(h,'[^1-6]','','g')=regexp_replace(coalesce(t.actual_payout_combination,t.actual_order),'[^1-6]','','g'))
+union all select venue_code,venue_name,race_no,regexp_replace(coalesce(actual_payout_combination,actual_order),'[^1-6]','','g'),coalesce(nullif(actual_payout_yen,0),returned_yen),case when method_category='pattern' then 'パターン' else 'ロジック' end from public.prediction_method_trials t where user_id=a and race_date=p_date and result_status='checked' and method_key not in ('logic_inner_123','pattern_3course_late_avg_fast_actual') and exists(select 1 from unnest(hit_combinations) h where regexp_replace(h,'[^1-6]','','g')=regexp_replace(coalesce(t.actual_payout_combination,t.actual_order),'[^1-6]','','g'))
+), top as (select venue_code,max(venue_name) venue_name,race_no,combo,max(amount) amount,array_agg(distinct tag order by tag) tags from hits where length(combo)=3 and amount>0 group by venue_code,race_no,combo order by max(amount) desc,venue_code,race_no,combo limit 3)
+select coalesce(jsonb_agg(to_jsonb(top) order by amount desc,venue_code,race_no,combo),'[]'::jsonb) into r from top;
+return r; end $$;
+revoke all on function private.suijin_common_top_hits(date) from public,anon,authenticated;
+grant execute on function private.suijin_common_top_hits(date) to authenticated;
+create function public.suijin_common_top_hits(p_date date) returns jsonb language sql stable security invoker set search_path='' as $$ select private.suijin_common_top_hits(p_date) $$;
+revoke all on function public.suijin_common_top_hits(date) from public,anon,authenticated;
+grant execute on function public.suijin_common_top_hits(date) to authenticated;
