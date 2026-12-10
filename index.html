@@ -1829,7 +1829,7 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
  <div class="notice">出典：<a href="https://www.kyoteibiyori.com/" target="_blank" rel="noopener">ボートレース日和</a>。コメントに記載された表現を原文のまま保存し、独自の勝負がけ判定や予想評価は行いません。</div>
 </section>
 
-<section id="targetSale" class="hidden"><div class="panel"><h2>穴狙いレース</h2><p class="small muted">ロジック・パターンの抽出レース｜1レース 500pt</p><button class="btn" type="button" onclick="renderTargetSale()">更新</button><p id="targetSaleStatus" role="status"></p><div id="targetSaleRows"></div><button class="btn" type="button" onclick="showTab('home')">戻る</button></div></section>
+<section id="targetSale" class="hidden"><div class="panel"><h2>穴狙いレース</h2><p class="small muted">ロジック・パターンの抽出レース｜1レース 500pt（プレミアム・管理者は見放題）</p><button class="btn" type="button" onclick="renderTargetSale()">更新</button><p id="targetSaleStatus" role="status"></p><div id="targetSaleRows"></div><button class="btn" type="button" onclick="showTab('home')">戻る</button></div></section>
 <section id="prediction" class="hidden">
  <div class="notice">率は対象日の前日までの過去6か月間を対象に、選手本人の実際の進入コース別に算出しています。対象日当日の結果は含みません。抽出時は枠なりを前提とし、直前情報の展示進入6艇分が揃い、1〜6コースの有効な組み合わせで枠なり以外と確認できたレースは除外します。展示進入は本番進入と異なる場合があります。展示進入未取得のレースは枠なり未確認として暫定判定します。履歴がない選手・コースは判定対象外です。表示率の横に分子／出走数を表示します。</div>
  <div class="panel" id="predictionMethodTrialCumulativePanel">
@@ -2125,7 +2125,7 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
  </div>
 </section>
 <section id="memberOnly" class="hidden">
- <div class="panel" id="suijinWalletPanel"><h2>💎 保有ポイント</h2><div id="suijinWalletBalance" class="metric">ログイン後に表示されます</div><p class="small muted" id="suijinWalletStatus">ポイント残高を確認しています。</p><div id="suijinWalletExpiry" style="min-width:0;overflow-wrap:anywhere"></div></div>
+ <div class="panel" id="suijinCurrentMembership" hidden><h2>会員プラン</h2><strong id="suijinCurrentMembershipName"></strong><p id="suijinCurrentMembershipPrice" class="small"></p></div><div class="panel" id="suijinWalletPanel"><h2>💎 保有ポイント</h2><div id="suijinWalletBalance" class="metric">ログイン後に表示されます</div><p class="small muted" id="suijinWalletStatus">ポイント残高を確認しています。</p><div id="suijinWalletExpiry" style="min-width:0;overflow-wrap:anywhere"></div></div>
 </section>
 <section id="suijinAdmin" class="hidden">
  <h1>👥 酔神 会員管理</h1><div class="panel" id="contactAdminPanel"><h2>お問い合わせ管理 <span id="contactNewCount" style="color:#ff6262"></span></h2><div class="actions"><button class="btn secondary" id="contactAdminLoad" type="button">問い合わせを読み込む</button><select id="contactFilter"><option value="">全対応状況</option><option value="new">未対応</option><option value="in_progress">対応中</option><option value="closed">対応済み</option></select><select id="contactCategoryFilter"><option value="">全種別</option><option value="general">その他</option><option value="account">会員</option><option value="payment">決済</option><option value="refund">返還</option><option value="disclosure">開示請求</option><option value="privacy">個人情報</option><option value="bug">不具合</option></select></div><p id="contactAdminStatus" class="small" role="status"></p><div id="contactAdminList"></div></div>
@@ -2165,10 +2165,10 @@ main .scorebar i{background:linear-gradient(90deg,#087eaa,#35e7ff)!important}
     <h2>☁ クラウド保存・アカウント</h2>
     <p class="small muted">メールのログインリンクで本人確認します。ログイン後、レース記録をクラウドに保存し、別の端末でも読み込めます。</p>
     <div id="cloudSignedOut">
-      <p class="small"><strong>無料会員登録・ログイン</strong><br>どなたでも無料で登録できます。新規登録が完了すると1,000ポイントを自動付与します。</p>
+      <p class="small"><strong>フリー会員登録・ログイン</strong><br>どなたでも無料で登録できます。新規登録が完了すると1,000ポイントを自動付与します。</p>
       <div class="field"><label for="cloudEmail">メールアドレス</label><input id="cloudEmail" type="email" autocomplete="email" placeholder="メールアドレスを入力"></div>
       <label class="small" style="display:flex;align-items:flex-start;gap:9px;margin:12px 0"><input id="cloudSignupConsent" type="checkbox" style="width:auto;margin-top:3px"><span><a href="./legal.html#terms" target="_blank" rel="noopener">利用規約</a>および<a href="./legal.html#privacy" target="_blank" rel="noopener">プライバシーポリシー</a>を確認し、同意します。</span></label>
-      <div class="actions"><button class="btn primary" id="cloudLogin">無料会員登録・ログイン</button></div>
+      <div class="actions"><button class="btn primary" id="cloudLogin">フリー会員登録・ログイン</button></div>
       <p class="small muted">登録済みの方も同じボタンからログインできます。</p>
     </div>
     <div id="cloudSignedIn" class="hidden">
@@ -4386,7 +4386,7 @@ async function renderDailyPurchase(selectedDate){
  const entries=await rpc('suijin_daily_history',{});if(!valid())return;
  for(const entry of [{race_date:today},...(entries||[]).filter(x=>x.race_date!==today)]){const b=document.createElement('button');b.type='button';b.textContent=entry.race_date+(entry.points_paid!=null?' ／ '+entry.points_paid+'pt':'');b.onclick=()=>renderDailyPurchase(entry.race_date);history.append(b);}
  if(preview){status.textContent=dailyPreviewPurchased?'購入済み表示のテスト':'未購入表示のテスト';button.textContent=dailyPreviewPurchased?'未購入表示に戻す':'購入済み表示をテスト';button.disabled=false;button.onclick=()=>{dailyPreviewPurchased=!dailyPreviewPurchased;renderDailyPurchase(date);};if(dailyPreviewPurchased)await display();return;}
- if(data.purchased){status.textContent=data.admin_preview?'管理者閲覧':'購入済み';button.textContent='予想を更新';button.disabled=false;button.onclick=()=>renderDailyPurchase(date);await display();return;}
+ if(data.purchased){status.textContent=data.admin_preview?'管理者閲覧':Number(data.price_points)===0?'見放題対象':'購入済み';button.textContent='予想を更新';button.disabled=false;button.onclick=()=>renderDailyPurchase(date);await display();return;}
  button.textContent='本日の全レース予想を購入する';status.textContent=data.payment_enabled?'未購入':'決済は安全確認中のため停止しています。';
  if(data.payment_enabled&&date===today&&Number(data.balance)>=Number(price)){button.disabled=false;button.onclick=async()=>{if(!valid()||!confirm(price+'ptで購入しますか？'))return;button.disabled=true;try{await rpc('suijin_daily_purchase',{p_date:date,p_confirm:true});}catch(e){if(valid())alert('購入できませんでした。');}if(valid())renderDailyPurchase(date);};}
  }catch(e){if(valid()){results.replaceChildren();status.textContent='取得できません。再度お試しください。';}}
@@ -4422,7 +4422,7 @@ function showTab(tab){
   const current=document.querySelector('main section:not(.hidden)');
   if(!current||current.id==='analysis')showTabUnchecked('home');
   else document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===(current.id==='racecards'?'home':current.id)));
-  alert('機力分析は管理者・月額会員・特別会員専用です。ログインまたは会員状況をご確認ください。');
+  alert('機力分析は管理者・スタンダード・ゴールド・プレミアム・特別会員専用です。ログインまたは会員状況をご確認ください。');
  });
 }
 function showTabUnchecked(tab){if(tab==='targets')tab='prediction';document.querySelectorAll('main section').forEach(s=>s.classList.toggle('hidden',s.id!==tab));const navTab=(tab==='racecards'?'home':tab==='racePredictionWorkspace'?'prediction':tab);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===navTab));const nav=document.querySelector('header nav'),activeNav=nav?.querySelector('button[data-tab="'+navTab+'"]');if(nav&&activeNav){const targetLeft=Math.max(0,activeNav.offsetLeft-(nav.clientWidth-activeNav.offsetWidth)/2);nav.scrollTo({left:targetLeft,behavior:'smooth'});}if(tab==='history'){renderHistory();loadAutoPredictionHistory();}if(tab==='fHistory')renderFHistory();if(tab==='shobugake')renderShobugake();if(tab==='backtest'){loadSpecialTrainingStats();loadBacktestRuns();if(typeof renderTargetRaces==='function')renderTargetRaces();}if(tab==='shadowCompare'){loadCombinedOddsReview();loadShadowComparison();const dailyDate=$('dailyVenueRecoveryDate');if(dailyDate&&!dailyDate.value)dailyDate.value=localDate();loadDailyVenueRecovery();}if(tab==='todayTest'){loadRacePatternTrials();}if(tab==='mainPrediction'){loadMainPredictionCumulative();loadAutoPredictionQueue();loadMainPredictionRaceCards();}if(tab==='backup')loadRacerMaster();if(tab==='prediction'){renderTargetRaces();if($('methodTrialDate')&&!$('methodTrialDate').value)$('methodTrialDate').value=$('homeDate')?.value||localDate();loadPredictionMethodTrials();}if(tab==='analysis'){renderAnalysis();loadHistoricalMotorHistory();}if(tab==='backup'){$('backupCount').textContent=races.length+'レース';updateBackupStatus();const notice=$('storageRecoveryNotice');if(notice)notice.classList.toggle('hidden',!startupStorageIssue);}saveAppViewState({tab,venue:homeVenue,race:homeRace,date:$('homeDate')?.value||localDate()});window.scrollTo(0,0)}
@@ -5229,7 +5229,7 @@ $('historyPrev').onclick=()=>{if(historicalMotorPage>0){historicalMotorPage--;re
 $('historyNext').onclick=()=>{if((historicalMotorPage+1)*HISTORY_PAGE_SIZE<historicalMotorRows.length){historicalMotorPage++;renderHistoricalMotorPage()}};
 
 async function runAnalysisForSelectedRace(){
- if(!predictionTrialCapture && !(await checkMotorAnalysisAccess())){alert('機力分析は管理者・月額会員・特別会員専用です。');showTab('home');return;}
+ if(!predictionTrialCapture && !(await checkMotorAnalysisAccess())){alert('機力分析は管理者・スタンダード・ゴールド・プレミアム・特別会員専用です。');showTab('home');return;}
  const btn=$('runAnalysisRace'),status=$('analysisRaceStatus'),result=$('analysisRaceResult'),title=$('analysisRaceTitle');
  const date=$('analysisRaceDate').value,venue=$('analysisRaceVenue').value,raceNo=Number($('analysisRaceNo').value),code=venueCodes[venue];
  if(!date){status.textContent='開催日を選択してください。';return}
@@ -5436,7 +5436,7 @@ async function renderRacePredictionPurchasePanel({date,venue,raceNo,panel}){
    return;
   }
   if(!access.purchased){
-   const price=Number(access.price_points||300),balance=Number(access.balance||0);
+   const price=Number(access.price_points??300),balance=Number(access.balance||0);
    const insufficient=!!access.insufficient_points||balance<price;
    panel.innerHTML='<section style="padding:14px;border:1px solid #b88b35;border-radius:11px;background:linear-gradient(145deg,rgba(40,34,22,.92),rgba(12,25,34,.96));color:#f4f6fa">'+
     '<h3 style="margin:0;color:#ffe7a0">'+escapeHtml(venue)+' '+Number(raceNo)+'R｜本線予想</h3>'+
@@ -5490,7 +5490,7 @@ async function renderRacePredictionPurchasePanel({date,venue,raceNo,panel}){
   const investment=Number(x.investment_yen??bets.length*Number(x.unit_stake_yen||100));
   return '<section style="padding:12px;border:1px solid #b88b35;border-radius:11px;background:linear-gradient(145deg,rgba(40,34,22,.92),rgba(12,25,34,.96));color:#f4f6fa">'+
    '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><h3 style="margin:0;color:#ffe7a0">'+esc(x.venue_name||venue)+' '+raceNo+'R｜'+label+'</h3><span class="small" style="font-weight:850;color:'+(x.result_status==='checked'?'#86efac':'#bae6fd')+'">'+status+'</span></div>'+
-   '<p class="small muted" style="margin:6px 0">'+(access.admin_preview?'管理者プレビュー｜無料':'購入済み｜'+Number(access.price_points||300).toLocaleString('ja-JP')+' pt')+' ／ '+(x.engine_version==='standard_post_exhibition_v1'?'展示後再評価':'本線予想')+'</p>'+
+   '<p class="small muted" style="margin:6px 0">'+(access.admin_preview?'管理者プレビュー｜無料':Number(access.price_points)===0?'見放題対象｜0 pt':'購入済み｜'+Number(access.price_points??300).toLocaleString('ja-JP')+' pt')+' ／ '+(x.engine_version==='standard_post_exhibition_v1'?'展示後再評価':'本線予想')+'</p>'+
    (scoreHtml?'<h4 style="margin:10px 0 5px;color:#67e8f9">6艇評価</h4>'+scoreHtml:'')+
    '<h4 style="margin:12px 0 5px;color:#67e8f9">本線予想の買い目（'+bets.length+'点）</h4><div style="line-height:2">'+betHtml+'</div>'+
    '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:12px;font-size:12px"><div><span class="muted">購入点数</span><br><b>'+bets.length+'点</b></div><div><span class="muted">投資金額</span><br><b>'+investment.toLocaleString('ja-JP')+'円</b></div><div><span class="muted">払戻金額</span><br><b>'+Number(x.returned_yen||0).toLocaleString('ja-JP')+'円</b></div></div>'+
@@ -9422,14 +9422,14 @@ main .highlight,main .important{
  window.suijinRefreshAccess=async function(){
   const nav=$id('suijinAdminNav'); if(!nav)return;
   const modePanel=$id('suijinModePanel'),modeSelect=$id('suijinModeSelect');
-  if(!cloudClient||!cloudUser){admin=false;suijinTestOwner=null;suijinTestMode='admin';modePanel?.classList.add('hidden');nav.classList.add('hidden');return}
+  $id('suijinCurrentMembership').hidden=true; if(!cloudClient||!cloudUser){admin=false;suijinTestOwner=null;suijinTestMode='admin';modePanel?.classList.add('hidden');nav.classList.add('hidden');return}
   try{
    const {data,error}=await cloudClient.from('suijin_admins').select('user_id').eq('user_id',cloudUser.id).maybeSingle();
    admin=!error&&!!data;nav.classList.toggle('hidden',!admin);
    if(!admin||suijinTestOwner!==cloudUser.id)suijinTestMode='admin';
    suijinTestOwner=admin?cloudUser.id:null;document.querySelector('nav button[data-tab="mainPrediction"]')?.classList.toggle('hidden',!admin||suijinTestMode!=='admin');modePanel?.classList.toggle('hidden',!admin);
    if(modeSelect){modeSelect.value=suijinTestMode;modeSelect.onchange=()=>{if(!admin||cloudUser?.id!==suijinTestOwner)return;suijinTestMode=modeSelect.value;document.querySelector('nav button[data-tab="mainPrediction"]')?.classList.toggle('hidden',suijinTestMode!=='admin');nav.classList.toggle('hidden',suijinTestMode!=='admin');};}
-   if(admin)loadMembers();
+   const uid=cloudUser.id; const [member,special]=await Promise.all([cloudClient.from('suijin_members').select('status,monthly_subscription_status,subscription_plan').eq('user_id',uid).maybeSingle(),cloudClient.from('suijin_special_members').select('user_id').eq('user_id',uid).maybeSingle()]); if(cloudUser?.id!==uid)return; if(!member.error&&!special.error){const m=member.data;const tier=admin?'admin':special.data?'special':m?.monthly_subscription_status==='active'?m.subscription_plan:'free';const info=({admin:['管理者','全権限','#39FF88'],special:['特別会員','管理者指定','#BB72FF'],free:['フリー会員','無料','#A1A1AA'],standard:['スタンダード会員','月額 1,480円','#35D9F5'],gold:['ゴールド会員','月額 9,800円｜本線見放題','#FFD700'],premium:['プレミアム会員','月額 19,800円｜本線・穴予想見放題','#FF477E']})[tier];if(info){const panel=$id('suijinCurrentMembership');panel.hidden=false;panel.style.borderColor=info[2];$id('suijinCurrentMembershipName').textContent=info[0];$id('suijinCurrentMembershipName').style.color=info[2];$id('suijinCurrentMembershipPrice').textContent=info[1]+(m?.status==='suspended'?'｜利用停止中':'');}} if(admin)loadMembers();
    loadWallet();
   }catch(_){admin=false;suijinTestOwner=null;suijinTestMode='admin';modePanel?.classList.add('hidden');nav.classList.add('hidden')}
  };
