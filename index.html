@@ -2811,6 +2811,12 @@ function normalizeRaceDate(value){
  return match?match[1]:'';
 }
 
+const dashboardPending=new Map();
+function dashboardFetch(key,fn){if(dashboardPending.has(key))return dashboardPending.get(key);const p=Promise.resolve().then(fn).finally(()=>dashboardPending.delete(key));dashboardPending.set(key,p);return p;}
+function dashboardCacheKey(kind,owner,date){return 'suijin.dashboard.v1:'+kind+':'+owner+':'+date;}
+function dashboardRead(kind,owner,date){try{const v=JSON.parse(sessionStorage.getItem(dashboardCacheKey(kind,owner,date))||'null');return v&&Array.isArray(v.rows)?v.rows:null;}catch{return null;}}
+function dashboardWrite(kind,owner,date,rows){try{sessionStorage.setItem(dashboardCacheKey(kind,owner,date),JSON.stringify({rows,at:Date.now()}));}catch{}}
+function refreshDashboardCards(){void loadSuijinTodayHighPayoutTop3();void loadSuijinUpcomingRaces();}
 async function loadSuijinTodayHighPayoutTop3(){
  const box=$('suijinTodayHighPayoutTop3');
  if(!box)return;
@@ -2818,58 +2824,23 @@ async function loadSuijinTodayHighPayoutTop3(){
  const date=localDate();
  const norm=v=>String(v??'').replace(/[^1-6]/g,'');
  const venueName=code=>Object.entries(venueCodes||{}).find(([name,value])=>Number(value)===Number(code))?.[0]||'競艇場'+code;
- const records=new Map();
- const add=(row,source)=>{
-  if(row.result_status!=='checked'||!Array.isArray(row.hit_combinations)||!row.hit_combinations.length)return;
-  const combo=norm(row.actual_payout_combination||row.actual_order);
-  if(combo.length!==3)return;
-  if(!row.hit_combinations.some(b=>norm(b)===combo))return;
-  if(source==='main'&&(!Array.isArray(row.bet_combinations)||!row.bet_combinations.some(b=>norm(b)===combo)))return;
-  const amount=Number(row.actual_payout_yen||0)||Number(row.returned_yen||0);
-  if(!(amount>0))return;
-  const key=String(row.venue_code)+'|'+String(row.race_no)+'|'+combo;
-  if(!records.has(key))records.set(key,{venue_code:row.venue_code,venue_name:row.venue_name||venueName(row.venue_code),race_no:row.race_no,combo,amount,tags:new Set()});
-  const item=records.get(key);
-  item.amount=Math.max(item.amount,amount);
-  if(source==='main')item.tags.add(row.engine_version==='standard_post_exhibition_v1'?'本線・展示後':'本線・初回');
-  if(source==='pattern')item.tags.add('パターン');
-  if(source==='logic')item.tags.add('ロジック');
- };
- try{
-  const {data,error}=await cloudClient.rpc('suijin_common_top_hits',{p_date:date});
-  if(error)throw error;
-  const top=(Array.isArray(data)?data:[]).map(x=>({...x,tags:new Set(x.tags||[])}));
+ const owner=cloudUser.id;
+ const render=rows=>{const top=rows.map(x=>({...x,tags:new Set(x.tags||[])}));
   if(!top.length){box.innerHTML='<p class="small muted">本日の的中結果はまだありません。結果確定後に自動表示します。</p>';return;}
   box.innerHTML='<div class="suijin-top-hit-list">'+top.map((x,i)=>'<article class="suijin-top-hit-row"><div class="suijin-top-hit-rank">'+['🥇','🥈','🥉'][i]+'</div><div class="suijin-top-hit-info"><div class="suijin-top-hit-title"><strong>'+escapeHtml(x.venue_name)+' '+Number(x.race_no)+'R</strong><span>'+escapeHtml(x.combo.split('').join('-'))+'</span></div><div class="suijin-top-hit-tags">'+[...x.tags].map(tag=>'<span>'+tag+'</span>').join('')+'</div></div><b class="suijin-top-hit-amount">'+x.amount.toLocaleString('ja-JP')+'円</b></article>').join('')+'</div>';
- }catch(e){
-  console.warn('ダッシュボード高配当的中TOP3の取得に失敗:',e);
-  box.innerHTML='<p class="small muted">本日の的中ランキングを取得できませんでした。時間をおいて再読み込みしてください。</p>';
- }
-}
-
-async function loadSuijinUpcomingRaces(){
- const box=$('suijinUpcomingRaces');
- if(!box)return;
- if(!cloudClient||!cloudUser){box.innerHTML='<p class="small muted">ログインすると保存済み予想レースが表示されます。</p>';return;}
- const date=localDate(),now=new Date();
+ };
+ const cached=dashboardRead('top',owner,date);if(cached)render(cached);
  try{
-  const [trialResult,scheduleResponse]=await Promise.all([
-   cloudClient.from('race_prediction_trials').select('venue_code,venue_name,race_no,result_status').eq('user_id',cloudUser.id).eq('race_date',date).limit(500),
-   fetch('https://boatraceopenapi.github.io/api/v1/'+date.slice(0,4)+'/'+date.replaceAll('-','')+'.json',{cache:'no-store'})
-  ]);
-  if(trialResult.error)throw trialResult.error;
-  if(!scheduleResponse.ok)throw new Error('開催スケジュールを取得できません（HTTP '+scheduleResponse.status+'）');
-  const schedule=await scheduleResponse.json(),stadiums=schedule?.programs?.stadiums||{};
-  const unique=new Map();
-  for(const row of trialResult.data||[]){
-   if(row.result_status==='checked'||row.result_status==='cancelled')continue;
-   const venue=String(row.venue_code),raceNo=Number(row.race_no),race=stadiums[venue]?.races?.[String(raceNo)];
-   const cutoff=raceCutoffDate(race,date);
-   if(!cutoff||cutoff.getTime()<=now.getTime())continue;
-   const key=venue+'|'+raceNo;
-   if(!unique.has(key))unique.set(key,{venue_code:Number(venue),venue_name:row.venue_name||venues[Number(venue)-1]||'競艇場',race_no:raceNo,cutoff});
-  }
-  const upcoming=[...unique.values()].sort((a,b)=>a.cutoff-b.cutoff).slice(0,3);
+ const rows=await dashboardFetch('top:'+owner+':'+date,async()=>{const {data,error}=await cloudClient.rpc('suijin_common_top_hits',{p_date:date});if(error)throw error;return Array.isArray(data)?data:[];});
+ if(cloudUser?.id!==owner||localDate()!==date)return;
+ dashboardWrite('top',owner,date,rows);render(rows);
+ }catch(e){console.warn('ランキング取得失敗',e);if(!cached&&cloudUser?.id===owner)box.textContent='本日の的中ランキングを取得できませんでした。';}
+}
+async function loadSuijinUpcomingRaces(){
+ const box=$('suijinUpcomingRaces');if(!box)return;
+ if(!cloudClient||!cloudUser){box.textContent='ログインすると保存済み予想レースが表示されます。';return;}
+ const owner=cloudUser.id,date=localDate();
+ const render=rows=>{const now=new Date();const upcoming=rows.map(x=>({...x,cutoff:new Date(x.cutoff)})).filter(x=>x.cutoff>now).sort((a,b)=>a.cutoff-b.cutoff).slice(0,3);
   if(!upcoming.length){box.innerHTML='<p class="small muted">現在、締切前の保存済み狙い目レースはありません。</p>';return;}
   const esc=v=>escapeHtml(String(v??''));
   box.innerHTML='<div class="suijin-upcoming-list">'+upcoming.map(x=>{
@@ -2878,10 +2849,22 @@ async function loadSuijinUpcomingRaces(){
    const time=String(x.cutoff.getHours()).padStart(2,'0')+':'+String(x.cutoff.getMinutes()).padStart(2,'0');
    return '<article class="suijin-upcoming-row"><div class="suijin-upcoming-title"><strong>'+esc(x.venue_name)+' '+x.race_no+'R</strong><span>締切 '+time+'</span></div><b class="suijin-upcoming-countdown">'+countdown+'</b></article>';
   }).join('')+'</div>';
- }catch(e){
-  console.warn('締切の近いレースの取得に失敗:',e);
-  box.innerHTML='<p class="small muted">狙い目レースを取得できませんでした。時間をおいて再読み込みしてください。</p>';
- }
+ };
+ const cached=dashboardRead('upcoming',owner,date);if(cached)render(cached);
+ try{
+ const rows=await dashboardFetch('upcoming:'+owner+':'+date,async()=>{
+ const [trialResult,scheduleResult]=await Promise.all([
+ cloudClient.from('race_prediction_trials').select('venue_code,venue_name,race_no,result_status').eq('user_id',owner).eq('race_date',date).limit(500),
+ cloudClient.from('shared_odds_race_schedule').select('venue_code,race_no,deadline_at').eq('race_date',date).gt('deadline_at',new Date().toISOString()).limit(500)
+ ]);
+ if(trialResult.error)throw trialResult.error;
+ let deadlines=new Map((scheduleResult.data||[]).map(x=>[x.venue_code+'|'+x.race_no,x.deadline_at]));
+ if(scheduleResult.error||!deadlines.size){const res=await fetch('https://boatraceopenapi.github.io/api/v1/'+date.slice(0,4)+'/'+date.replaceAll('-','')+'.json',{cache:'no-store'});if(!res.ok)throw Error('schedule HTTP '+res.status);const payload=await res.json();for(const [v,stadium] of Object.entries(payload?.programs?.stadiums||{}))for(const [n,race] of Object.entries(stadium.races||{})){const cutoff=raceCutoffDate(race,date);if(cutoff)deadlines.set(v+'|'+n,cutoff.toISOString());}}
+ const unique=new Map();for(const row of trialResult.data||[]){if(['checked','cancelled'].includes(row.result_status))continue;const key=row.venue_code+'|'+row.race_no,cutoff=deadlines.get(key);if(!cutoff||new Date(cutoff)<=new Date())continue;unique.set(key,{venue_code:Number(row.venue_code),venue_name:row.venue_name||venues[Number(row.venue_code)-1]||'競艇場',race_no:Number(row.race_no),cutoff});}return [...unique.values()];
+ });
+ if(cloudUser?.id!==owner||localDate()!==date)return;
+ dashboardWrite('upcoming',owner,date,rows);render(rows);
+ }catch(e){console.warn('締切レース取得失敗',e);if(!cached&&cloudUser?.id===owner)box.textContent='狙い目レースを取得できませんでした。';}
 }
 
 async function loadMainPredictionCumulative(){
@@ -5843,11 +5826,11 @@ async function cloudInit(){
  const {data:{session},error}=await cloudClient.auth.getSession();
  if(error){cloudStatus('ログイン状態を確認できません：'+error.message);return}
  cloudUser=session?.user||null;cloudRenderAuth();
- if(cloudUser){void legalRefreshConsent();await cloudSync();await loadOriginalExhibitionVenueStatus();await loadSuijinTodayHighPayoutTop3();await loadSuijinUpcomingRaces();}
+ if(cloudUser){refreshDashboardCards();void legalRefreshConsent();void cloudSync();void loadOriginalExhibitionVenueStatus();}
  cloudClient.auth.onAuthStateChange((_event,sessionNow)=>{
   cloudUser=sessionNow?.user||null;cloudRenderAuth();if(oddsReviewOwner!==cloudUser?.id){++oddsReviewRequest;oddsReviewData=null;oddsReviewOwner=null;$('oddsReviewTable').replaceChildren();$('oddsReviewStatus').textContent='ログイン後に集計できます。';if(cloudUser&&!$('shadowCompare').classList.contains('hidden'))setTimeout(loadCombinedOddsReview,0);}if(document.getElementById('specialStatsTables')){document.getElementById('specialStatsTables').replaceChildren();if(!document.getElementById('backtest').classList.contains('hidden'))loadSpecialTrainingStats();}
-  if(cloudUser)setTimeout(()=>{void legalRefreshConsent();cloudSync();loadOriginalExhibitionVenueStatus();loadSuijinTodayHighPayoutTop3();if(!$('analysis').classList.contains('hidden'))loadHistoricalMotorHistory()},0);
-  else cloudStatus('ログアウトしました。端末内の記録と自動バックアップは残っています。');
+  if(cloudUser)setTimeout(()=>{void legalRefreshConsent();refreshDashboardCards();cloudSync();loadOriginalExhibitionVenueStatus();if(!$('analysis').classList.contains('hidden'))loadHistoricalMotorHistory()},0);
+  else {refreshDashboardCards();cloudStatus('ログアウトしました。端末内の記録と自動バックアップは残っています。');}
  });
 }
 async function importMotorHistorySixMonths(){
