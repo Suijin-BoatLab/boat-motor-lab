@@ -2939,8 +2939,9 @@ async function loadMainPredictionCumulative(){
   }
   const normalized=all.filter(x=>x.result_status!=='cancelled').map(x=>({...x,race_date:normalizeRaceDate(x.race_date)}));
   // 初回予想と展示後再評価は別集計。既存 standard_v1 は旧形式の初回記録として扱う。
-  const active=normalized.filter(x=>x.engine_version!=='standard_post_exhibition_v1');
-  const postActive=normalized.filter(x=>x.engine_version==='standard_post_exhibition_v1');
+  const uniqueStage=rows=>{const map=new Map();for(const row of rows){const key=[row.race_date,row.venue_code,row.race_no].join('|');const prev=map.get(key);if(!prev||(row.result_status==='checked'&&prev.result_status!=='checked')||(row.result_status===prev.result_status&&row.engine_version==='standard_pre_exhibition_v1'&&prev.engine_version==='standard_v1'))map.set(key,row);}return [...map.values()];};
+  const active=uniqueStage(normalized.filter(x=>x.engine_version!=='standard_post_exhibition_v1'));
+  const postActive=uniqueStage(normalized.filter(x=>x.engine_version==='standard_post_exhibition_v1'));
   const summarize=rows=>{
    const checked=rows.filter(x=>x.result_status==='checked');
    const hits=checked.filter(x=>Array.isArray(x.hit_combinations)&&x.hit_combinations.length>0);
@@ -3023,6 +3024,7 @@ async function loadMainPredictionRaceCards(){
   const {data,error}=await cloudClient.from('race_prediction_trials')
    .select('id,venue_code,venue_name,race_no,boat_rankings,input_snapshot,bet_combinations,investment_yen,unit_stake_yen,result_status,actual_order,actual_payout_combination,hit_combinations,returned_yen,engine_version,created_at,updated_at')
    .eq('user_id',cloudUser.id).eq('race_date',date)
+   .in('engine_version',['standard_v1','standard_pre_exhibition_v1'])
    .order('venue_code').order('race_no').limit(500);
   if(error)throw error;
   const rawRows=data||[];
