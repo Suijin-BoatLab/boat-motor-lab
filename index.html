@@ -4336,10 +4336,21 @@ async function loadShadowComparison(){
  if(from>to){status.textContent='開始日と終了日の順番を確認してください。';return}
  status.textContent='A・B4・B1の基本成績と拡張成績を照合しています…';
  try{
-  const {data:rows,error}=await cloudClient.from('suijin_shadow_prediction_trials').select('race_date,venue_code,venue_name,race_no,variant,bet_combinations,unit_stake_yen,investment_yen').eq('user_id',cloudUser.id).gte('race_date',from).lte('race_date',to).order('race_date').order('venue_code').order('race_no');
-  if(error)throw error;
-  const {data:payouts,error:payoutError}=await cloudClient.rpc('suijin_shared_race_results',{p_from:from,p_to:to}).select('race_date,venue_code,race_no,result_combination,payout_yen,result_status').gte('race_date',from).lte('race_date',to).eq('result_status','fetched');
-  if(payoutError)throw payoutError;
+  const owner=cloudUser.id;
+  const fetchPages=async(prediction)=>{
+   const out=[];
+   for(let offset=0;;offset+=500){
+    if(cloudUser?.id!==owner)throw new Error('ログイン状態が変更されました');
+    const q=prediction?cloudClient.from('suijin_shadow_prediction_trials').select('id,race_date,venue_code,venue_name,race_no,variant,bet_combinations,unit_stake_yen,investment_yen').eq('user_id',owner).gte('race_date',from).lte('race_date',to):cloudClient.rpc('suijin_shared_race_results',{p_from:from,p_to:to}).select('id,race_date,venue_code,race_no,result_combination,payout_yen,result_status').gte('race_date',from).lte('race_date',to).eq('result_status','fetched');
+    const {data,error}=await q.order('race_date').order('venue_code').order('race_no').order('id').range(offset,offset+499);
+    if(error)throw error;
+    out.push(...(data||[]));
+    if((data||[]).length<500)break;
+   }
+   return out;
+  };
+  const [rows,payouts]=await Promise.all([fetchPages(true),fetchPages(false)]);
+  if(cloudUser?.id!==owner||($('shadowFrom')?.value||'2026-12-05')!==from||($('shadowTo')?.value||'2026-12-07')!==to)return;
   const resultMap=new Map((payouts||[]).map(x=>[x.race_date+'|'+x.venue_code+'|'+x.race_no,x]));
   const venueNames={1:'桐生',2:'戸田',3:'江戸川',4:'平和島',5:'多摩川',6:'浜名湖',7:'蒲郡',8:'常滑',9:'津',10:'三国',11:'びわこ',12:'住之江',13:'尼崎',14:'鳴門',15:'丸亀',16:'児島',17:'宮島',18:'徳山',19:'下関',20:'若松',21:'芦屋',22:'福岡',23:'唐津',24:'大村'};
   const blank=()=>({races:0,checked:0,hits:0,bets:0,investment:0,returned:0});
