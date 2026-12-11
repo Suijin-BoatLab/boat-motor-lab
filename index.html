@@ -3298,15 +3298,26 @@ async function togglePostExhibitionInline(article,options={}){
   try{
    const endpoint=SUPABASE_URL+'/functions/v1/get-race-odds?date='+encodeURIComponent(compact)+'&venue='+encodeURIComponent(String(venueCode).padStart(2,'0'))+'&race='+encodeURIComponent(String(raceNo))+'&type=3t';
    let oddsPayload=null,raw=null,oddsSourceLabel='最新オッズ',livePayload=null;
+   let sharedOdds=null;
    if(cloudClient&&cloudUser){
+    try{
+     const {data,error}=await cloudClient.rpc('suijin_shared_race_odds',{p_date:date,p_venue:Number(venueCode),p_race:Number(raceNo)});
+     if(!error&&data?.odds&&data.status==='near_deadline_unconfirmed')sharedOdds=data;
+    }catch(error){console.warn('共通オッズ参照失敗:',error);}
+   }
+   const useSharedOdds=()=>{raw=sharedOdds.odds;oddsPayload={odds:{trifecta:raw}};oddsSourceLabel='共通・締切付近参考オッズ（最終未確認／信頼度：'+(sharedOdds.confidence==='high'?'高':'通常')+'）';};
+   if(sharedOdds?.confidence==='high')useSharedOdds();
+   if(!raw&&cloudClient&&cloudUser){
     // venue_codeの数値・文字列差で締切スナップショットを取りこぼさないよう、
     // 日付・ユーザー・レース番号・券種で取得後、場コードを正規化して照合する。
     const {data:snapshots,error:snapshotError}=await cloudClient.from('race_odds_snapshots').select('venue_code,payload,source,official_updated_at,is_closing_snapshot,captured_at').eq('user_id',cloudUser.id).eq('race_date',date).eq('race_no',raceNo).eq('odds_type','3t').order('is_closing_snapshot',{ascending:false}).order('captured_at',{ascending:false}).limit(100);
-    if(snapshotError)throw snapshotError;
+    if(snapshotError)console.warn('旧オッズ履歴参照失敗:',snapshotError);
     const normalizedVenue=String(venueCode).replace(/^0+/,'');
     const matchingSnapshots=(snapshots||[]).filter(row=>String(row.venue_code).replace(/^0+/,'')===normalizedVenue&&row?.payload?.odds?.trifecta);
     const saved=matchingSnapshots.find(row=>row.is_closing_snapshot)||matchingSnapshots[0];
-    if(saved){oddsPayload=saved.payload;raw=saved.payload.odds.trifecta;oddsSourceLabel=saved.is_closing_snapshot?'締切時保存オッズ':'保存済みオッズ（締切時データではありません）';}
+    if(saved?.is_closing_snapshot){oddsPayload=saved.payload;raw=saved.payload.odds.trifecta;oddsSourceLabel='締切時保存オッズ';}
+    else if(sharedOdds?.confidence==='normal')useSharedOdds();
+    else if(saved){oddsPayload=saved.payload;raw=saved.payload.odds.trifecta;oddsSourceLabel='保存済みオッズ（締切時データではありません）';}
    }
    // 払戻が確定していても、締切時スナップショットがなければ公式オッズ取得を必ず試す。
    // 従来は validPayouts.length があると公式取得をスキップしており、
