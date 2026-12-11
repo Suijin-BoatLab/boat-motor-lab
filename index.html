@@ -2355,7 +2355,7 @@ async function showRacerRaceCourseDetail(r,lane,course,venue){
   for(let i=0;i<raceKeys.length;i+=15){
    const chunk=raceKeys.slice(i,i+15);
    const filters=chunk.map(x=>'and(race_date.eq.'+x.race_date+',venue_code.eq.'+x.venue_code+',race_no.eq.'+x.race_no+')').join(',');
-   const {data:payoutRows,error:payoutError}=await cloudClient.from('race_payout_results').select('race_date,venue_code,race_no,result_combination,popularity,payout_yen,result_status,source_data,decision_method').eq('user_id',cloudUser.id).or(filters).limit(100);
+   const {data:payoutRows,error:payoutError}=await cloudClient.rpc('suijin_shared_race_results',{p_from:chunk.map(x=>x.race_date).sort()[0],p_to:chunk.map(x=>x.race_date).sort().slice(-1)[0]}).select('race_date,venue_code,race_no,result_combination,popularity,payout_yen,result_status,source_data,decision_method').or(filters).limit(100);
    if(payoutError)throw payoutError;
    (payoutRows||[]).forEach(p=>payoutMap.set(String(p.race_date)+'|'+String(p.venue_code)+'|'+String(p.race_no),p));
   }
@@ -4044,7 +4044,7 @@ async function loadPredictionMethodTrials(){
   const {data:pending,error:pendingError}=await cloudClient.from('prediction_method_trials').select('*').eq('user_id',cloudUser.id).eq('race_date',date).eq('result_status','pending');
   if(pendingError)throw pendingError;
   let resultRows=[];
-  const {data:results,error:resultError}=await cloudClient.from('race_payout_results').select('race_date,venue_code,race_no,result_combination,payout_yen,result_status').eq('user_id',cloudUser.id).eq('race_date',date).eq('result_status','fetched').limit(500);
+  const {data:results,error:resultError}=await cloudClient.rpc('suijin_shared_race_results',{p_from:date,p_to:date}).select('race_date,venue_code,race_no,result_combination,payout_yen,result_status').eq('race_date',date).eq('result_status','fetched').limit(500);
   if(resultError)throw resultError;
   const resultMap=new Map((results||[]).map(r=>[Number(r.venue_code)+'|'+Number(r.race_no),r]));
   for(const trial of pending||[]){
@@ -4101,7 +4101,7 @@ async function loadVenueBiasAnalysis(){
  try{
   const all=[];let offset=0,batch=1000;
   while(true){
-   const {data,error}=await cloudClient.from('race_payout_results').select('race_date,venue_code,race_no,winning_course,decision_method').eq('user_id',cloudUser.id).gte('race_date',from).lte('race_date',to).order('race_date').range(offset,offset+batch-1);
+   const {data,error}=await cloudClient.rpc('suijin_shared_race_results',{p_from:from,p_to:to}).select('race_date,venue_code,race_no,winning_course,decision_method').gte('race_date',from).lte('race_date',to).order('race_date').order('venue_code').order('race_no').range(offset,offset+batch-1);
    if(error)throw error;
    const rows=data||[];all.push(...rows);if(rows.length<batch)break;offset+=batch;
   }
@@ -4338,7 +4338,7 @@ async function loadShadowComparison(){
  try{
   const {data:rows,error}=await cloudClient.from('suijin_shadow_prediction_trials').select('race_date,venue_code,venue_name,race_no,variant,bet_combinations,unit_stake_yen,investment_yen').eq('user_id',cloudUser.id).gte('race_date',from).lte('race_date',to).order('race_date').order('venue_code').order('race_no');
   if(error)throw error;
-  const {data:payouts,error:payoutError}=await cloudClient.from('race_payout_results').select('race_date,venue_code,race_no,result_combination,payout_yen,result_status').eq('user_id',cloudUser.id).gte('race_date',from).lte('race_date',to).eq('result_status','fetched');
+  const {data:payouts,error:payoutError}=await cloudClient.rpc('suijin_shared_race_results',{p_from:from,p_to:to}).select('race_date,venue_code,race_no,result_combination,payout_yen,result_status').gte('race_date',from).lte('race_date',to).eq('result_status','fetched');
   if(payoutError)throw payoutError;
   const resultMap=new Map((payouts||[]).map(x=>[x.race_date+'|'+x.venue_code+'|'+x.race_no,x]));
   const venueNames={1:'桐生',2:'戸田',3:'江戸川',4:'平和島',5:'多摩川',6:'浜名湖',7:'蒲郡',8:'常滑',9:'津',10:'三国',11:'びわこ',12:'住之江',13:'尼崎',14:'鳴門',15:'丸亀',16:'児島',17:'宮島',18:'徳山',19:'下関',20:'若松',21:'芦屋',22:'福岡',23:'唐津',24:'大村'};
@@ -4460,8 +4460,8 @@ async function loadDailyVenueRecovery(){
   const fetchAll=async(prediction)=>{
    const out=[];
    for(let offset=0;;offset+=500){
-    let q=prediction?cloudClient.from('race_prediction_trials').select('id,race_date,venue_code,venue_name,race_no,bet_combinations,unit_stake_yen,investment_yen,engine_version,result_status,updated_at').in('engine_version',['standard_v1','standard_pre_exhibition_v1','standard_post_exhibition_v1']):cloudClient.from('race_payout_results').select('id,race_date,venue_code,race_no,result_combination,payout_yen,result_status').eq('result_status','fetched');
-    q=q.eq('user_id',owner);
+    let q=prediction?cloudClient.from('race_prediction_trials').select('id,race_date,venue_code,venue_name,race_no,bet_combinations,unit_stake_yen,investment_yen,engine_version,result_status,updated_at').in('engine_version',['standard_v1','standard_pre_exhibition_v1','standard_post_exhibition_v1']):cloudClient.rpc('suijin_shared_race_results',all?{}:{p_from:date,p_to:date}).select('id,race_date,venue_code,race_no,result_combination,payout_yen,result_status').eq('result_status','fetched');
+    if(prediction)q=q.eq('user_id',owner);
     if(!all)q=q.eq('race_date',date);
     const {data,error}=await q.order('id').range(offset,offset+499);
     if(error)throw error;
@@ -7975,23 +7975,10 @@ function renderDetailedRaceResult(row,date,venue){
 async function loadSavedRaceResultsForVenue(date,venue){
  if(!cloudClient||!cloudUser)return;
  const code=venueCodes[venue];
- const {data,error}=await cloudClient.from('race_payout_results')
-  .select('race_no,source_data,decision_method,winning_racer_registration_no,winning_course')
-  .eq('user_id',cloudUser.id).eq('race_date',date).eq('venue_code',code);
+ const {data,error}=await cloudClient.rpc('suijin_shared_race_results',{p_from:date,p_to:date})
+  .select('race_no,source_data,decision_method,winning_racer_registration_no,winning_course').eq('race_date',date).eq('venue_code',code);
  if(error){console.warn('保存済み結果の自動表示に失敗',error);return;}
- // Fetch missing results through the existing authenticated result collector.
  const merged=new Map((data||[]).map(row=>[Number(row.race_no),row]));
- const hasPayout=row=>Array.isArray(row?.source_data?.payouts)&&row.source_data.payouts.some(p=>String(p.bet_type??'').toLowerCase()==='trifecta'||String(p.bet_label??'').includes('3連単'));
- renderRaceResultsSummary([...merged.values()],date,venue);
- const scheduled=homePayload?.programs?.stadiums?.[String(code)]?.races||{};
- for(const [key,race] of Object.entries(scheduled)){
-  const n=Number(key),cutoff=raceCutoffDate(race,date);
-  if(!Number.isInteger(n)||n<1||n>12||hasPayout(merged.get(n))||!cutoff||Date.now()<cutoff.getTime()+5*60000)continue;
-  try{
-   const {data:fresh,error:fetchError}=await cloudClient.functions.invoke('sync-race-results',{body:{date,venue_code:code,race_no:n}});
-   if(!fetchError&&!fresh?.error&&hasPayout(fresh))merged.set(n,{...fresh,race_no:n});
-  }catch(e){console.warn('不足結果の取得失敗',date,code,n,e);}
- }
  if(homeVenue!==venue||$('homeDate')?.value!==date)return;
  renderRaceResultsSummary([...merged.values()],date,venue);
  const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -8007,7 +7994,7 @@ async function loadSavedRaceResultsForVenue(date,venue){
 let savedResultRefreshBusy=false;
 setInterval(async()=>{
  const section=$('racecards');
- if(savedResultRefreshBusy||!section||section.classList.contains('hidden')||!homeVenue||!cloudClient||!cloudUser)return;
+ if(document.hidden||savedResultRefreshBusy||!section||section.classList.contains('hidden')||!homeVenue||!cloudClient||!cloudUser)return;
  savedResultRefreshBusy=true;
  try{await loadSavedRaceResultsForVenue($('racecardDateLabel').textContent||$('homeDate').value,homeVenue);}
  finally{savedResultRefreshBusy=false;}
