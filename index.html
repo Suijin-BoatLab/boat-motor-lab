@@ -4425,11 +4425,11 @@ async function loadShadowComparison(){
 $('shadowReload')?.addEventListener('click',loadShadowComparison);
 let shadowAutoRefreshTimer=null;
 let dailyVenueRecoveryTimer=null;
-if(!dailyVenueRecoveryTimer){dailyVenueRecoveryTimer=setInterval(()=>{const panel=$('shadowCompare');if(panel&&!panel.classList.contains('hidden')&&cloudClient&&cloudUser)loadDailyVenueRecovery();},60000);}
+if(!dailyVenueRecoveryTimer){dailyVenueRecoveryTimer=setInterval(()=>{const panel=$('shadowCompare');if(!document.hidden&&panel&&!panel.classList.contains('hidden')&&cloudClient&&cloudUser&&$('dailyVenueRecoveryPeriod')?.value!=='all'&&($('dailyVenueRecoveryDate')?.value||localDate())===localDate())loadDailyVenueRecovery();},60000);}
 if(!shadowAutoRefreshTimer){
  shadowAutoRefreshTimer=setInterval(()=>{
   const panel=$('shadowCompare');
-  if(panel&&!panel.classList.contains('hidden')&&cloudClient&&cloudUser)loadShadowComparison();
+  if(!document.hidden&&panel&&!panel.classList.contains('hidden')&&cloudClient&&cloudUser){const today=localDate(),from=$('shadowFrom')?.value||'2026-12-05',to=$('shadowTo')?.value||'2026-12-07';if(from<=today&&today<=to)loadShadowComparison();else void loadCombinedToday();}
  },60000);
 }
 function dailyVenueUniqueRows(rows,mode){
