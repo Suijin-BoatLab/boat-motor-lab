@@ -72,7 +72,7 @@ Deno.serve(async(req:Request)=>{
   const originalByLane:Record<number,any>={};
   let originalSource="未取得";
   if(dbEx){Object.assign(originalByLane,dbEx);originalSource="共通DB";}
-  const requiredOriginalKeys=venueCode===3?[]:["lap_time","turn_time",...([12,13,18].includes(venueCode)?[]:["straight_time"])];
+  const requiredOriginalKeys=venueCode===3?[]:[venueCode===1?"half_lap_time":"lap_time","turn_time",...([12,13,18].includes(venueCode)?[]:["straight_time"])];
   if(venueCode!==3&&(!dbEx||Object.values(dbEx).some((row:any)=>requiredOriginalKeys.some(k=>!dbPositive(row[k])))))try{
    const compact=date.replaceAll("-","");
    const venue=String(venueCode).padStart(2,"0");
