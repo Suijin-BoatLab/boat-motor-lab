@@ -2124,7 +2124,7 @@ nav button[data-tab="revivalTest"]{border-color:#a855f7!important;color:#d8b4fe!
    <div class="field"><label for="mainPredictionSort">並び替え</label><select id="mainPredictionSort"><option value="cutoff">締切時間が近い順</option><option value="venue">場ごと</option></select></div>
    <div class="field"><label for="mainPredictionVenueFilter">競艇場を選択</label><select id="mainPredictionVenueFilter"><option value="">全場</option></select></div>
   </div>
-  <div id="mainPredictionRaceCards"></div>
+  <div class="field" style="margin:0 0 10px"><label for="mainPredictionResultMode">表示対象</label><select id="mainPredictionResultMode"><option value="pending">締切前・結果待ち</option><option value="final">結果確定・中止</option></select></div><div id="mainPredictionRaceCards"></div>
  </div>
 </section>
 <section id="memberOnly" class="hidden">
@@ -2992,13 +2992,15 @@ function renderMainPredictionDailyDate(active,postActive,dates,date,summarize,me
  dailyStatus.textContent='表示中：'+label+'｜全 '+dates.length+'日から選択。初回予想と展示後再評価は別集計。購入点数・投資額・的中率・回収率は結果確定分のみ集計し、中止レースは集計対象外です。';
 }
 
+let mainPredictionListRequest=0;
 async function loadMainPredictionRaceCards(){
+ const request=++mainPredictionListRequest;
  const box=$('mainPredictionRaceCards'),status=$('mainPredictionRaceListStatus');
  if(!box||!status)return;
  if(!cloudClient||!cloudUser){status.textContent='保存済み予想を見るにはログインしてください。';box.innerHTML='';return;}
  const date=$('homeDate')?.value||localDate();
  status.textContent=date+' の保存済み初回予想を読み込んでいます…';
- box.innerHTML='';
+ const owner=cloudUser.id;
  try{
   const {data,error}=await cloudClient.from('race_prediction_trials')
    .select('id,venue_code,venue_name,race_no,boat_rankings,input_snapshot,bet_combinations,investment_yen,unit_stake_yen,result_status,actual_order,actual_payout_combination,hit_combinations,returned_yen,engine_version,created_at,updated_at')
@@ -3086,9 +3088,11 @@ async function loadMainPredictionRaceCards(){
    venueFilter.innerHTML='<option value="">全場</option>'+venues.map(name=>'<option value="'+Number(venueCodes[name])+'">'+escapeHtml(name)+'</option>').join('');
    venueFilter.value=venues.some(name=>String(venueCodes[name])===previousVenue)?previousVenue:'';
   }
+  if(request!==mainPredictionListRequest||cloudUser?.id!==owner||($('homeDate')?.value||localDate())!==date)return;
   const selectedVenue=venueFilter?.value||'';
   const totalRows=rows.length;
-  const displayRows=selectedVenue?rows.filter(x=>String(x.venue_code)===selectedVenue):rows;
+  const finalMode=$('mainPredictionResultMode')?.value==='final';
+  const displayRows=rows.filter(x=>(!selectedVenue||String(x.venue_code)===selectedVenue)&&((x.result_status==='checked'||x.result_status==='cancelled')===finalMode));
   const sortMode=$('mainPredictionSort')?.value||'cutoff';
   // 未確定レースを先頭、結果確定・中止レースを後方へ分けたうえで、
   // 各グループ内は締切時刻順（「場ごと」選択時は競艇場ごと）に並べる。
@@ -3097,11 +3101,17 @@ async function loadMainPredictionRaceCards(){
    const finalDiff=Number(isFinalResult(a))-Number(isFinalResult(b));
    const venueDiff=Number(a.venue_code)-Number(b.venue_code);
    const at=cutoffFor(a)?.getTime()??Infinity,bt=cutoffFor(b)?.getTime()??Infinity;
-   if(sortMode==='venue')return venueDiff||finalDiff||at-bt||Number(a.race_no)-Number(b.race_no);
-   return finalDiff||at-bt||venueDiff||Number(a.race_no)-Number(b.race_no);
+   const timeDiff=finalMode?(Number.isFinite(bt)?bt:0)-(Number.isFinite(at)?at:0):at-bt;
+   if(sortMode==='venue')return venueDiff||timeDiff||Number(a.race_no)-Number(b.race_no);
+   return timeDiff||venueDiff||Number(a.race_no)-Number(b.race_no);
   });
   const esc=v=>escapeHtml(String(v??''));
-  box.innerHTML=displayRows.length?displayRows.map(x=>{
+  const scrollY=window.scrollY;
+  const contextKey=owner+'|'+date+'|'+selectedVenue+'|'+sortMode+'|'+finalMode;
+  const sameContext=box.dataset.listContext===contextKey;
+  const oldCards=new Map(sameContext?[...box.querySelectorAll('article[data-list-race]')].map(el=>[el.dataset.listRace,el]):[]);
+  const staging=document.createElement('div');
+  staging.innerHTML=displayRows.length?displayRows.map(x=>{
    const scores=Array.isArray(x.input_snapshot?.boat_score_snapshots)?x.input_snapshot.boat_score_snapshots:[];
    const legacy=Array.isArray(x.boat_rankings)?x.boat_rankings:[];
    const scoreSource=scores.length?scores:legacy;
@@ -3147,12 +3157,19 @@ async function loadMainPredictionRaceCards(){
    const initialMeta='<div class="small muted" style="margin-top:6px">初回予想取得 '+initialTimeLabel+'</div><span class="small" style="display:inline-block;margin-top:6px;padding:4px 8px;border-radius:7px;font-weight:850;'+progressStyle+'">'+progressLabel+'</span>';
    const postExButton=canOpenInline?'<div class="small" style="margin-top:8px;color:#9ca3af;font-weight:850">タップしてレース詳細・展示後予想を開く →</div>':'';
    const postExInline=canOpenInline?'<div data-post-ex-inline class="hidden" style="margin-top:12px;padding:12px;border:1px solid #0891b2;border-radius:11px;background:rgba(3,35,49,.58)"></div>':'';
-   return '<article '+predictionCutoffAttrs(cutoff,checked||cancelled||officialResultAvailable)+(canOpenInline?'data-open-post-exhibition="'+esc(x.venue_code)+'" data-race-no="'+Number(x.race_no)+'" role="button" tabindex="0" aria-expanded="false" style="cursor:pointer;':'style="')+'padding:12px;margin:0 0 9px;border:1px solid #dce3ec;border-radius:11px;background:'+(checked?'#f1f3f5':'#fff')+'"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><div><b>'+esc(x.venue_name||venues[Number(x.venue_code)-1]||('場コード '+x.venue_code))+' '+Number(x.race_no)+'R</b><div class="small" style="font-weight:850;color:#3267c8;margin-top:3px">'+cutoffLabel+'</div></div><span class="small muted">' +(checked?'結果 '+esc(x.actual_order||'確定'):'結果待ち')+'</span></div>'+initialMeta+postExButton+resultMeta+scoreHtml+'<div style="line-height:1.9">'+betHtml+'</div><p class="small muted" style="margin:7px 0 0">買い目 '+bets.length+'点／投資 '+Number(x.investment_yen??bets.length*Number(x.unit_stake_yen||100)).toLocaleString('ja-JP')+'円／払戻 '+Number(x.returned_yen||0).toLocaleString('ja-JP')+'円</p>'+postExInline+'</article>';
+   return '<article data-list-race="'+esc(x.venue_code)+'-'+Number(x.race_no)+'" '+predictionCutoffAttrs(cutoff,checked||cancelled||officialResultAvailable)+(canOpenInline?'data-open-post-exhibition="'+esc(x.venue_code)+'" data-race-no="'+Number(x.race_no)+'" role="button" tabindex="0" aria-expanded="false" style="cursor:pointer;':'style="')+'padding:12px;margin:0 0 9px;border:1px solid #dce3ec;border-radius:11px;background:'+(checked?'#f1f3f5':'#fff')+'"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><div><b>'+esc(x.venue_name||venues[Number(x.venue_code)-1]||('場コード '+x.venue_code))+' '+Number(x.race_no)+'R</b><div class="small" style="font-weight:850;color:#3267c8;margin-top:3px">'+cutoffLabel+'</div></div><span class="small muted">' +(checked?'結果 '+esc(x.actual_order||'確定'):'結果待ち')+'</span></div>'+initialMeta+postExButton+resultMeta+scoreHtml+'<div style="line-height:1.9">'+betHtml+'</div><p class="small muted" style="margin:7px 0 0">買い目 '+bets.length+'点／投資 '+Number(x.investment_yen??bets.length*Number(x.unit_stake_yen||100)).toLocaleString('ja-JP')+'円／払戻 '+Number(x.returned_yen||0).toLocaleString('ja-JP')+'円</p>'+postExInline+'</article>';
   }).join(''):'<div class="empty">'+(selectedVenue?'選択した競艇場の予想はありません。':'表示できる予想はありません。')+'</div>';
+  for(const fresh of [...staging.children]){
+   const old=oldCards.get(fresh.dataset.listRace);
+   if(old&&old.querySelector('[data-post-ex-inline]:not(.hidden)')){fresh.replaceWith(old);}
+   else if(old&&old.outerHTML===fresh.outerHTML){fresh.replaceWith(old);}
+  }
+  box.replaceChildren(...staging.children);box.dataset.listContext=contextKey;
+  if(sameContext)window.scrollTo(0,scrollY);
   status.textContent=date+'｜初回予想 '+displayRows.length+'レースを表示中'+(duplicateCount?'（重複 '+duplicateCount+'件を一覧上で統合）':'')+(selectedVenue?'／'+escapeHtml(venues.find(name=>String(venueCodes[name])===selectedVenue)||'選択場'):'／全場')+'／'+(sortMode==='cutoff'?'締切時間が近い順':'場ごと')+scheduleNote+resultSyncMessage;
   // 展示データが公開済みのレースは、カードを開かなくても自動で展示後予想を保存する。
   // 展示後予想の生成はサーバー側に委任する。
- }catch(e){status.textContent='保存済み予想を読み込めません：'+(e?.message||String(e));box.innerHTML='';}
+ }catch(e){status.textContent='保存済み予想を読み込めません：'+(e?.message||String(e));if(!box.children.length)box.innerHTML='';}
 }
 
 async function togglePostExhibitionInline(article,options={}){
@@ -3183,6 +3200,7 @@ $('mainPredictionRaceCards')?.addEventListener('keydown',event=>{
  if(!article||event.target.closest('[data-post-ex-inline]'))return;
  event.preventDefault();togglePostExhibitionInline(article);
 });
+$('mainPredictionResultMode')?.addEventListener('change',loadMainPredictionRaceCards);
 $('mainPredictionSort')?.addEventListener('change',loadMainPredictionRaceCards);
 $('mainPredictionVenueFilter')?.addEventListener('change',loadMainPredictionRaceCards);
 
