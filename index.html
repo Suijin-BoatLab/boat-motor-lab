@@ -2993,6 +2993,10 @@ function renderMainPredictionDailyDate(active,postActive,dates,date,summarize,me
 }
 
 let mainPredictionListRequest=0;
+const mainPredictionMemoryCache=new Map();
+let mainPredictionPollBusy=false;
+function scheduleMainPredictionPoll(){setTimeout(async()=>{try{if(!document.hidden&&cloudClient&&cloudUser&&!$('mainPrediction')?.classList.contains('hidden')&&$('homeDate')?.value===localDate()&&!mainPredictionPollBusy){mainPredictionPollBusy=true;try{await loadMainPredictionRaceCards();}finally{mainPredictionPollBusy=false;}}}finally{scheduleMainPredictionPoll();}},27000+Math.random()*6000);}
+scheduleMainPredictionPoll();
 async function loadMainPredictionRaceCards(){
  const request=++mainPredictionListRequest;
  const box=$('mainPredictionRaceCards'),status=$('mainPredictionRaceListStatus');
@@ -3001,6 +3005,8 @@ async function loadMainPredictionRaceCards(){
  const date=$('homeDate')?.value||localDate();
  status.textContent=date+' の保存済み初回予想を読み込んでいます…';
  const owner=cloudUser.id;
+ const cacheKey=owner+'|'+date+'|'+($('mainPredictionVenueFilter')?.value||'')+'|'+($('mainPredictionSort')?.value||'cutoff')+'|'+($('mainPredictionResultMode')?.value==='final');
+ if(box.dataset.listContext!==cacheKey){box.replaceChildren();box.dataset.listContext=cacheKey;const cached=mainPredictionMemoryCache.get(cacheKey);if(cached&&Date.now()-cached.at<300000){box.innerHTML=cached.html;status.textContent='保存済み表示｜最終更新 '+new Date(cached.at).toLocaleTimeString('ja-JP')+'／更新中';}}
  try{
   const {data,error}=await cloudClient.from('race_prediction_trials')
    .select('id,venue_code,venue_name,race_no,boat_rankings,input_snapshot,bet_combinations,investment_yen,unit_stake_yen,result_status,actual_order,actual_payout_combination,hit_combinations,returned_yen,engine_version,created_at,updated_at')
@@ -3167,6 +3173,8 @@ async function loadMainPredictionRaceCards(){
   box.replaceChildren(...staging.children);box.dataset.listContext=contextKey;
   if(sameContext)window.scrollTo(0,scrollY);
   status.textContent=date+'｜初回予想 '+displayRows.length+'レースを表示中'+(duplicateCount?'（重複 '+duplicateCount+'件を一覧上で統合）':'')+(selectedVenue?'／'+escapeHtml(venues.find(name=>String(venueCodes[name])===selectedVenue)||'選択場'):'／全場')+'／'+(sortMode==='cutoff'?'締切時間が近い順':'場ごと')+scheduleNote+resultSyncMessage;
+  const cacheCopy=box.cloneNode(true);cacheCopy.querySelectorAll('[data-post-ex-inline]').forEach(el=>{el.replaceChildren();el.classList.add('hidden');});cacheCopy.querySelectorAll('[aria-expanded]').forEach(el=>el.setAttribute('aria-expanded','false'));mainPredictionMemoryCache.set(cacheKey,{html:cacheCopy.innerHTML,at:Date.now()});while(mainPredictionMemoryCache.size>8)mainPredictionMemoryCache.delete(mainPredictionMemoryCache.keys().next().value);
+  status.textContent+='／最終更新 '+new Date().toLocaleTimeString('ja-JP');
   // 展示データが公開済みのレースは、カードを開かなくても自動で展示後予想を保存する。
   // 展示後予想の生成はサーバー側に委任する。
  }catch(e){status.textContent='保存済み予想を読み込めません：'+(e?.message||String(e));if(!box.children.length)box.innerHTML='';}
@@ -4121,14 +4129,15 @@ setInterval(()=>{
  const mainSection=$('mainPrediction'),holeSection=$('todayTest');
  const onMain=mainSection&&!mainSection.classList.contains('hidden');
  const onHole=holeSection&&!holeSection.classList.contains('hidden');
- const shouldPollPost=!!(cloudClient&&cloudUser&&$('homeDate')?.value===localDate());
+ if(document.hidden)return;
+ const shouldPollPost=false;
  const dashboardVisible=!!($('home')&&!$('home').classList.contains('hidden'));
  if(dashboardVisible&&cloudClient&&cloudUser){loadSuijinTodayHighPayoutTop3();loadSuijinUpcomingRaces();}
  if((!onMain&&!onHole&&!shouldPollPost)||todayTestAutoRefreshBusy||!cloudClient||!cloudUser)return;
  todayTestAutoRefreshBusy=true;
  const tasks=[];
  if(onMain)tasks.push(loadMainPredictionCumulative(),loadAutoPredictionQueue());
- if(shouldPollPost)tasks.push(loadMainPredictionRaceCards());
+
  if(onHole)tasks.push(loadRacePatternTrials());
  Promise.all(tasks).finally(()=>{todayTestAutoRefreshBusy=false;});
 },60000);
