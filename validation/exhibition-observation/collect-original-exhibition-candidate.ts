@@ -173,7 +173,9 @@ Deno.serve(async (req: Request) => {
           summary.push({ ...target, status: "unsupported_metrics", saved: 0, message: "江戸川はオリジナル展示タイム非公表のため取得対象外" });
           continue;
         }
-        const result = await fetchOriginal(date, target);
+        const recordFailure = async (status: string) => { if(!cronMode)return; try { const {error}=await supabase.rpc("suijin_record_exhibition_error",{p_date:date,p_venue:target.venue_code,p_race:target.race_no,p_source:"boatcast",p_status:status}); if(error)console.warn("exhibition error record",error.message); }catch(e){console.warn("exhibition error record",String(e));} };
+        const result = await fetchOriginal(date, target).catch(async e=>{const msg=String(e?.message??e),http=msg.match(/BOATCAST HTTP (\d{3})/);await recordFailure(http?"http_"+http[1]:e?.name==="TimeoutError"||e?.name==="AbortError"?"timeout":"fetch_error");throw e;});
+        if(result.status!=="ok")await recordFailure(result.status==="not_published"?"http_404":result.status==="no_data"?"no_data_or_parse_error":result.status);
         if (result.status !== "ok") {
           summary.push({ ...target, status: result.status, saved: 0 });
           continue;
