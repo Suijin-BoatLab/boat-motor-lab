@@ -134,7 +134,7 @@ Deno.serve(async (req: Request) => {
     const recordApiFailure = async (status: string) => {
       if(!cronMode)return;
       const races=[...new Map(uniqueTargets.map(t=>[t.venue_code+":"+t.race_no,t])).values()];
-      for(let i=0;i<races.length;i+=12)await Promise.all(races.slice(i,i+12).map(async t=>{try{const {error}=await supabase.rpc("suijin_record_exhibition_error",{p_date:date,p_venue:t.venue_code,p_race:t.race_no,p_source:"openapi",p_status:status});if(error)console.warn("api observation",error.message);}catch(e){console.warn("api observation",String(e));}}));
+      for(let i=0;i<races.length;i+=12)await Promise.all(races.slice(i,i+12).map(async t=>{try{const {error}=await supabase.rpc("suijin_record_exhibition_error",{p_date:date,p_venue:t.venue_code,p_race:t.race_no,p_source:"openapi",p_status:status}).abortSignal(AbortSignal.timeout(500));if(error)console.warn("api observation",error.message);}catch(e){console.warn("api observation",String(e));}}));
     };
     const apiResponse = await fetch(apiUrl, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(15000) }).catch(async e=>{await recordApiFailure(e?.name==="TimeoutError"||e?.name==="AbortError"?"timeout":"fetch_error");throw e;});
     if(!apiResponse.ok)await recordApiFailure("http_"+apiResponse.status);
@@ -160,7 +160,7 @@ Deno.serve(async (req: Request) => {
 
     const positive = (v: unknown) => Number.isFinite(Number(v)) && Number(v)>0;
     const observe = async (target: Target, source: string, metric: string) => {
-      if(!cronMode)return; try { const {error} = await supabase.rpc("suijin_record_exhibition_observation",{p_date:date,p_venue:target.venue_code,p_race:target.race_no,p_source:source,p_metric:metric}); if(error) console.warn("exhibition observation",error.message); } catch(e) { console.warn("exhibition observation",String(e)); }
+      if(!cronMode)return; try { const {error} = await supabase.rpc("suijin_record_exhibition_observation",{p_date:date,p_venue:target.venue_code,p_race:target.race_no,p_source:source,p_metric:metric}).abortSignal(AbortSignal.timeout(500)); if(error) console.warn("exhibition observation",error.message); } catch(e) { console.warn("exhibition observation",String(e)); }
     };
     let targetIndex = 0;
     const workers = Array.from({ length: Math.min(6, uniqueTargets.length) }, async () => {
@@ -179,7 +179,7 @@ Deno.serve(async (req: Request) => {
           summary.push({ ...target, status: "unsupported_metrics", saved: 0, message: "江戸川はオリジナル展示タイム非公表のため取得対象外" });
           continue;
         }
-        const recordFailure = async (status: string) => { if(!cronMode)return; try { const {error}=await supabase.rpc("suijin_record_exhibition_error",{p_date:date,p_venue:target.venue_code,p_race:target.race_no,p_source:"boatcast",p_status:status}); if(error)console.warn("exhibition error record",error.message); }catch(e){console.warn("exhibition error record",String(e));} };
+        const recordFailure = async (status: string) => { if(!cronMode)return; try { const {error}=await supabase.rpc("suijin_record_exhibition_error",{p_date:date,p_venue:target.venue_code,p_race:target.race_no,p_source:"boatcast",p_status:status}).abortSignal(AbortSignal.timeout(500)); if(error)console.warn("exhibition error record",error.message); }catch(e){console.warn("exhibition error record",String(e));} };
         const result = await fetchOriginal(date, target).catch(async e=>{const msg=String(e?.message??e),http=msg.match(/BOATCAST HTTP (\d{3})/);await recordFailure(http?"http_"+http[1]:e?.name==="TimeoutError"||e?.name==="AbortError"?"timeout":"fetch_error");throw e;});
         if(result.status!=="ok")await recordFailure(result.status==="not_published"?"http_404":result.status==="no_data"?"no_data_or_parse_error":result.status);
         if (result.status !== "ok") {
