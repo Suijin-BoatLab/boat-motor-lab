@@ -3151,228 +3151,24 @@ async function loadMainPredictionRaceCards(){
   }).join(''):'<div class="empty">'+(selectedVenue?'選択した競艇場の予想はありません。':'表示できる予想はありません。')+'</div>';
   status.textContent=date+'｜初回予想 '+displayRows.length+'レースを表示中'+(duplicateCount?'（重複 '+duplicateCount+'件を一覧上で統合）':'')+(selectedVenue?'／'+escapeHtml(venues.find(name=>String(venueCodes[name])===selectedVenue)||'選択場'):'／全場')+'／'+(sortMode==='cutoff'?'締切時間が近い順':'場ごと')+scheduleNote+resultSyncMessage;
   // 展示データが公開済みのレースは、カードを開かなくても自動で展示後予想を保存する。
-  if(date===localDate())Promise.resolve().then(()=>autoCapturePostExhibitionForDate(date,schedulePayload));
+  // 展示後予想の生成はサーバー側に委任する。
  }catch(e){status.textContent='保存済み予想を読み込めません：'+(e?.message||String(e));box.innerHTML='';}
 }
 
-let inlinePostExhibitionBusy=false;
-let postExhibitionAutoBusy=false;
-async function autoCapturePostExhibitionForDate(date,schedulePayload){
- if(postExhibitionAutoBusy||inlinePostExhibitionBusy||!cloudClient||!cloudUser||date!==localDate())return;
- const box=$('mainPredictionRaceCards');
- if(!box)return;
- const targets=Array.from(box.querySelectorAll('article[data-open-post-exhibition]')).filter(article=>{
-  const venueCode=Number(article.dataset.openPostExhibition),raceNo=Number(article.dataset.raceNo);
-  const race=schedulePayload?.programs?.stadiums?.[String(venueCode)]?.races?.[String(raceNo)];
-  const racers=race?.preview?.racers||{};
-  return Array.from({length:6},(_,i)=>Number(racers[String(i+1)]?.exhibition_time)).every(v=>Number.isFinite(v)&&v>0);
- });
- if(!targets.length)return;
- postExhibitionAutoBusy=true;
- let saved=0,skipped=0,failed=0;
- try{
-  const {data:existingRows,error}=await cloudClient.from('race_prediction_trials')
-   .select('venue_code,race_no').eq('user_id',cloudUser.id).eq('race_date',date)
-   .eq('engine_version','standard_post_exhibition_v1');
-  if(error)throw error;
-  const existing=new Set((existingRows||[]).map(x=>String(x.venue_code)+'-'+String(x.race_no)));
-  for(const article of targets){
-   const venueCode=Number(article.dataset.openPostExhibition),raceNo=Number(article.dataset.raceNo);
-   const key=String(venueCode)+'-'+String(raceNo);
-   if(existing.has(key)){skipped++;continue;}
-   const panel=article.querySelector('[data-post-ex-inline]');
-   if(!panel){failed++;continue;}
-   try{
-    await togglePostExhibitionInline(article,{auto:true,payload:schedulePayload});
-    const {data:check,error:checkError}=await cloudClient.from('race_prediction_trials').select('id')
-     .eq('user_id',cloudUser.id).eq('race_date',date).eq('venue_code',venueCode).eq('race_no',raceNo)
-     .eq('engine_version','standard_post_exhibition_v1').limit(1);
-    if(checkError)throw checkError;
-    if(check?.length){existing.add(key);saved++;}else failed++;
-   }catch(captureError){failed++;console.warn('展示後予想の自動保存に失敗:',key,captureError);}
-  }
-  if(saved){
-   await loadMainPredictionCumulative();
-   const status=$('mainPredictionRaceListStatus');
-   if(status)status.textContent+='／展示後予想を自動保存 '+saved+'レース';
-  }
-  if(failed)console.warn('展示後予想の自動保存：失敗 '+failed+'レース');
- }catch(autoError){console.warn('展示後予想の自動抽出に失敗:',autoError);}
- finally{postExhibitionAutoBusy=false;}
-}
 async function togglePostExhibitionInline(article,options={}){
- if(!article)return;
- const auto=options.auto===true;
+ if(!article||options.auto===true)return;
  const panel=article.querySelector('[data-post-ex-inline]');
  if(!panel)return;
- if(!auto){
-  const opening=panel.classList.contains('hidden');
-  if(!opening){panel.classList.add('hidden');article.setAttribute('aria-expanded','false');return;}
-  panel.classList.remove('hidden');article.setAttribute('aria-expanded','true');
- }
- // 自動処理時は画面を開かず、バックグラウンドで保存する。
- panel.dataset.loaded='false';
- if(inlinePostExhibitionBusy){if(!auto)panel.innerHTML='<p class="small muted">別のレースの展示後予想を処理中です。完了してからもう一度タップしてください。</p>';return;}
- inlinePostExhibitionBusy=true;
- if(!auto)panel.innerHTML='<p class="small muted">展示後のデータを読み込み、6艇を再評価しています…</p>';
- try{
-  const date=$('homeDate')?.value||localDate(),venueCode=Number(article.dataset.openPostExhibition),raceNo=Number(article.dataset.raceNo);
-  const venue=venues.find(name=>Number(venueCodes[name])===venueCode);
-  if(!venue||!Number.isInteger(raceNo)||raceNo<1||raceNo>12)throw new Error('競艇場またはレース番号を特定できません。');
-  const compact=date.replaceAll('-',''),url='https://boatraceopenapi.github.io/api/v1/'+date.slice(0,4)+'/'+compact+'.json';
-  let payload=options.payload||null;
-  if(!payload){
-   const response=await fetch(url,{cache:'no-store'});
-   if(!response.ok)throw new Error('開催・展示データを取得できません（HTTP '+response.status+'）。');
-   payload=await response.json();
-  }
-  const race=payload?.programs?.stadiums?.[String(venueCode)]?.races?.[String(raceNo)];
-  if(!race)throw new Error(venue+' '+raceNo+'Rのデータが見つかりません。');
-  const preview=race.preview||{},previewRacers=preview.racers||{};
-  const exhibition=Array.from({length:6},(_,i)=>Number(previewRacers[String(i+1)]?.exhibition_time));
-  const exhibitionReady=exhibition.every(v=>Number.isFinite(v)&&v>0);
-  const officialResult=race.result||{};
-  const resultRacers=officialResult.racers&&typeof officialResult.racers==='object'?Object.entries(officialResult.racers):[];
-  const ranked=resultRacers.map(([key,r])=>({lane:Number(r?.lane_number??r?.boat_number??r?.lane??key),place:Number(r?.place_number)})).filter(r=>r.lane>=1&&r.lane<=6&&r.place>=1&&r.place<=6).sort((a,b)=>a.place-b.place);
-  const rawPayouts=officialResult.payouts?.trifecta;
-  const payoutRows=Array.isArray(rawPayouts)?rawPayouts:Object.entries(rawPayouts||{}).map(([combination,value])=>({combination,...(typeof value==='object'&&value!==null?value:{amount:value})}));
-  const validPayouts=payoutRows.filter(p=>String(p?.combination??p?.bet??'').replace(/[^1-6]/g,'').length===3&&Number(p?.amount)>0);
-  const actualCombination=ranked.length>=3?ranked.slice(0,3).map(r=>r.lane).join('-'):(validPayouts[0]?.combination||'').replace(/[^1-6]/g,'').split('').join('-');
-  const resultHtml=ranked.length>=3||validPayouts.length?'<section style="margin-top:12px;padding:11px;border:1px solid #16a34a;border-radius:9px;background:rgba(20,83,45,.18)"><h4 style="margin:0 0 7px;color:#86efac">確定結果</h4><div style="font-size:22px;font-weight:950;color:#f8fafc">'+(actualCombination||'着順確認中')+'</div>'+(validPayouts.length?validPayouts.map(p=>'<div class="small" style="margin-top:5px;color:#bbf7d0">3連単 '+String(p.combination).replace(/[^1-6]/g,'').split('').join('-')+' ／ 払戻 '+Number(p.amount).toLocaleString('ja-JP')+'円</div>').join(''):'<div class="small muted">払戻情報はまだ公開されていません。</div>')+'</section>':'';
-  if((ranked.length>=3||validPayouts.length)&&cloudClient&&cloudUser){
-   try{
-    const {data:trialRows,error:trialError}=await cloudClient.from('race_prediction_trials').select('id,bet_combinations,unit_stake_yen,result_status').eq('user_id',cloudUser.id).eq('race_date',date).eq('venue_code',venueCode).eq('race_no',raceNo).eq('engine_version','standard_post_exhibition_v1').order('created_at',{ascending:false}).limit(1);
-    if(trialError)throw trialError;
-    const trial=trialRows?.[0];
-    if(trial&&trial.result_status!=='checked'&&validPayouts.length){
-     const norm=v=>String(v??'').replace(/[^1-6]/g,'');
-     const betsSaved=Array.isArray(trial.bet_combinations)?trial.bet_combinations:[];
-     const hits=betsSaved.filter(b=>validPayouts.some(p=>norm(p.combination??p.bet)===norm(b)));
-     const stake=Math.max(1,Number(trial.unit_stake_yen)||100);
-     const returned=hits.reduce((sum,b)=>sum+Number(validPayouts.find(p=>norm(p.combination??p.bet)===norm(b))?.amount||0)*stake/100,0);
-     const primary=validPayouts[0],actual=norm(primary.combination??primary.bet).split('').join('-');
-     const {error:updateError}=await cloudClient.from('race_prediction_trials').update({result_status:'checked',actual_order:actual,actual_payout_combination:actual,actual_payout_yen:Number(primary.amount),hit_combinations:hits,returned_yen:Math.round(returned)}).eq('id',trial.id).eq('user_id',cloudUser.id).neq('result_status','checked');
-     if(updateError)throw updateError;
-    }
-   }catch(resultSaveError){console.warn('展示後カードの確定結果保存に失敗:',resultSaveError);}
-  }
-  let snapshot=null,bets=[];
-  if(exhibitionReady){
-   homePayload=payload;homeVenue=venue;homeRace=raceNo;$('homeDate').value=date;
-   $('analysisWindDir').value=windLabel(preview.wind_direction_number)||'';
-   $('analysisWindSpeed').value=preview.wind_speed??'';
-   $('analysisWaveHeight').value=preview.wave_height??'';
-   $('analysisEntry').value=Array.from({length:6},(_,i)=>previewRacers[String(i+1)]?.course_number??i+1).join('');
-   predictionTrialCapture=true;window.__BML_FORCE_POST_EXHIBITION_CAPTURE__=true;window.__BML_LAST_RACE_ANALYSIS__=null;
-   try{await loadRaceMotors();}finally{predictionTrialCapture=false;window.__BML_FORCE_POST_EXHIBITION_CAPTURE__=false;}
-   snapshot=window.__BML_LAST_RACE_ANALYSIS__;
-   if(!snapshot||snapshot.date!==date||snapshot.venue!==venue||snapshot.raceNo!==raceNo)throw new Error($('raceAnalysisStatus')?.textContent||'展示後の再評価結果を取得できませんでした。');
-   bets=Array.isArray(snapshot.bets)?snapshot.bets:[];
-   // 展示後予想の保存後、公式結果が既に確定していれば同じ post レコードへ直ちに照合する。
-   if(validPayouts.length&&cloudClient&&cloudUser){
-    try{
-     const {data:postRows,error:postError}=await cloudClient.from('race_prediction_trials').select('id,bet_combinations,unit_stake_yen,result_status').eq('user_id',cloudUser.id).eq('race_date',date).eq('venue_code',venueCode).eq('race_no',raceNo).eq('engine_version','standard_post_exhibition_v1').order('created_at',{ascending:false}).limit(1);
-     if(postError)throw postError;
-     const postTrial=postRows?.[0];
-     if(postTrial&&postTrial.result_status!=='checked'){
-      const norm=v=>String(v??'').replace(/[^1-6]/g,'');
-      const postBets=Array.isArray(postTrial.bet_combinations)?postTrial.bet_combinations:[];
-      const hits=postBets.filter(b=>validPayouts.some(p=>norm(p.combination??p.bet)===norm(b)));
-      const stake=Math.max(1,Number(postTrial.unit_stake_yen)||100);
-      const returned=hits.reduce((sum,b)=>sum+Number(validPayouts.find(p=>norm(p.combination??p.bet)===norm(b))?.amount||0)*stake/100,0);
-      const primary=validPayouts[0],actual=norm(primary.combination??primary.bet).split('').join('-');
-      const {error:updateError}=await cloudClient.from('race_prediction_trials').update({result_status:'checked',actual_order:actual,actual_payout_combination:actual,actual_payout_yen:Number(primary.amount),hit_combinations:hits,returned_yen:Math.round(returned)}).eq('id',postTrial.id).eq('user_id',cloudUser.id).neq('result_status','checked');
-      if(updateError)throw updateError;
-      await loadMainPredictionCumulative();
-     }
-    }catch(postResultError){console.warn('展示後予想の結果・集計更新に失敗:',postResultError);}
-   }
-  }else if(!ranked.length&&!validPayouts.length){
-   throw new Error('展示データも確定結果もまだ取得できません。');
-  }
-  const scoreHtml=snapshot.boatRankings.slice().sort((a,b)=>a.lane-b.lane).map(x=>'<div style="padding:9px;border:1px solid #236579;border-radius:8px;background:#0b2634"><b>'+x.lane+'号艇</b><div style="font-size:20px;font-weight:900;color:#67e8f9">'+(Number.isFinite(x.score)?x.score+'点':'—')+'</div></div>').join('');
-  const winningCombos=new Set([actualCombination,...validPayouts.map(p=>String(p.combination??p.bet??'').replace(/[^1-6]/g,''))].map(v=>String(v||'').replace(/[^1-6]/g,'')).filter(v=>v.length===3));
-  const betHtml=bets.length?bets.map(b=>{const combo=String(b).replace(/[^1-6]/g,''),hit=winningCombos.has(combo);return '<span style="display:inline-block;margin:4px;padding:8px 10px;border:1px solid '+(hit?'#ef4444':'#35556a')+';border-radius:8px;background:'+(hit?'rgba(127,29,29,.72)':'#1c3343')+';color:'+(hit?'#fecaca':'#e0f2fe')+';font-weight:900">'+combo.split('').join('-')+(hit?' 的中':'')+'</span>';}).join(''):'<span class="small muted">買い目を生成できませんでした。</span>';
-  panel.innerHTML='<section><h3 style="margin:0 0 9px;color:#67e8f9">'+(exhibitionReady?'展示後の再評価':'レース結果')+'｜'+venue+' '+raceNo+'R</h3>'+(exhibitionReady?'<div class="small muted" style="margin-bottom:8px">展示タイム6艇確認済み｜評価と買い目は今回の展示データから再計算</div><h4 style="margin:10px 0 6px">展示後・6艇総合評価</h4><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px">'+scoreHtml+'</div><h4 style="margin:12px 0 6px">展示後の買い目（'+bets.length+'点）</h4><div>'+betHtml+'</div>':'')+resultHtml+'<div data-post-ex-odds style="margin-top:12px;padding:11px;border:1px solid #0e7490;border-radius:9px"><h4 style="margin:0 0 8px;color:#67e8f9">買い目別オッズ・合成オッズ</h4><p class="small muted">締切時オッズを確認しています…</p></div></section>';
-  const oddsBox=panel.querySelector('[data-post-ex-odds]');
-  try{
-   const endpoint=SUPABASE_URL+'/functions/v1/get-race-odds?date='+encodeURIComponent(compact)+'&venue='+encodeURIComponent(String(venueCode).padStart(2,'0'))+'&race='+encodeURIComponent(String(raceNo))+'&type=3t';
-   let oddsPayload=null,raw=null,oddsSourceLabel='最新オッズ',livePayload=null;
-   let sharedOdds=null;
-   if(cloudClient&&cloudUser){
-    try{
-     const {data,error}=await cloudClient.rpc('suijin_shared_race_odds',{p_date:date,p_venue:Number(venueCode),p_race:Number(raceNo)});
-     if(!error&&data?.odds&&data.status==='near_deadline_unconfirmed')sharedOdds=data;
-    }catch(error){console.warn('共通オッズ参照失敗:',error);}
-   }
-   const useSharedOdds=()=>{raw=sharedOdds.odds;oddsPayload={odds:{trifecta:raw}};oddsSourceLabel='共通・締切付近参考オッズ（最終未確認／信頼度：'+(sharedOdds.confidence==='high'?'高':'通常')+'）';};
-   if(sharedOdds?.confidence==='high')useSharedOdds();
-   if(!raw&&cloudClient&&cloudUser){
-    // venue_codeの数値・文字列差で締切スナップショットを取りこぼさないよう、
-    // 日付・ユーザー・レース番号・券種で取得後、場コードを正規化して照合する。
-    const {data:snapshots,error:snapshotError}=await cloudClient.from('race_odds_snapshots').select('venue_code,payload,source,official_updated_at,is_closing_snapshot,captured_at').eq('user_id',cloudUser.id).eq('race_date',date).eq('race_no',raceNo).eq('odds_type','3t').order('is_closing_snapshot',{ascending:false}).order('captured_at',{ascending:false}).limit(100);
-    if(snapshotError)console.warn('旧オッズ履歴参照失敗:',snapshotError);
-    const normalizedVenue=String(venueCode).replace(/^0+/,'');
-    const matchingSnapshots=(snapshots||[]).filter(row=>String(row.venue_code).replace(/^0+/,'')===normalizedVenue&&row?.payload?.odds?.trifecta);
-    const saved=matchingSnapshots.find(row=>row.is_closing_snapshot)||matchingSnapshots[0];
-    if(saved?.is_closing_snapshot){oddsPayload=saved.payload;raw=saved.payload.odds.trifecta;oddsSourceLabel='締切時保存オッズ';}
-    else if(sharedOdds?.confidence==='normal')useSharedOdds();
-    else if(saved){oddsPayload=saved.payload;raw=saved.payload.odds.trifecta;oddsSourceLabel='保存済みオッズ（締切時データではありません）';}
-   }
-   // 払戻が確定していても、締切時スナップショットがなければ公式オッズ取得を必ず試す。
-   // 従来は validPayouts.length があると公式取得をスキップしており、
-   // 結果確定後に締切時オッズを表示できない原因になっていた。
-   if(!raw){
-    const oddsResponse=await fetch(endpoint+'&refresh=1',{method:'GET',cache:'no-store',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Accept:'application/json'}});
-    livePayload=await oddsResponse.json().catch(()=>null);
-    if(oddsResponse.ok&&livePayload?.success&&livePayload?.odds?.trifecta){
-     oddsPayload=livePayload;raw=livePayload.odds.trifecta;
-     oddsSourceLabel=validPayouts.length?'公式オッズ（レース後取得）':'公式取得オッズ';
-     // レース後取得分は「締切時保存」と偽装せず、通常スナップショットとして保存する。
-     if(cloudClient&&cloudUser){
-      const {error:saveFallbackError}=await cloudClient.from('race_odds_snapshots').insert({
-       user_id:cloudUser.id,race_date:date,venue_code:Number(venueCode),race_no:Number(raceNo),
-       odds_type:'3t',official_updated_at:livePayload.officialUpdatedAt||null,
-       source:(livePayload.source||'BOAT RACE公式')+'・レース後取得',
-       payload:livePayload,is_closing_snapshot:false
-      });
-      if(saveFallbackError)console.warn('レース後取得オッズの保存に失敗:',saveFallbackError);
-     }
-    }
-   }
-   if(!raw)throw new Error(validPayouts.length
-    ?'確定払戻データは取得済みですが、公式3連単オッズを取得できませんでした。締切時保存オッズも見つかっていません。'
-    :(livePayload?.error||'公式オッズ・締切時保存オッズともに見つかりませんでした。'));
-
-   const normalize=value=>String(value??'').replace(/[^1-6]/g,'');
-   const readTrifectaOdds=(source,combo)=>{
-    const key=normalize(combo);
-    if(key.length!==3)return null;
-    if(Array.isArray(source)){
-     const row=source.find(v=>normalize(v?.combination??v?.bet??v?.key??v?.betting_number??v?.bet_no)===key);
-     const value=Number(row?.odds??row?.odds_value??row?.value??row?.payout_odds);
-     return Number.isFinite(value)&&value>0?value:null;
-    }
-    // 公式API・保存payloadの3連単は「1着→2着→3着」の3階層オブジェクト。
-    const nested=source?.[key[0]]?.[key[1]]?.[key[2]];
-    const direct=source?.[key];
-    const value=Number(nested??direct);
-    return Number.isFinite(value)&&value>0?value:null;
-   };
-   const matched=bets.map(b=>{
-    const combo=normalize(b),odds=readTrifectaOdds(raw,combo);
-    return {combo,odds};
-   });
-   const available=matched.filter(x=>x.odds),allAvailable=matched.length>0&&available.length===matched.length;
-   const inverseSum=allAvailable?available.reduce((sum,x)=>sum+1/x.odds,0):0;
-   const combined=inverseSum>0?1/inverseSum:null;
-   oddsBox.innerHTML='<h4 style="margin:0 0 8px;color:#67e8f9">買い目別オッズ・合成オッズ</h4><div class="small muted" style="margin-bottom:7px">'+oddsSourceLabel+'</div><div style="display:flex;flex-wrap:wrap;gap:6px">'+matched.map(x=>'<span style="padding:7px 9px;border:1px solid #35556a;border-radius:8px;background:#1c3343;color:#e0f2fe;font-weight:850">'+x.combo.split('').join('-')+'｜'+(x.odds?x.odds.toFixed(1)+'倍':'未取得')+'</span>').join('')+'</div><p style="margin:10px 0 0;font-size:19px;font-weight:900;color:#67e8f9">合成オッズ：'+(combined?combined.toFixed(2)+'倍':'算出保留（オッズ '+available.length+'/'+matched.length+'点取得）')+'</p><p class="small muted" style="margin:6px 0 0">全買い目のオッズが取得できた場合のみ合成オッズを確定表示します。</p>';
-  }catch(oddsError){oddsBox.innerHTML='<h4 style="margin:0 0 8px;color:#67e8f9">買い目別オッズ・合成オッズ</h4><p class="small muted">オッズ取得エラー：'+escapeHtml(oddsError?.message||String(oddsError))+'</p>';}
-  panel.dataset.loaded='true';
- }catch(error){
-  if(auto){console.warn('展示後予想の自動保存に失敗:',error);panel.dataset.loaded='error';}
-  else panel.innerHTML='<p class="small" style="color:#fbbf24">展示後の再評価を表示できませんでした：'+escapeHtml(error?.message||String(error))+'</p><button type="button" data-post-ex-retry style="margin-top:8px;padding:8px 12px;border-radius:8px">もう一度読み込む</button>';
- }finally{inlinePostExhibitionBusy=false;}
+ const opening=panel.classList.contains('hidden');
+ if(!opening){panel.classList.add('hidden');article.setAttribute('aria-expanded','false');return;}
+ panel.classList.remove('hidden');article.setAttribute('aria-expanded','true');
+ if(panel.dataset.readBusy==='true')return;
+ const date=$('homeDate')?.value||localDate(),venueCode=Number(article.dataset.openPostExhibition),raceNo=Number(article.dataset.raceNo);
+ const venue=venues.find(name=>Number(venueCodes[name])===venueCode);
+ if(!venue||!Number.isInteger(raceNo)||raceNo<1||raceNo>12){panel.textContent='レースを特定できません。';return;}
+ panel.dataset.readBusy='true';
+ try{await renderRacePredictionPurchasePanel({date,venue,raceNo,panel});}
+ finally{panel.dataset.readBusy='false';}
 }
 $('mainPredictionRaceCards')?.addEventListener('click',event=>{
  const retry=event.target.closest('[data-post-ex-retry]');
@@ -5497,9 +5293,13 @@ async function renderRacePredictionPurchasePanel({date,venue,raceNo,panel}){
   const fallback=access.prediction||null;
   const pre=access.pre_prediction||(fallback&&fallback.engine_version!=='standard_post_exhibition_v1'?fallback:null);
   const post=access.post_prediction||(fallback?.engine_version==='standard_post_exhibition_v1'?fallback:null);
-  const raw=access.post_odds?.trifecta;
+  let sharedOdds=null;
+  if(post){try{const {data,error}=await cloudClient.rpc('suijin_shared_race_odds',{p_date:date,p_venue:venueCode,p_race:Number(raceNo)});if(!error&&data?.odds&&data.status==='near_deadline_unconfirmed')sharedOdds=data;}catch(e){console.warn('共通オッズ参照失敗:',e);}}
+  const preferShared=sharedOdds?.confidence==='high'||(sharedOdds?.confidence==='normal'&&!access.post_odds?.closing);
+  const raw=preferShared?sharedOdds.odds:access.post_odds?.trifecta;
+  const oddsLabel=preferShared?'共通・締切付近参考オッズ（最終未確認／信頼度：'+(sharedOdds.confidence==='high'?'高':'通常')+'）':access.post_odds?.closing?'締切時保存オッズ':'保存済みオッズ';
   const norm=v=>String(v??'').replace(/[^1-6]/g,'');
-  const oddsHtml=post?(()=>{const bets=Array.isArray(post.bet_combinations)?post.bet_combinations:[];const matched=bets.map(b=>{const k=norm(b);const row=Array.isArray(raw)?raw.find(v=>norm(v?.combination??v?.bet??v?.key??v?.betting_number??v?.bet_no)===k):null;const n=Number(Array.isArray(raw)?row?.odds??row?.odds_value??row?.value??row?.payout_odds:raw?.[k[0]]?.[k[1]]?.[k[2]]??raw?.[k]);return {k,n:Number.isFinite(n)&&n>0?n:null};});const available=matched.filter(x=>x.n);const sum=matched.length&&available.length===matched.length?available.reduce((a,x)=>a+1/x.n,0):0;return '<section class="panel"><h4>買い目別オッズ・合成オッズ</h4><p class="small muted">'+(access.post_odds?.closing?'締切時保存オッズ':'保存済みオッズ')+'</p><div>'+matched.map(x=>'<span style="display:inline-block;margin:4px">'+esc(x.k.split('').join('-'))+'｜'+(x.n?x.n.toFixed(1)+'倍':'未取得')+'</span>').join('')+'</div><p style="color:#67e8f9;font-weight:900">合成オッズ：'+(sum?(1/sum).toFixed(2)+'倍':'算出保留（'+available.length+'/'+matched.length+'点取得）')+'</p></section>';})():'';
+  const oddsHtml=post?(()=>{const bets=Array.isArray(post.bet_combinations)?post.bet_combinations:[];const matched=bets.map(b=>{const k=norm(b);const row=Array.isArray(raw)?raw.find(v=>norm(v?.combination??v?.bet??v?.key??v?.betting_number??v?.bet_no)===k):null;const n=Number(Array.isArray(raw)?row?.odds??row?.odds_value??row?.value??row?.payout_odds:raw?.[k[0]]?.[k[1]]?.[k[2]]??raw?.[k]);return {k,n:Number.isFinite(n)&&n>0?n:null};});const available=matched.filter(x=>x.n);const sum=matched.length&&available.length===matched.length?available.reduce((a,x)=>a+1/x.n,0):0;return '<section class="panel"><h4>買い目別オッズ・合成オッズ</h4><p class="small muted">'+oddsLabel+'</p><div>'+matched.map(x=>'<span style="display:inline-block;margin:4px">'+esc(x.k.split('').join('-'))+'｜'+(x.n?x.n.toFixed(1)+'倍':'未取得')+'</span>').join('')+'</div><p style="color:#67e8f9;font-weight:900">合成オッズ：'+(sum?(1/sum).toFixed(2)+'倍':'算出保留（'+available.length+'/'+matched.length+'点取得）')+'</p></section>';})():'';
   panel.innerHTML=renderStage(pre,'事前予想')+renderStage(post,'展示後予想')+oddsHtml;
   if(access.admin_preview===true){
    const original=panel.innerHTML;
