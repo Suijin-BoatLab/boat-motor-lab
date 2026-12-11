@@ -4337,87 +4337,14 @@ async function loadShadowComparison(){
  status.textContent='A・B4・B1の基本成績と拡張成績を照合しています…';
  try{
   const owner=cloudUser.id;
-  const fetchPages=async(prediction)=>{
-   const out=[];
-   for(let offset=0;;offset+=500){
-    if(cloudUser?.id!==owner)throw new Error('ログイン状態が変更されました');
-    const q=prediction?cloudClient.from('suijin_shadow_prediction_trials').select('id,race_date,venue_code,venue_name,race_no,variant,bet_combinations,unit_stake_yen,investment_yen').eq('user_id',owner).gte('race_date',from).lte('race_date',to):cloudClient.rpc('suijin_shared_race_results',{p_from:from,p_to:to}).select('id,race_date,venue_code,race_no,result_combination,payout_yen,result_status').gte('race_date',from).lte('race_date',to).eq('result_status','fetched');
-    const {data,error}=await q.order('race_date').order('venue_code').order('race_no').order('id').range(offset,offset+499);
-    if(error)throw error;
-    out.push(...(data||[]));
-    if((data||[]).length<500)break;
-   }
-   return out;
-  };
-  const [rows,payouts]=await Promise.all([fetchPages(true),fetchPages(false)]);
+  const {data:aggregate,error}=await cloudClient.rpc('suijin_shared_shadow_comparison',{p_from:from,p_to:to});
+  if(error)throw error;
   if(cloudUser?.id!==owner||($('shadowFrom')?.value||'2026-12-05')!==from||($('shadowTo')?.value||'2026-12-07')!==to)return;
-  const resultMap=new Map((payouts||[]).map(x=>[x.race_date+'|'+x.venue_code+'|'+x.race_no,x]));
+  if(!aggregate?.totals)throw new Error('共通集計データがありません');
   const venueNames={1:'桐生',2:'戸田',3:'江戸川',4:'平和島',5:'多摩川',6:'浜名湖',7:'蒲郡',8:'常滑',9:'津',10:'三国',11:'びわこ',12:'住之江',13:'尼崎',14:'鳴門',15:'丸亀',16:'児島',17:'宮島',18:'徳山',19:'下関',20:'若松',21:'芦屋',22:'福岡',23:'唐津',24:'大村'};
   const blank=()=>({races:0,checked:0,hits:0,bets:0,investment:0,returned:0});
   const variants=['A','B4','B1','A拡張','B4拡張'];
-  const sourceRows={
-   A:rows.filter(x=>x.variant==='A10'||x.variant==='A'),
-   A追加5:rows.filter(x=>x.variant==='A追加5'),
-   B4:rows.filter(x=>x.variant==='B4-10'||x.variant==='B4'),
-   B4追加5:rows.filter(x=>x.variant==='B4追加5'),
-   B1:rows.filter(x=>x.variant==='B1')
-  };
-  const summarize=(baseRows,extraRows=[])=>{
-   const byRace=new Map();
-   for(const row of [...baseRows,...extraRows]){
-    const key=row.race_date+'|'+row.venue_code+'|'+row.race_no;
-    if(!byRace.has(key))byRace.set(key,{row,bets:[],investment:0});
-    const item=byRace.get(key);
-    const bets=Array.isArray(row.bet_combinations)?row.bet_combinations:[];
-    item.bets.push(...bets);
-    item.investment+=Number(row.investment_yen??bets.length*Number(row.unit_stake_yen||100));
-   }
-   const out=blank();
-   for(const [key,item] of byRace){
-    out.races++;
-    out.bets+=item.bets.length;
-    out.investment+=item.investment;
-    const res=resultMap.get(key);
-    if(!res)continue;
-    out.checked++;
-    if(item.bets.includes(String(res.result_combination||''))){
-     out.hits++;
-     out.returned+=Number(res.payout_yen)||0;
-    }
-   }
-   return out;
-  };
-  const specs={
-   A:{base:sourceRows.A,extra:[]},
-   'A拡張':{base:sourceRows.A,extra:sourceRows['A追加5']},
-   B4:{base:sourceRows.B4,extra:[]},
-   'B4拡張':{base:sourceRows.B4,extra:sourceRows['B4追加5']},
-   B1:{base:sourceRows.B1,extra:[]}
-  };
-  const totals=Object.fromEntries(variants.map(v=>[v,summarize(specs[v].base,specs[v].extra)]));
-  const byVenue=new Map(),byDay=new Map();
-  for(const row of rows){
-   const code=Number(row.venue_code),day=row.race_date;
-   if(!byVenue.has(code))byVenue.set(code,{});
-   if(!byDay.has(day))byDay.set(day,{});
-  }
-  for(const [key,group] of byVenue){
-   const venueRows=rows.filter(x=>Number(x.venue_code)===key);
-   const resultKeys=new Set(venueRows.map(x=>x.race_date+'|'+x.venue_code+'|'+x.race_no));
-   for(const v of variants){
-    const base=specs[v].base.filter(x=>resultKeys.has(x.race_date+'|'+x.venue_code+'|'+x.race_no));
-    const extra=specs[v].extra.filter(x=>resultKeys.has(x.race_date+'|'+x.venue_code+'|'+x.race_no));
-    group[v]=summarize(base,extra);
-   }
-  }
-  for(const [day,group] of byDay){
-   const dayKeys=new Set(rows.filter(x=>x.race_date===day).map(x=>x.race_date+'|'+x.venue_code+'|'+x.race_no));
-   for(const v of variants){
-    const base=specs[v].base.filter(x=>dayKeys.has(x.race_date+'|'+x.venue_code+'|'+x.race_no));
-    const extra=specs[v].extra.filter(x=>dayKeys.has(x.race_date+'|'+x.venue_code+'|'+x.race_no));
-    group[v]=summarize(base,extra);
-   }
-  }
+  const totals=aggregate.totals,byVenue=new Map(Object.entries(aggregate.byVenue||{}).map(([k,v])=>[Number(k),v])),byDay=new Map(Object.entries(aggregate.byDay||{}));
   const yen=n=>'¥'+Math.round(n||0).toLocaleString('ja-JP'),pct=(a,b)=>b?(a/b*100).toFixed(1)+'%':'—';
   const card=(v,x,caption='')=>'<div class="panel"><b>'+v+'</b>'+(caption?'<div class="small muted">'+caption+'</div>':'')+'<div class="small muted">対象 '+x.races+'レース／結果確定 '+x.checked+'レース</div><h2>回収率 '+pct(x.returned,x.investment)+'</h2><div class="small">的中 '+x.hits+'レース（'+pct(x.hits,x.checked)+'）</div><div class="small">購入点数 '+x.bets.toLocaleString('ja-JP')+'点</div><div class="small">購入金額 '+yen(x.investment)+'</div><div class="small">払戻金額 '+yen(x.returned)+'</div><div class="small">収支 <b style="color:'+(x.returned-x.investment>=0?'#14865e':'#c64c4c')+'">'+yen(x.returned-x.investment)+'</b></div></div>';
   overall.innerHTML=variants.map(v=>card(v,totals[v],v==='A拡張'?'A基本＋A追加5の合算':v==='B4拡張'?'B4基本＋B4追加5の合算':'基本パターン')).join('');
@@ -4429,8 +4356,8 @@ async function loadShadowComparison(){
   for(const [day,group] of [...byDay.entries()].sort((a,b)=>a[0].localeCompare(b[0])))daily+='<tr><th>'+day+'</th>'+variants.map(v=>cell(group[v]||blank())).join('')+'</tr>';
   daily+='</tbody></table>';dailyBox.innerHTML=byDay.size?daily:'<div class="empty">対象期間の記録はまだありません。</div>';
   const missing=variants.filter(v=>!totals[v].races).join('・');
-  const extMissing=[!sourceRows['A追加5'].length?'A追加5':null,!sourceRows['B4追加5'].length?'B4追加5':null].filter(Boolean).join('・');
-  status.textContent='読み込み完了：'+(rows||[]).length+'件の方式別記録。払戻データ '+(payouts||[]).length+'レース。'+(missing?' 記録なし：'+missing+'。':'')+(extMissing?' 追加データなし：'+extMissing+'。':'')+'拡張カードは基本＋追加分をレース単位で合算しています。';
+  const extMissing=[!aggregate.extra_a_count?'A追加5':null,!aggregate.extra_b4_count?'B4追加5':null].filter(Boolean).join('・');
+  status.textContent='読み込み完了：' +aggregate.record_count+'件の方式別記録。払戻データ '+aggregate.payout_count+'レース。'+(missing?' 記録なし：'+missing+'。':'')+(extMissing?' 追加データなし：'+extMissing+'。':'')+'拡張カードは基本＋追加分をレース単位で合算しています。';
  }catch(e){status.textContent='読み込みエラー：'+(e?.message||String(e));overall.innerHTML='<div class="empty">成績を読み込めませんでした。</div>';}
 }
 $('shadowReload')?.addEventListener('click',loadShadowComparison);
