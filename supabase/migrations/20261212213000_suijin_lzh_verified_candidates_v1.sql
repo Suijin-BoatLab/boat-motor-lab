@@ -1,0 +1,8 @@
+create view private.suijin_lzh_verified_candidates_v1 with (security_invoker=true) as
+select l.race_date,l.venue as venue_code,l.race_no,l.lane,(l.payload->>'motor')::integer motor_number,l.payload->>'reg' racer_registration_no,l.payload->>'name' racer_name,l.payload->>'racer_class' racer_class,(l.payload->>'exhibition')::numeric exhibition_time,(l.payload->>'course')::smallint actual_course,l.payload->>'finish' finish_label,l.motor_start_date
+from private.suijin_lzh_rows_v1 l
+where l.status='missing_candidate' and l.payload->>'reg' ~ '^[0-9]{4}$' and l.payload->>'motor' ~ '^[0-9]+$' and (l.payload->>'motor')::integer>0 and l.payload->>'course' ~ '^[1-6]$' and l.payload->>'finish' ~ '^0?[1-6]$' and (l.payload->>'exhibition')::numeric between 5 and 9
+and l.motor_start_date=(select max(g.motor_start_date) from (select motor_start_date from public.suijin_motor_generation_dates where venue_code=l.venue union all select motor_start_date from public.suijin_motor_reset_confirmations where venue_code=l.venue) g)
+and not exists(select 1 from public.historical_motor_entries h where (h.race_date,h.venue_code,h.race_no,h.lane)=(l.race_date,l.venue,l.race_no,l.lane))
+and not exists(select 1 from public.historical_racer_entries h where (h.race_date,h.venue_code,h.race_no,h.lane)=(l.race_date,l.venue,l.race_no,l.lane) and (h.racer_registration_no is distinct from l.payload->>'reg' or (h.actual_course is not null and h.actual_course<>(l.payload->>'course')::integer) or (h.finish_rank is not null and h.finish_rank<>(l.payload->>'finish')::integer)));
+revoke all on private.suijin_lzh_verified_candidates_v1 from public,anon,authenticated;
