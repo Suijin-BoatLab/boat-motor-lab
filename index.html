@@ -1794,16 +1794,9 @@ header nav button[data-tab]:not([data-tab="home"]).active{background:#32164c!imp
  <p class="muted small">登録済みのF履歴とF休みの日程を確認・更新できます。休み日程が未登録の場合、消化済みとは判定しません。</p>
  <div class="panel">
   <div class="actions"><button class="btn secondary" id="refreshFHistory">F履歴を更新</button></div>
-  <h2>全選手のF履歴を補完</h2>
-  <p class="small muted">選手マスターに登録された全選手を対象に、艇愛ボートレースDBから直近180日以内の全出走結果を自動取得し、本番Fを登録します。内部では通信負荷を抑えるため6名ずつ処理します。</p>
-  <div class="grid">
-   <div class="field"><label for="fBackfillFrom">取得開始日（最大180日）</label><input id="fBackfillFrom" type="date"></div>
-   <div class="field"><label for="fBackfillTo">取得終了日</label><input id="fBackfillTo" type="date"></div>
-   
-  </div>
-  <div class="actions"><button class="btn primary" id="runFBackfill">全選手のF履歴を一括取得</button></div>
-  <p class="small muted" id="fBackfillStatus" aria-live="polite">ボタンを1回押すと、対象選手を6名ずつ自動で最後まで取得します。</p>
-  <p class="small muted">データ提供：<a href="https://boatrace-db.jp/" target="_blank" rel="noopener">艇愛ボートレースDB</a>。更新は原則1日1回です。過去180日より前のF履歴はこの処理だけでは補完されません。選手名簿は「保存・設定」の選手マスターで管理します。</p>
+  <p class="small muted">共通DBは保存済みレース結果からサーバーで更新します。外部一括取得は停止中です。</p>
+  <div hidden><input id="fBackfillFrom" type="date"><input id="fBackfillTo" type="date"><button id="runFBackfill" disabled>停止中</button><span id="fBackfillStatus"></span></div>
+  <div id="fManualAdmin" hidden>
   <h2>F履歴を追加</h2>
   <div class="grid">
    <div class="field"><label for="fNewReg">選手登録番号</label><input id="fNewReg" inputmode="numeric" placeholder="例：3812"></div>
@@ -1815,6 +1808,7 @@ header nav button[data-tab]:not([data-tab="home"]).active{background:#32164c!imp
    <div class="field"><label for="fNewType">Fの種類</label><select id="fNewType"><option value="本番F">本番F</option><option value="その他">その他（内容をメモ）</option></select></div>
   </div>
   <div class="actions"><button class="btn primary" id="addFIncident">F履歴を登録</button></div>
+  </div>
   <p class="small muted" id="fHistoryStatus" aria-live="polite">ログイン後にF履歴を読み込みます。</p>
   <div id="fHistorySummary" class="statgrid"></div>
   <h2>全選手のF情報一覧</h2>
@@ -4280,7 +4274,7 @@ async function loadPrivateReviewCoverage(){if(!cloudUser||cloudUser.id!==suijinT
 let privateReviewRequest=0;
 async function loadPrivateReview(){if(!cloudUser||cloudUser.id!==suijinTestOwner||suijinEffectiveTestMode()!=='admin')return;void loadPrivateReviewConfig();void loadPrivateReviewDetails();void loadPrivateReviewOdds();void loadPrivateReviewCoverage();const id=++privateReviewRequest;const el=k=>document.getElementById(k);const status=el('privateReviewStatus');status.textContent='集計中…';try{const {data,error}=await cloudClient.rpc('suijin_private_review_summary',{p_from:el('privateReviewFrom').value,p_to:el('privateReviewTo').value,p_venue:el('privateReviewVenue').selectedIndex,p_stage:el('privateReviewStage').selectedIndex?'post':'initial'});if(id!==privateReviewRequest||!cloudUser||cloudUser.id!==suijinTestOwner||suijinEffectiveTestMode()!=='admin')return;if(error)throw error;const keys=['current','A','B','C','D','E','fusion','independent','venue_optimized'];const names=['現行','A型','B型','C型','D型','E型','融合型','履歴独立型','場別最適化型'];const rows=Array.isArray(data)?data:[];const pct=v=>v==null?'―':Number(v).toFixed(2)+'%';el('privateReviewRows').replaceChildren(...keys.map((k,i)=>{const x=rows.find(r=>r.variant===k);const tr=document.createElement('tr');for(const v of [names[i],x?String(x.settled)+'/'+String(x.generated):'―',pct(x?.hit_rate),pct(x?.roi)]){const td=document.createElement('td');td.textContent=v;tr.append(td);}return tr;}));const top=el('privateReviewTop'),table=document.createElement('table');const addTop=(vals,head=false)=>{const tr=document.createElement('tr');for(const v of vals){const td=document.createElement(head?'th':'td');td.textContent=v;tr.append(td);}table.append(tr);};addTop(['方式','通常','最高配当除外'],true);keys.forEach((k,i)=>{const x=rows.find(r=>r.variant===k);addTop([names[i],pct(x?.roi),pct(x?.roi_without_top_payout)]);});top.replaceChildren(table);const note=document.createElement('p');note.textContent='最高払戻1件を除外。購入額は維持。';top.append(note);el('privateReviewCounts').textContent=rows.length?'確定／生成：'+keys.map((k,i)=>{const x=rows.find(r=>r.variant===k);return names[i]+' '+(x?x.settled+'/'+x.generated:'―');}).join(' ／ '):'生成データなし';status.textContent=el('privateReviewTo').value==='2026-12-12'?'12/12事後検証（8方式・場別最適化型は元データ未取得のため対象外）。正式成績には含めません。':(rows.length?'対象Rは確定／生成。1点100円の仮想集計。':'正式検証データはまだありません。')+(el('privateReviewFrom').value==='2026-12-12'?'（12/12事後検証は除外）':'');}catch(e){if(id===privateReviewRequest)status.textContent='集計取得失敗：'+String(e.message||e);}}
 document.addEventListener('change',e=>{if(['privateReviewFrom','privateReviewTo','privateReviewVenue','privateReviewStage'].includes(e.target.id))loadPrivateReview();});document.addEventListener('click',e=>{if(e.target.id==='privateReviewReload')loadPrivateReview();});
-function showTabUnchecked(tab){if(tab==='privatePredictionReview'&&(!cloudUser||cloudUser.id!==suijinTestOwner||suijinEffectiveTestMode()!=='admin'))tab='home';if(tab==='privatePredictionReview')void loadPrivateReview();if(tab==='targets')tab='prediction';if(['prediction','mainPrediction'].includes(tab)&&(!cloudUser||cloudUser.id!==suijinTestOwner||suijinEffectiveTestMode()!=='admin'))tab='home';document.querySelectorAll('main section').forEach(s=>s.classList.toggle('hidden',s.id!==tab));const navTab=(tab==='racecards'||tab==='analysis'||tab==='fHistory'?'home':tab==='racePredictionWorkspace'?'prediction':tab);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===navTab));const nav=document.querySelector('header nav'),activeNav=nav?.querySelector('button[data-tab="'+navTab+'"]');if(nav&&activeNav){const targetLeft=Math.max(0,activeNav.offsetLeft-(nav.clientWidth-activeNav.offsetWidth)/2);nav.scrollTo({left:targetLeft,behavior:'smooth'});}if(tab==='history'){renderHistory();loadAutoPredictionHistory();}if(tab==='fHistory')renderFHistory();if(tab==='shobugake')renderShobugake();if(tab==='backtest'){loadSpecialTrainingStats();loadBacktestRuns();if(typeof renderTargetRaces==='function')renderTargetRaces();}if(tab==='shadowCompare'){loadCombinedOddsReview();loadShadowComparison();const dailyDate=$('dailyVenueRecoveryDate');if(dailyDate&&!dailyDate.value)dailyDate.value=localDate();loadDailyVenueRecovery();}if(tab==='todayTest'){loadRacePatternTrials();}if(tab==='mainPrediction'){loadMainPredictionCumulative();loadAutoPredictionQueue();loadMainPredictionRaceCards();}if(tab==='backup')loadRacerMaster();if(tab==='prediction'){renderTargetRaces();if($('methodTrialDate')&&!$('methodTrialDate').value)$('methodTrialDate').value=$('homeDate')?.value||localDate();loadPredictionMethodTrials();}if(tab==='analysis'){renderAnalysis();loadHistoricalMotorHistory();}if(tab==='backup'){$('backupCount').textContent=races.length+'レース';updateBackupStatus();const notice=$('storageRecoveryNotice');if(notice)notice.classList.toggle('hidden',!startupStorageIssue);}saveAppViewState({tab,venue:homeVenue,race:homeRace,date:$('homeDate')?.value||localDate()});window.scrollTo(0,0)}
+function showTabUnchecked(tab){if(tab==='privatePredictionReview'&&(!cloudUser||cloudUser.id!==suijinTestOwner||suijinEffectiveTestMode()!=='admin'))tab='home';if(tab==='privatePredictionReview')void loadPrivateReview();if(tab==='targets')tab='prediction';if(['prediction','mainPrediction'].includes(tab)&&(!cloudUser||cloudUser.id!==suijinTestOwner||suijinEffectiveTestMode()!=='admin'))tab='home';document.querySelectorAll('main section').forEach(s=>s.classList.toggle('hidden',s.id!==tab));const navTab=(tab==='racecards'||tab==='analysis'||tab==='fHistory'?'home':tab==='racePredictionWorkspace'?'prediction':tab);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===navTab));const nav=document.querySelector('header nav'),activeNav=nav?.querySelector('button[data-tab="'+navTab+'"]');if(nav&&activeNav){const targetLeft=Math.max(0,activeNav.offsetLeft-(nav.clientWidth-activeNav.offsetWidth)/2);nav.scrollTo({left:targetLeft,behavior:'smooth'});}if(tab==='history'){renderHistory();loadAutoPredictionHistory();}if(tab==='fHistory'){renderFHistory();renderAllRacerFInfo();}if(tab==='shobugake')renderShobugake();if(tab==='backtest'){loadSpecialTrainingStats();loadBacktestRuns();if(typeof renderTargetRaces==='function')renderTargetRaces();}if(tab==='shadowCompare'){loadCombinedOddsReview();loadShadowComparison();const dailyDate=$('dailyVenueRecoveryDate');if(dailyDate&&!dailyDate.value)dailyDate.value=localDate();loadDailyVenueRecovery();}if(tab==='todayTest'){loadRacePatternTrials();}if(tab==='mainPrediction'){loadMainPredictionCumulative();loadAutoPredictionQueue();loadMainPredictionRaceCards();}if(tab==='backup')loadRacerMaster();if(tab==='prediction'){renderTargetRaces();if($('methodTrialDate')&&!$('methodTrialDate').value)$('methodTrialDate').value=$('homeDate')?.value||localDate();loadPredictionMethodTrials();}if(tab==='analysis'){renderAnalysis();loadHistoricalMotorHistory();}if(tab==='backup'){$('backupCount').textContent=races.length+'レース';updateBackupStatus();const notice=$('storageRecoveryNotice');if(notice)notice.classList.toggle('hidden',!startupStorageIssue);}saveAppViewState({tab,venue:homeVenue,race:homeRace,date:$('homeDate')?.value||localDate()});window.scrollTo(0,0)}
 let oddsReviewData=null, oddsReviewRequest=0, oddsReviewOwner=null;
 function renderCombinedOddsReview(){
  const status=$('oddsReviewStatus'),table=$('oddsReviewTable'),date=$('oddsReviewDate');
@@ -4548,9 +4542,11 @@ $('shobugakeTo')?.addEventListener('change',renderShobugake);
 
 async function renderFHistory(){
  const status=$('fHistoryStatus'),list=$('fHistoryList'),summary=$('fHistorySummary');
+ $('fManualAdmin').hidden=!(cloudUser&&cloudUser.id===suijinTestOwner&&suijinEffectiveTestMode()==='admin');
  if(!cloudClient||!cloudUser){status.textContent='F履歴を見るには「保存・設定」からログインしてください。';list.innerHTML='';summary.innerHTML='';return}
  status.textContent='F履歴を読み込んでいます…';list.innerHTML='';summary.innerHTML='';
- const {data,error}=await cloudClient.rpc('suijin_admin_f_history');
+ const canEdit=cloudUser.id===suijinTestOwner&&suijinEffectiveTestMode()==='admin';
+ const {data,error}=canEdit?await cloudClient.rpc('suijin_admin_f_history'):await cloudClient.rpc('suijin_shared_f_history',{p_regs:null});
  if(error){status.textContent='F履歴を読み込めませんでした：'+error.message;return}
  const rows=data||[],today=new Date().toLocaleDateString('sv-SE');
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -4564,7 +4560,8 @@ async function renderFHistory(){
  if(!rows.length){status.textContent='登録されているF履歴はありません。';list.innerHTML='<div class="empty">F履歴はまだありません。</div>';return}
  const statusOf=r=>!r.suspension_start_date||!r.suspension_end_date?'未登録':today<r.suspension_start_date?'開始前':today<=r.suspension_end_date?'消化中':'消化済み';
  list.innerHTML='<div class="f-history-table-wrap"><table><thead><tr><th>選手・F発生日</th><th>場所</th><th>累計F／当期F</th><th>休み開始日</th><th>休み終了日</th><th>状況</th><th>保存</th></tr></thead><tbody>'+rows.map(r=>'<tr data-f-row="'+esc(r.id)+'"><td><b>'+esc(r.racer_name||'選手名未登録')+'</b><br><span class="small muted">登録 '+esc(r.racer_registration_no)+'／'+esc(r.incident_date)+'</span></td><td>'+esc(r.venue_name||'—')+' '+esc(r.race_no||'—')+'R／'+esc(r.lane||'—')+'号艇<br><span class="small muted">'+esc(r.f_type||'本番F')+'</span></td><td>'+counts.get(r.racer_registration_no)+'回／'+(periodCounts.get(r.racer_registration_no)||0)+'回</td><td><input type="date" data-f-start value="'+esc(r.suspension_start_date||'')+'" aria-label="F休み開始日"></td><td><input type="date" data-f-end value="'+esc(r.suspension_end_date||'')+'" aria-label="F休み終了日"></td><td>'+esc(r.current_suspension_status||statusOf(r))+(r.suspension_days?'（'+esc(r.suspension_days)+'日）':'')+(r.may_be_unserved_carryover?'／前期持越し候補':'')+'<br><span class="small muted">'+esc(r.examination_period_start||'期不明')+'／同期期'+esc(r.f_order_in_examination_period||'—')+'本目</span></td><td><button class="btn secondary" data-f-save="'+esc(r.id)+'">保存</button></td></tr>').join('')+'</tbody></table></div>';
- status.textContent='F履歴 '+rows.length+'件を表示中。休み日程を入力して保存できます。';
+ if(!canEdit){list.querySelectorAll('input').forEach(el=>el.disabled=true);list.querySelectorAll('[data-f-save]').forEach(el=>el.remove());}
+ status.textContent='F履歴 '+rows.length+'件を表示中。'+(canEdit?'休み日程を入力して保存できます。':'閲覧専用です。');
  list.querySelectorAll('[data-f-save]').forEach(btn=>btn.addEventListener('click',async()=>{
   const tr=btn.closest('tr'),start=tr.querySelector('[data-f-start]').value||null,end=tr.querySelector('[data-f-end]').value||null;
   if((start&&!end)||(!start&&end)||(start&&end&&end<start)){status.textContent='開始日と終了日を両方入力し、終了日は開始日以降にしてください。';return}
@@ -4652,6 +4649,7 @@ $('refreshFHistory').addEventListener('click',renderAllRacerFInfo);
   const days=Math.round((Date.parse(to+'T00:00:00Z')-Date.parse(from+'T00:00:00Z'))/86400000)+1;
   if(days>180){status.textContent='取得期間は最大180日です。';return;}
   if(btn.disabled)return;
+  status.textContent='外部一括取得は停止中です。';return;
   btn.disabled=true;btn.textContent='一括取得中…';
   let offset=0,total=0,processed=0,saved=0,failures=0,round=0;
   try{
@@ -4686,6 +4684,7 @@ $('refreshFHistory').addEventListener('click',renderAllRacerFInfo);
 $('addFIncident').addEventListener('click',async()=>{
  const status=$('fHistoryStatus'),btn=$('addFIncident');
  if(!cloudClient||!cloudUser){status.textContent='先に「保存・設定」からログインしてください。';return}
+ if(cloudUser.id!==suijinTestOwner||suijinEffectiveTestMode()!=='admin'){status.textContent='管理者専用です。';return}
  const reg=$('fNewReg').value.trim(),name=$('fNewName').value.trim()||null,date=$('fNewDate').value,venue=$('fNewVenue').value;
  const raceNo=$('fNewRace').value?Number($('fNewRace').value):null,lane=$('fNewLane').value?Number($('fNewLane').value):null,type=$('fNewType').value;
  if(!/^\d{4}$/.test(reg)||!date||!venue){status.textContent='登録番号（4桁）・F発生日・競艇場を入力してください。';return}
@@ -6816,6 +6815,7 @@ async function renderVenueRaceCards(){
  <button type="button" data-race-menu="series" data-race-no="${n}">今節成績</button>
  <button type="button" data-analyze-race="${n}">モーター情報</button>
  <button type="button" data-score-rate-race="${n}">得点率</button>
+ <button type="button" data-finfo-race="${n}">F情報</button>
  <button type="button" data-prediction-build-race="${n}">予想購入</button>
  <button type="button" data-result-race="${n}">結果</button>
  <button type="button" class="suijin-special-member-tab" data-training-race="${n}" aria-expanded="false">特別会員専用</button>
@@ -7846,11 +7846,13 @@ async function loadRaceFInfo({date,venue,raceNo,racers,panel}){
   const ownAll=incidents.filter(x=>String(x.racer_registration_no)===p.reg);
   // 「本番F」と「F」は同一事故の対になる場合があるため、休み日程・履歴表示はF側を優先する。
   const own=ownAll.filter(x=>String(x.f_type||'').trim()==='F');
-  const effective=own.length?own:ownAll;
+  const effective=ownAll;
   // 期別集計テーブルを優先し、未取得ステータスのスナップショットだけを理由に有効な0件を消さない。
-  const current=summary?.current_f_count??snap?.current_f_count??null;
+  const today=localDate(),year=Number(today.slice(0,4)),month=Number(today.slice(5,7)),periodStart=month>=11?year+'-11-01':month>=5?year+'-05-01':(year-1)+'-11-01',previousStart=month>=11?year+'-05-01':month>=5?(year-1)+'-11-01':(year-1)+'-05-01';
+  const c=effective.filter(h=>h.incident_date>=periodStart).length,prev=effective.filter(h=>h.incident_date>=previousStart&&h.incident_date<periodStart).length;
+  const current=c||(summary?.current_f_count??snap?.current_f_count??null);
   const unserved=summary?.unserved_f_count??snap?.unserved_f_count??null;
-  const previous=summary?.previous_f_count??snap?.previous_f_count??null;
+  const previous=prev||(summary?.previous_f_count??snap?.previous_f_count??null);
   const dated=[...effective].filter(x=>x.suspension_start_date||x.suspension_end_date);
   const active=dated.find(x=>x.current_suspension_status==='消化中'||x.current_suspension_status==='開始前')||dated[0];
   const start=active?.suspension_start_date||snap?.suspension_start_date;
