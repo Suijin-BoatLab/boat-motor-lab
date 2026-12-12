@@ -7756,7 +7756,8 @@ async function renderVenueRaceCards(){
    if(cloudClient&&cloudUser&&recentMotorNumbers.length){
     try{
      const {data:recentRows,error:recentError}=await cloudClient.rpc('suijin_shared_motor_recent_runs',{
-      p_venue_code:venueCodes[venue],p_start_date:motorStartDate,p_end_date:date,
+      // 交換日は共通RPCが検証済みの世代マスターから厳密に決定する。
+      p_venue_code:venueCodes[venue],p_start_date:null,p_end_date:date,
       p_before_race_no:n,p_motor_numbers:recentMotorNumbers
      });
      if(recentError)throw recentError;
