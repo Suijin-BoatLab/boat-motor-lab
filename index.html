@@ -1696,6 +1696,13 @@ header nav button[data-tab]:not([data-tab="home"]).active{background:#32164c!imp
 #racecards #racecardList .race-preview-panel .race-preview-table tbody tr > .racecard-lane.l5{background:#ffe65a!important;color:#202124!important;display:table-cell!important;vertical-align:middle!important;}
 #racecards #racecardList .race-preview-panel .race-preview-table tbody tr > .racecard-lane.l6{background:#4ba892!important;color:#fff!important;display:table-cell!important;vertical-align:middle!important;}
 </style>
+<style id="original-preview-rank-outline-fix">
+#racecards #racecardList .race-preview-panel [data-preview-pane="original"] .race-preview-table tbody td.original-rank-first,#racecards #racecardList .race-preview-panel [data-preview-pane="original"] .race-preview-table tbody td.original-rank-second{position:relative!important;box-shadow:none!important;}
+#racecards #racecardList .race-preview-panel [data-preview-pane="original"] .race-preview-table tbody td.original-rank-first::after,#racecards #racecardList .race-preview-panel [data-preview-pane="original"] .race-preview-table tbody td.original-rank-second::after{content:"";position:absolute;inset:1px;border:2px solid;pointer-events:none;box-sizing:border-box;z-index:2;}
+#racecards #racecardList .race-preview-panel [data-preview-pane="original"] .race-preview-table tbody td.original-rank-first::after{border-color:#ff796b!important;}
+#racecards #racecardList .race-preview-panel [data-preview-pane="original"] .race-preview-table tbody td.original-rank-second::after{border-color:#ffd34e!important;}
+#racecards .race-preview-panel [data-original-status][hidden]{display:none!important;}
+</style>
 </head>
 <body>
 <header><div class="brand">BOAT <span>MOTOR</span> LAB</div><div class="sub">MOTOR PERFORMANCE & RACE HISTORY</div><nav><button class="active" data-tab="home">🚩<br>開催一覧</button><button data-tab="prediction" class="hidden">🎯<br>予想</button><button data-tab="mainPrediction" class="hidden">🎯<br>本線予想</button><button data-tab="todayTest">🧪<br>穴検証</button><button data-tab="revivalTest" class="hidden" style="border:1px solid #a855f7;color:#d8b4fe">◇<br>復活検証</button><button data-tab="shadowCompare">📈<br>方式別検証</button><button data-tab="privatePredictionReview" class="hidden" style="border:1px solid #a855f7;color:#d8b4fe">◇<br>裏予想検証</button><button data-tab="memberOnly">🔒<br>メンバー専用</button><button data-tab="entry">✍️<br>データ入力</button><button data-tab="history">🗂️<br>記録一覧</button><button data-tab="fHistory">🚩<br>F情報</button><button data-tab="backtest">🎯<br>検証</button><button data-tab="suijinAdmin" id="suijinAdminNav" class="hidden">👥<br>会員管理</button><button data-tab="backup">☁️<br>保存・設定</button></nav></header>
@@ -7196,7 +7203,7 @@ async function renderVenueRaceCards(){
        else if(rank===1)cell.classList.add('original-rank-second');
       });
      });
-     if(status)status.textContent=count?'BOATCASTのオリジナル展示データを表示しています。':(cloudUser?'このレースのオリジナル展示データは未掲載、または取得できませんでした。':'取得にはログイン状態が必要です。');
+     if(status){status.hidden=!!count;status.textContent=count?'':(cloudUser?'このレースのオリジナル展示データは未掲載、または取得できませんでした。':'取得にはログイン状態が必要です。');}
      box.dataset.originalLoaded='true';
     }catch(error){if(status)status.textContent='オリジナル展示データを取得できませんでした：'+(error.message||'取得エラー');}
    };
