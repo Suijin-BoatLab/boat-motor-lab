@@ -6425,34 +6425,32 @@ async function renderRaceFrameInfo({race,venue,date,panel}){
  };
  render();
 }
+function selectVerifiedSeriesScoreRows(rows,date,title,dayNo,cutoff=Infinity){
+ const normalize=v=>String(v??'').normalize('NFKC').replace(/\s+/g,'').replace(/^(?:一般|G[123]|SG)/,'');
+ const day=v=>{const t=normalize(v);return t==='初日'?1:Number(t.match(/^(\d+)日目$/)?.[1]||0);};
+ const wanted=normalize(title),current=Number(dayNo),target=Date.parse(date+'T00:00:00Z');
+ if(!wanted||!Number.isInteger(current)||current<1||!Number.isFinite(target))return [];
+ const valid=rows.filter(x=>{
+  const d=Date.parse(x.race_date+'T00:00:00Z'),n=day(x.event_day);
+  const update=String(x.source_updated_label??'').normalize('NFKC').match(/(20\d{2})[年/.-](\d{1,2})[月/.-](\d{1,2})/);
+  const checked=Date.parse(x.source_checked_at);
+  return normalize(x.series_name)===wanted&&n>=1&&n<=current&&target-d===(current-n)*86400000&&!!update&&Date.UTC(+update[1],+update[2]-1,+update[3])===d&&Number.isFinite(checked)&&checked<=cutoff;
+ });
+ const latest=valid.map(x=>x.race_date).sort().pop();
+ return valid.filter(x=>x.race_date===latest);
+}
 async function renderRaceScoreRate({venue,date,entrants,race,section,status,panel}){
  const venueNo=venueCodes[venue];
  status.textContent='各場の公式得点率ランキングを確認しています…';panel.innerHTML='';
  if(!cloudClient){status.textContent='公式データ接続を準備中です。少し待ってから再度開いてください。';return;}
  try{
-  const {data,error}=await cloudClient.from('official_series_score_snapshots')
-   .select('rank,racer_registration_no,racer_name,racer_class,racer_branch,score_rate,total_points,deduction_points,starts_count,series_results,notes,series_name,event_day,source_updated_label,source_checked_at')
-   .eq('race_date',date).eq('venue_code',venueNo).order('rank',{ascending:true});
+  const {data:raw,error}=await cloudClient.from('official_series_score_snapshots')
+   .select('race_date,rank,racer_registration_no,racer_name,racer_class,racer_branch,score_rate,total_points,deduction_points,starts_count,series_results,notes,series_name,event_day,source_updated_label,source_checked_at,required_points')
+   .lte('race_date',date).eq('venue_code',venueNo).order('race_date',{ascending:false}).order('rank',{ascending:true}).limit(500);
   if(error)throw error;
-  if(!data?.length){status.textContent='この開催日の公式得点率はまだ取得されていません。公式ページにランキングが掲載され次第、自動反映します。';return;}
-  const parseSourceDate=label=>{
-   if(!label)return null;
-   const m=String(label).match(/(20\\d{2})\\s*[年/.-]\\s*(\\d{1,2})\\s*[月/.-]\\s*(\\d{1,2})/);
-   if(!m)return null;
-   const y=Number(m[1]),mo=Number(m[2]),d=Number(m[3]),stamp=Date.UTC(y,mo-1,d),check=new Date(stamp);
-   return check.getUTCFullYear()===y&&check.getUTCMonth()===mo-1&&check.getUTCDate()===d?stamp:null;
-  };
-  const raceStamp=Date.parse(String(date)+'T00:00:00Z');
-  const dated=data.map(x=>({row:x,stamp:parseSourceDate(x.source_updated_label)}));
-  const stale=dated.filter(x=>x.stamp!==null&&Number.isFinite(raceStamp)&&x.stamp<raceStamp-2*86400000);
+  const data=selectVerifiedSeriesScoreRows(raw||[],String(date),race?.title,race?.day_number);
+  if(!data.length){status.textContent='この開催節の確認済み公式得点率はまだ取得されていません。';return;}
   const esc=escapeRaceText,fmt=v=>v===null||v===undefined||v===''?'—':Number.isFinite(Number(v))?Number(v).toFixed(2):esc(v);
-  if(stale.length){
-   const label=stale[0].row.source_updated_label||'更新日不明';
-   const checked=stale[0].row.source_checked_at?new Date(stale[0].row.source_checked_at).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'}):'';
-   status.textContent='公式ランキングの更新日が古いため、最新情報としての表示を停止しています。既存データは保管されています。';
-   panel.innerHTML='<div class="notice warning"><b>古い公式データを非表示にしています</b><p>公式ページの更新表示：'+esc(label)+'</p><p>開催日より2日以上古いため、現在の得点率としては使用しません。</p>'+(checked?'<p class="small muted">最終取得：'+esc(checked)+'</p>':'')+'<p class="small muted">データは削除していません。公式ページが更新されると自動で再取得します。</p></div>';
-   return;
-  }
   const entrantSource=entrants||{},entrantsByLane=new Map();
   const entrantPairs=Object.entries(entrantSource).sort((a,b)=>{
    const an=Number(a[0]),bn=Number(b[0]);
@@ -6505,8 +6503,8 @@ async function renderRaceScoreRate({venue,date,entrants,race,section,status,pane
    '</tbody></table></div></div>';
   panel.innerHTML='<div class="score-rate-matrix-scroll"><table class="score-rate-matrix">'+head+body+'</table></div>'+projectedTable+pointsTable;
   const first=data[0],checked=first.source_checked_at?new Date(first.source_checked_at).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'}):'';
-  const unknownDate=dated.some(x=>x.stamp===null);
-  status.textContent='公式情報：'+(first.series_name||'開催名未取得')+(first.event_day?'・'+first.event_day:'')+'／対象 '+selected.length+'名'+(first.source_updated_label?'／'+first.source_updated_label:'')+(checked?'（取得 '+checked+'）':'')+(unknownDate?'／公式更新日未掲載・鮮度未確認':'');
+  const unknownDate=false;
+  status.textContent=(first.race_date!==date?'前回取得分（'+first.race_date+'）／':'')+'公式情報：'+(first.series_name||'開催名未取得')+(first.event_day?'・'+first.event_day:'')+'／対象 '+selected.length+'名'+(first.source_updated_label?'／'+first.source_updated_label:'')+(checked?'（取得 '+checked+'）':'')+(unknownDate?'／公式更新日未掲載・鮮度未確認':'');
   if(unknownDate)panel.insertAdjacentHTML('afterbegin','<div class="notice warning small">この公式ページでは更新日を確認できません。データは公式掲載値ですが、最新更新時刻は未確認です。</div>');
  }catch(error){console.error('公式得点率取得に失敗:',error);status.textContent='公式得点率を読み込めませんでした。時間をおいて再度お試しください。';}
 }
@@ -6641,14 +6639,12 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
    officialQueryInfo={date:normalizedDate,venue:String(venue),venueCode,registrations:regList};
    let {data,error}=await cloudClient.from('official_series_score_snapshots')
     .select('race_date,rank,racer_registration_no,racer_name,score_rate,starts_count,series_name,event_day,source_updated_label,source_checked_at,required_points,total_points')
-    .eq('race_date',normalizedDate).eq('venue_code',venueCode).in('racer_registration_no',regList);
+    .lte('race_date',normalizedDate).eq('venue_code',venueCode).in('racer_registration_no',regList).order('race_date',{ascending:false}).limit(500);
    if(error)throw error;
    data=data||[];
    if(!data.length)officialScoreError='照合結果0件';
    const normalizeReg=value=>String(value??'').replace(/[^0-9]/g,'');
-   const normEvent=v=>String(v??'').normalize('NFKC').replace(/[\s　]/g,'');
-   const normDay=v=>normEvent(v).replace(/^初日$/,'1日目');
-   data=data.filter(item=>eventTitle&&normEvent(item.series_name)===normEvent(eventTitle)&&normDay(item.event_day)===targetDay+'日目');
+   data=selectVerifiedSeriesScoreRows(data,normalizedDate,eventTitle,targetDay,Number.isFinite(cutoffMs)?cutoffMs:-Infinity);
    const officialByReg=new Map();
    data.forEach(item=>{const reg=normalizeReg(item.racer_registration_no);if(reg&&!officialByReg.has(reg))officialByReg.set(reg,item);});
    rows.forEach(x=>{const official=officialByReg.get(normalizeReg(x.reg));if(official&&parseRaceTime(official.source_checked_at)<=cutoffMs&&official.rank!==null&&official.rank!==undefined)x.officialRank=Number(official.rank);});
@@ -6662,7 +6658,7 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
       if(official.score_rate!==null&&official.score_rate!==undefined)x.rate=Number(official.score_rate);
       if(official.starts_count!==null&&official.starts_count!==undefined)x.starts=Number(official.starts_count);
       if(official.total_points!==null&&official.total_points!==undefined)x.scorePoints=Number(official.total_points);
-      if(official.required_points!==null&&official.required_points!==undefined)x.requiredPoints=Number(official.required_points);
+      if(official.race_date===normalizedDate&&official.required_points!==null&&official.required_points!==undefined)x.requiredPoints=Number(official.required_points);
      }
     });
     officialScoreMeta={count:data.length,matched:officialRankMatched||0,seriesName:data[0].series_name,eventDay:data[0].event_day,updated:data[0].source_updated_label,checkedAt:data[0].source_checked_at};
@@ -6685,7 +6681,7 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
   return '<tr><th scope="row" class="racecard-season-racer"><span class="'+laneClass(x.lane)+'">'+x.lane+'号艇</span><span class="racecard-season-racer-name">'+escapeRaceText(x.name)+'</span><small>'+escapeRaceText(x.reg)+'</small></th><td>'+((x.officialRank!==null&&x.officialRank!==undefined)?x.officialRank+'位':'—')+'</td><td class="'+rankClass.trim()+'">'+fmt(x.rate)+'<small>'+x.starts+'走</small></td>'+scenario+'<td>'+((x.requiredPoints!==null&&x.requiredPoints!==undefined)?fmt(x.requiredPoints,0):'—')+'</td><td>'+(x.nextRaceNo?x.nextRaceNo+'R':'—')+'</td></tr>';
  }).join('')+'</tbody>';
  const rankStatus=officialScoreMeta?'公式順位照合：'+(officialScoreMeta.matched||0)+'／'+rows.length+'艇（取得 '+(officialScoreMeta.count||0)+'件）':(cloudClient?'公式順位データ：'+escapeRaceText(officialScoreError||'取得結果0件')+'｜条件 '+escapeRaceText(JSON.stringify(officialQueryInfo||{})):'クラウド接続準備中のため公式順位は未取得です。');
- panel.innerHTML='<div class="racecard-scroll-hint">選手情報を固定して左右にスワイプできます　›</div><div class="racecard-season-scroll" tabindex="0"><table class="racecard-season-table">'+header+body+'</table></div><p class="small muted">1着〜6着は次レースの配点で試算した得点率です。必要得点は取得元に項目がないため、現在は「—」で表示しています。</p>';
+ panel.innerHTML='<div class="racecard-scroll-hint">選手情報を固定して左右にスワイプできます　›</div><div class="racecard-season-scroll" tabindex="0"><table class="racecard-season-table">'+header+body+'</table></div><p class="small muted">1着〜6着は次レースの配点で試算した得点率です。必要得点は当日公式掲載値のみ表示し、不明時は「—」です。'+(officialScoreMeta?' 公式更新：'+escapeRaceText(officialScoreMeta.updated||'不明'):'')+'</p>';
 }
 async function loadRacecardSeriesHistory({date,venue,races,dayNo}){
  const statusEls=document.querySelectorAll('[id^="racecardSeriesStatus-"]');
