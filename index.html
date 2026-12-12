@@ -4550,9 +4550,7 @@ async function renderFHistory(){
  const status=$('fHistoryStatus'),list=$('fHistoryList'),summary=$('fHistorySummary');
  if(!cloudClient||!cloudUser){status.textContent='F履歴を見るには「保存・設定」からログインしてください。';list.innerHTML='';summary.innerHTML='';return}
  status.textContent='F履歴を読み込んでいます…';list.innerHTML='';summary.innerHTML='';
- const {data,error}=await cloudClient.from('racer_f_incidents_enriched')
-  .select('id,racer_registration_no,racer_name,incident_date,venue_name,race_no,lane,f_type,suspension_start_date,suspension_end_date,suspension_days,examination_period_start,examination_period_end,f_order_in_examination_period,current_suspension_status,may_be_unserved_carryover')
-  .eq('user_id',cloudUser.id).order('incident_date',{ascending:false});
+ const {data,error}=await cloudClient.rpc('suijin_admin_f_history');
  if(error){status.textContent='F履歴を読み込めませんでした：'+error.message;return}
  const rows=data||[],today=new Date().toLocaleDateString('sv-SE');
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -4571,7 +4569,7 @@ async function renderFHistory(){
   const tr=btn.closest('tr'),start=tr.querySelector('[data-f-start]').value||null,end=tr.querySelector('[data-f-end]').value||null;
   if((start&&!end)||(!start&&end)||(start&&end&&end<start)){status.textContent='開始日と終了日を両方入力し、終了日は開始日以降にしてください。';return}
   btn.disabled=true;btn.textContent='保存中…';
-  const {error:saveError}=await cloudClient.from('racer_f_incidents').update({suspension_start_date:start,suspension_end_date:end,updated_at:new Date().toISOString()}).eq('id',btn.dataset.fSave).eq('user_id',cloudUser.id);
+  const {error:saveError}=await cloudClient.rpc('suijin_admin_update_f_dates',{p_id:btn.dataset.fSave,p_start:start,p_end:end});
   if(saveError){status.textContent='保存できませんでした：'+saveError.message;btn.disabled=false;btn.textContent='保存';return}
   status.textContent='F休み日程を保存しました。';await renderFHistory();
  }));
