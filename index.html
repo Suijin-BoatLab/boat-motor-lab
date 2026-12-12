@@ -6528,7 +6528,7 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
 
  const resultSafeAt=r=>{if(!cutoffMs)return false;const closed=r?.closed_at?new Date(String(r.closed_at).replace(' ','T')+'+09:00').getTime():NaN;return Number.isFinite(closed)&&closed+30*60*1000<=cutoffMs;};
  const eventTitle=String(currentRace.title||'').replace(/\s+/g,' ').trim();
- const sameEvent=r=>!eventTitle||String(r?.title||'').replace(/\s+/g,' ').trim()===eventTitle;
+ const sameEvent=r=>!!eventTitle&&String(r?.title||'').replace(/\s+/g,' ').trim()===eventTitle;
  const days=[{date,races,dayNo:targetDay}],foundDays=new Set([targetDay]);
  const baseDate=new Date(date+'T12:00:00');
  // 開催日番号が揃うまで前日から順に確認。通常開催なら必要最小限の日数だけ取得する。
@@ -6640,29 +6640,18 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
    const venueCode=Number(venueCodes[venue]);
    officialQueryInfo={date:normalizedDate,venue:String(venue),venueCode,registrations:regList};
    let {data,error}=await cloudClient.from('official_series_score_snapshots')
-    .select('race_date,rank,racer_registration_no,racer_name,score_rate,starts_count,series_name,event_day,source_updated_label,source_checked_at')
+    .select('race_date,rank,racer_registration_no,racer_name,score_rate,starts_count,series_name,event_day,source_updated_label,source_checked_at,required_points,total_points')
     .eq('race_date',normalizedDate).eq('venue_code',venueCode).in('racer_registration_no',regList);
    if(error)throw error;
    data=data||[];
    if(!data.length)officialScoreError='照合結果0件';
    const normalizeReg=value=>String(value??'').replace(/[^0-9]/g,'');
-   const presentRegs=new Set(data.map(item=>normalizeReg(item.racer_registration_no)));
-   const missingRegs=regList.filter(reg=>!presentRegs.has(normalizeReg(reg)));
-   if(missingRegs.length){
-    const fallback=await cloudClient.from('official_series_score_snapshots')
-     .select('race_date,rank,racer_registration_no,racer_name,score_rate,starts_count,series_name,event_day,source_updated_label,source_checked_at')
-     .eq('venue_code',venueCode).eq('event_day',targetDay+'日目').in('racer_registration_no',missingRegs)
-     .lte('race_date',normalizedDate).order('race_date',{ascending:false}).order('rank',{ascending:true}).limit(100);
-    if(fallback.error)throw fallback.error;
-    const seen=new Set(data.map(item=>normalizeReg(item.racer_registration_no)));
-    for(const item of (fallback.data||[])){
-     const reg=normalizeReg(item.racer_registration_no);
-     if(!seen.has(reg)){data.push(item);seen.add(reg);}
-    }
-   }
+   const normEvent=v=>String(v??'').normalize('NFKC').replace(/[\s　]/g,'');
+   const normDay=v=>normEvent(v).replace(/^初日$/,'1日目');
+   data=data.filter(item=>eventTitle&&normEvent(item.series_name)===normEvent(eventTitle)&&normDay(item.event_day)===targetDay+'日目');
    const officialByReg=new Map();
    data.forEach(item=>{const reg=normalizeReg(item.racer_registration_no);if(reg&&!officialByReg.has(reg))officialByReg.set(reg,item);});
-   rows.forEach(x=>{const official=officialByReg.get(normalizeReg(x.reg));if(official&&official.rank!==null&&official.rank!==undefined)x.officialRank=Number(official.rank);});
+   rows.forEach(x=>{const official=officialByReg.get(normalizeReg(x.reg));if(official&&parseRaceTime(official.source_checked_at)<=cutoffMs&&official.rank!==null&&official.rank!==undefined)x.officialRank=Number(official.rank);});
    var officialRankMatched=rows.filter(x=>x.officialRank!==null&&x.officialRank!==undefined).length;
    const snapshotCheckedAt=parseRaceTime(data?.[0]?.source_checked_at);
    // 選択レース締切後に取得した日次得点率は未来情報の可能性があるため採用しない。
@@ -6672,7 +6661,8 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
      if(officialSnapshotValid){
       if(official.score_rate!==null&&official.score_rate!==undefined)x.rate=Number(official.score_rate);
       if(official.starts_count!==null&&official.starts_count!==undefined)x.starts=Number(official.starts_count);
-      if(x.rate!==null&&x.starts>0)x.scorePoints=x.rate*x.starts;
+      if(official.total_points!==null&&official.total_points!==undefined)x.scorePoints=Number(official.total_points);
+      if(official.required_points!==null&&official.required_points!==undefined)x.requiredPoints=Number(official.required_points);
      }
     });
     officialScoreMeta={count:data.length,matched:officialRankMatched||0,seriesName:data[0].series_name,eventDay:data[0].event_day,updated:data[0].source_updated_label,checkedAt:data[0].source_checked_at};
