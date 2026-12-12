@@ -5952,7 +5952,8 @@ async function renderDailyFInfo(){
   const cut=raceCutoffDate(r,today),st=p.average_start_timing??p.avg_start_timing??p.average_st??p.avg_st;
   rows.push({venue:venues[Number(v)-1]||v,n:Number(n),lane:Number(p.entry_number||k),name:p.name||reg,f,previous,st,cut,historyOnly:official===null||history>official});
  }
- rows.sort((a,b)=>(a.cut?.getTime()??Infinity)-(b.cut?.getTime()??Infinity)||a.n-b.n||a.lane-b.lane);
+ const now=Date.now(),cutoffGroup=r=>!Number.isFinite(r.cut?.getTime())?1:r.cut.getTime()<=now?2:0;
+ rows.sort((a,b)=>cutoffGroup(a)-cutoffGroup(b)||(a.cut?.getTime()??Infinity)-(b.cut?.getTime()??Infinity)||a.n-b.n||a.lane-b.lane);
  const esc=escapeRaceText;
  status.textContent=today+'｜延べ'+rows.length+'出走／F回数未確認 '+unknown+'／全'+total+'出走。今期F・確認済みの前期F未消化のみ。承認済み分割消化を含み、その他の前期日程不明は除外しています。';
  list.innerHTML=rows.length?rows.map(r=>'<article class="panel" style="padding:12px;margin:8px 0"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+esc(r.venue)+' '+r.n+'R '+(r.cut?esc(r.cut.toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Tokyo'})):'')+'</b><strong style="color:#ff7373;'+(r.f+r.previous>=2?'text-shadow:0 0 9px #ff3030;':'')+'">'+[r.f?'今期F'+r.f:'',r.previous?'前期F'+r.previous+'未消化':''].filter(Boolean).join('／')+'</strong></div><div style="display:flex;align-items:center;gap:8px"><span class="racecard-lane l'+r.lane+'">'+r.lane+'</span><b>'+esc(r.name)+'</b><span style="margin-left:auto" class="small muted">平均ST '+esc(r.st??'未取得')+'</span></div></article>').join(''):'<div class="panel">確認できたF持ち選手はありません。</div>';
