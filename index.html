@@ -4582,11 +4582,12 @@ async function renderAllRacerFInfo(){
  const out=$('allFList'),coverage=$('allFCoverage'),search=$('allFSearch');
  if(!cloudClient||!cloudUser){coverage.textContent='ログイン後に表示できます。';return}
  coverage.textContent='選手マスターとボートレース日和のF情報・事故率を照合しています…';out.innerHTML='';
- const [mr,sr]=await Promise.all([
+ const [mr,sr,fr]=await Promise.all([
   cloudClient.from('racer_master').select('racer_registration_no,racer_name,racer_class').eq('user_id',cloudUser.id).order('racer_registration_no').range(0,1999),
-  cloudClient.from('racer_incident_source_snapshots').select('racer_registration_no,current_f_count,unserved_f_count,previous_f_count,accident_points,accident_rate,suspension_start_date,suspension_end_date,source_name,captured_at').eq('user_id',cloudUser.id).order('captured_at',{ascending:false}).range(0,4999)
+  cloudClient.from('racer_incident_source_snapshots').select('racer_registration_no,current_f_count,unserved_f_count,previous_f_count,accident_points,accident_rate,suspension_start_date,suspension_end_date,source_name,captured_at').eq('user_id',cloudUser.id).order('captured_at',{ascending:false}).range(0,4999),
+  cloudClient.rpc('suijin_shared_f_history',{p_regs:null})
  ]);
- if(mr.error||sr.error){coverage.textContent='取得できませんでした：'+(mr.error||sr.error).message;return}
+ if(mr.error||sr.error||fr.error){coverage.textContent='取得できませんでした：'+(mr.error||sr.error||fr.error).message;return}
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const fmt=v=>v===null||v===undefined||v===''?'—':esc(v);
  const racers=mr.data||[],byRacer=new Map();
@@ -4607,6 +4608,21 @@ async function renderAllRacerFInfo(){
    obj.fields.accident_rate=x.accident_rate;obj.fields.accident_rate_priority=p;
   }
   byRacer.set(key,obj);
+ }
+ const today=new Date().toLocaleDateString('sv-SE'),year=Number(today.slice(0,4)),month=Number(today.slice(5,7));
+ const periodStart=month>=11?year+'-11-01':month>=5?year+'-05-01':(year-1)+'-11-01';
+ const previousStart=month>=11?year+'-05-01':month>=5?(year-1)+'-11-01':(year-1)+'-05-01';
+ const historyByReg=new Map();
+ for(const h of fr.data||[]){const key=String(h.racer_registration_no);if(!historyByReg.has(key))historyByReg.set(key,[]);historyByReg.get(key).push(h);}
+ for(const [key,history] of historyByReg){
+  const obj=byRacer.get(key)||{fields:{},sources:new Set(),latest:null},f=obj.fields;
+  const current=history.filter(h=>h.incident_date>=periodStart).length,previous=history.filter(h=>h.incident_date>=previousStart&&h.incident_date<periodStart).length;
+  if(current>0&&f.current_f_count==null)f.current_f_count=current;
+  if(previous>0&&f.previous_f_count==null)f.previous_f_count=previous;
+  const dated=history.find(h=>h.suspension_start_date&&h.suspension_end_date&&h.suspension_end_date>=today);
+  if(dated&&f.suspension_start_date==null&&f.suspension_end_date==null){f.suspension_start_date=dated.suspension_start_date;f.suspension_end_date=dated.suspension_end_date;}
+  byRacer.set(key,obj);
+  if(!racers.some(r=>String(r.racer_registration_no)===key))racers.push({racer_registration_no:key,racer_name:history[0].racer_name,racer_class:''});
  }
  const rows=racers.map(r=>({r,s:byRacer.get(String(r.racer_registration_no))||null}));
  const render=()=>{
