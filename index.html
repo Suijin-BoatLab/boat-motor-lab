@@ -6428,7 +6428,7 @@ async function renderRaceFrameInfo({race,venue,date,panel}){
 function selectVerifiedSeriesScoreRows(rows,date,title,dayNo,cutoff=Infinity){
  const normalize=v=>String(v??'').normalize('NFKC').replace(/\s+/g,'').replace(/^(?:一般|G[123]|SG)/,'');
  const day=v=>{const t=normalize(v);return t==='初日'?1:Number(t.match(/^(\d+)日目$/)?.[1]||0);};
- const seriesKey=v=>{const key=normalize(v);return key===normalize('オレンジリボン運動支援競走 BOATRACE振興会会長賞')?normalize('BOATRACE振興会会長賞'):key;};
+ const seriesKey=v=>{const key=normalize(v);return key===normalize('オレンジリボン運動支援競走 BOATRACE振興会会長賞')?normalize('BOATRACE振興会会長賞'):key===normalize('箕面市制施行70周年記念スポニチ杯争奪第60回住之江選手権競走')?normalize('スポニチ杯争奪第60回住之江選手権競走'):key;};
  const wanted=seriesKey(title),current=Number(dayNo),target=Date.parse(date+'T00:00:00Z');
  if(!wanted||!Number.isInteger(current)||current<1||!Number.isFinite(target))return [];
  const valid=rows.filter(x=>{
