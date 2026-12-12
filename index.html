@@ -2247,7 +2247,8 @@ header nav button[data-tab]:not([data-tab="home"]).active{background:#32164c!imp
     <div id="racerMasterList"></div>
     <div id="racerMasterDetail" class="hidden"></div>
   </div>
-  <div class="panel"><h2>過去データ取り込み</h2><p class="small muted">直近6か月分のレース別・艇別データを7日ずつ取得し、詳細履歴と日別集計を保存します。日別集計がすでにあっても、詳細履歴が不足している日は再取得します。取得元の更新遅延・欠損・開催なしの日は保存されない場合があります。</p><div class="actions"><button class="btn primary" id="historyImportStart">過去6か月分の詳細履歴を取り込む</button></div><p class="small muted" id="historyImportStatus" aria-live="polite">ログイン後に実行できます。</p></div>
+  <div id="suijinLegacyAccountTools" style="display:none!important" aria-hidden="true">
+<div class="panel"><h2>過去データ取り込み</h2><p class="small muted">直近6か月分のレース別・艇別データを7日ずつ取得し、詳細履歴と日別集計を保存します。日別集計がすでにあっても、詳細履歴が不足している日は再取得します。取得元の更新遅延・欠損・開催なしの日は保存されない場合があります。</p><div class="actions"><button class="btn primary" id="historyImportStart">過去6か月分の詳細履歴を取り込む</button></div><p class="small muted" id="historyImportStatus" aria-live="polite">ログイン後に実行できます。</p></div>
     <div class="panel" id="racerCsvPanel">
     <h2>選手別・決まり手履歴 CSV一括取込</h2>
     <p class="small muted">過去レースの選手別成績CSVをクラウドへまとめて保存します。1レースにつき1〜6艇分の行を用意してください。決まり手は同じレースの各行に入れても、1着の行だけに入れても構いません。既存のモーター履歴は変更しません。</p>
@@ -2274,6 +2275,7 @@ header nav button[data-tab]:not([data-tab="home"]).active{background:#32164c!imp
   </div>
   <div class="notice">クラウド同期に加えて、端末内の自動バックアップも継続します。大切な記録はJSONでも書き出して保管してください。iPhoneでは共有画面から「ファイルに保存」を選べます。</div>
   <div class="panel"><h2>データ件数</h2><div id="backupCount" class="muted">0レース</div><p class="small muted" id="autoBackupStatus">自動バックアップ状態を確認中</p><div class="actions"><button class="btn secondary" id="restoreLocal">自動バックアップから復元</button></div></div>
+</div>
 </section>
 </main>
 <footer>BOAT MOTOR LAB v20 · レース別機力分析 / データは入力者の確認を前提とした分析用記録です</footer>
