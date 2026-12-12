@@ -7356,7 +7356,7 @@ async function renderVenueRaceCards(){
     if(type==='tf')return [['1号艇','2号艇','3号艇','4号艇','5号艇','6号艇'],['1号艇','2号艇','3号艇','4号艇','5号艇','6号艇']];
     return [[]];
    };
-   const oddsNumber=(v)=>{const m=String(v??'').match(/[0-9]+(?:\\.[0-9]+)?/g);return m?.length?m.reduce((s,x)=>s+Number(x),0)/m.length:null;};
+   const oddsNumber=(v)=>{const m=String(v??'').match(/[0-9]+(?:\.[0-9]+)?/g);return m?.length?m.reduce((s,x)=>s+Number(x),0)/m.length:null;};
    const drawOddsLaneCards=(rows)=>{
     const byLane=new Map();
     rows.forEach(row=>{const nums=String(row.combo).split('-').map(Number),first=nums[0];if(!byLane.has(first))byLane.set(first,[]);byLane.get(first).push(row);});
