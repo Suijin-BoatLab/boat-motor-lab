@@ -1844,7 +1844,7 @@ nav button[data-tab="privatePredictionReview"].active{background:#32164c!importa
  <div class="notice">出典：<a href="https://www.kyoteibiyori.com/" target="_blank" rel="noopener">ボートレース日和</a>。コメントに記載された表現を原文のまま保存し、独自の勝負がけ判定や予想評価は行いません。</div>
 </section>
 
-<section id="targetSale" class="hidden"><div class="panel"><h2>穴狙いレース</h2><p class="small muted">ロジック・パターンの抽出レース｜1レース 500pt（プレミアム・管理者は見放題）</p><button class="btn" type="button" onclick="renderTargetSale()">更新</button><p id="targetSaleStatus" role="status"></p><div id="targetSaleRows"></div><button class="btn" type="button" onclick="showTab('home')">戻る</button></div></section>
+<section id="targetSale" class="hidden"><div class="racecard-toolbar"><button type="button" class="btn secondary" onclick="showTab('home');window.scrollTo({top:0,behavior:'instant'})">← ダッシュボードへ戻る</button></div><div class="panel"><h2>穴狙いレース</h2><p class="small muted">ロジック・パターンの抽出レース｜1レース 500pt（プレミアム・管理者は見放題）</p><button class="btn" type="button" onclick="renderTargetSale()">更新</button><p id="targetSaleStatus" role="status"></p><div id="targetSaleRows"></div><button class="btn" type="button" onclick="showTab('home')">戻る</button></div></section>
 <section id="prediction" class="hidden">
  <div class="notice">率は対象日の前日までの過去6か月間を対象に、選手本人の実際の進入コース別に算出しています。対象日当日の結果は含みません。抽出時は枠なりを前提とし、直前情報の展示進入6艇分が揃い、1〜6コースの有効な組み合わせで枠なり以外と確認できたレースは除外します。展示進入は本番進入と異なる場合があります。展示進入未取得のレースは枠なり未確認として暫定判定します。履歴がない選手・コースは判定対象外です。表示率の横に分子／出走数を表示します。</div>
  <div class="panel" id="predictionMethodTrialCumulativePanel">
@@ -2092,7 +2092,7 @@ nav button[data-tab="privatePredictionReview"].active{background:#32164c!importa
   <div id="racePatternRows"></div>
  </div>
   </section>
-<section id="dailyPurchase" class="hidden">
+<section id="dailyPurchase" class="hidden"><div class="racecard-toolbar"><button type="button" class="btn secondary" onclick="showTab('home');window.scrollTo({top:0,behavior:'instant'})">← ダッシュボードへ戻る</button></div>
 <div style="padding:16px;border:1px solid #c8a45b;border-radius:14px;background:#101c25;color:#e9f5ff">
 <h2 style="color:#f4d58a">本線予想｜全レース一括購入</h2>
 <p id="dailyPurchaseDate"></p><p>全国全レースの事前予想・展示後予想</p>
