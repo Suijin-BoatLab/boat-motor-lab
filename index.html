@@ -2880,7 +2880,23 @@ async function loadSuijinUpcomingRaces(){
  }catch(e){console.warn('締切レース取得失敗',e);if(!cached&&cloudUser?.id===owner)box.textContent='狙い目レースを取得できませんでした。';}
 }
 
-function summarizeDailyPredictionResults(rows){
+function dailyPeakReturn(checked,times){
+ const key=r=>[r.race_date,r.venue_code,r.race_no,r.engine_version,r.updated_at].join('|');
+ const lookup=new Map((times||[]).map(r=>[key(r),Date.parse(r.first_saved_at)]));
+ const groups=new Map();
+ for(const r of checked){
+  const at=lookup.get(key(r)),investment=Number(r.investment_yen??(Number(r.bet_count||0)*Number(r.unit_stake_yen||100))),returned=Number(r.returned_yen||0);
+  if(!Number.isFinite(at)||!Number.isFinite(investment)||investment<0||!Number.isFinite(returned)||returned<0)return null;
+  const g=groups.get(at)||{investment:0,returned:0,count:0};g.investment+=investment;g.returned+=returned;g.count++;groups.set(at,g);
+ }
+ let investment=0,returned=0,count=0,best=null;
+ for(const [at,g] of [...groups].sort((a,b)=>a[0]-b[0])){
+  investment+=g.investment;returned+=g.returned;count+=g.count;
+  if(investment>0&&(!best||returned*best.investment>best.returned*investment))best={at,investment,returned,count};
+ }
+ return best;
+}
+function summarizeDailyPredictionResults(rows,times){
  const main=new Map(),hole=new Map();
  for(const r of rows){
   if(r.result_status==='cancelled')continue;
@@ -2889,7 +2905,7 @@ function summarizeDailyPredictionResults(rows){
   const key=[r.race_date,r.venue_code,r.race_no,isMain?stage:r.source,isMain?'':r.method_key].join('|'),map=isMain?main:hole,old=map.get(key);
   if(!old||(r.result_status==='checked'&&old.result_status!=='checked')||(r.result_status===old.result_status&&((r.engine_version==='standard_pre_exhibition_v1'&&old.engine_version==='standard_v1')||(r.engine_version===old.engine_version&&String(r.updated_at||'')>String(old.updated_at||'')))))map.set(key,r);
  }
- const summarize=a=>{const checked=a.filter(r=>r.result_status==='checked'),sum=k=>checked.reduce((n,r)=>n+Number(r[k]||0),0);return {total:a.length,checked:checked.length,hits:checked.filter(r=>Number(r.hit_count)>0).length,bets:sum('bet_count'),investment:checked.reduce((n,r)=>n+Number(r.investment_yen??(Number(r.bet_count||0)*Number(r.unit_stake_yen||100))),0),returned:sum('returned_yen')};};
+ const summarize=a=>{const checked=a.filter(r=>r.result_status==='checked'),sum=k=>checked.reduce((n,r)=>n+Number(r[k]||0),0);return {total:a.length,checked:checked.length,hits:checked.filter(r=>Number(r.hit_count)>0).length,bets:sum('bet_count'),investment:checked.reduce((n,r)=>n+Number(r.investment_yen??(Number(r.bet_count||0)*Number(r.unit_stake_yen||100))),0),returned:sum('returned_yen'),peak:dailyPeakReturn(checked,times)};};
  const mains=[...main.values()];return [summarize(mains.filter(r=>r.engine_version!=='standard_post_exhibition_v1')),summarize(mains.filter(r=>r.engine_version==='standard_post_exhibition_v1')),summarize([...hole.values()])];
 }
 async function renderDailyPredictionResults(){
@@ -2898,10 +2914,12 @@ async function renderDailyPredictionResults(){
  if(!cloudClient||!uid){box.replaceChildren();status.textContent='ログイン後に表示できます。';return;}
  try{
   const {data,error}=await cloudClient.rpc('suijin_common_summary_rows',{p_from:date,p_to:date});
+  const timing=await cloudClient.rpc('suijin_daily_result_times',{p_date:date}).catch(()=>({error:true}));
   if(cloudUser?.id!==uid||date!==new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Tokyo'}))return;
   if(error)throw error;
-  const results=summarizeDailyPredictionResults(data||[]),yen=n=>n.toLocaleString('ja-JP')+'円',pct=(n,d)=>d?(100*n/d).toFixed(1)+'%':'—';
-  const card=(label,r,hole)=>'<div class="panel"><h3>'+label+'</h3><p class="small muted">対象 '+r.total+(hole?'件':'R')+' ／ 結果確定 '+r.checked+' ／ 的中 '+r.hits+'</p><div class="statgrid">'+[['的中率',pct(r.hits,r.checked)],['回収率',pct(r.returned,r.investment)],['購入点数',r.bets+'点'],['仮想投資',yen(r.investment)],['払戻金額',yen(r.returned)]].map(([k,v])=>'<div class="stat"><b>'+v+'</b><span>'+k+'</span></div>').join('')+'</div></div>';
+  const results=summarizeDailyPredictionResults(data||[],timing.error?[]:timing.data),yen=n=>n.toLocaleString('ja-JP')+'円',pct=(n,d)=>d?(100*n/d).toFixed(1)+'%':'—';
+  const peak=r=>'<div style="margin-top:12px;padding:12px;border:1px solid #d8ae52;border-radius:12px;color:#f6cd70"><div class="small">本日の最高累積回収率</div>'+ (r.peak?'<b style="font-size:1.5em">'+pct(r.peak.returned,r.peak.investment)+'</b><div class="small">到達 '+new Date(r.peak.at).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit',second:'2-digit'})+' ／ 確定 '+r.peak.count+'R</div><div class="small">払戻結果の初回保存時刻基準</div>':'<b>—</b><div class="small">'+(r.checked?'結果時刻を確認できないため未集計':'結果確定待ち')+'</div>')+'</div>';
+  const card=(label,r,hole)=>'<div class="panel"><h3>'+label+'</h3><p class="small muted">対象 '+r.total+(hole?'件':'R')+' ／ 結果確定 '+r.checked+' ／ 的中 '+r.hits+'</p><div class="statgrid">'+[['的中率',pct(r.hits,r.checked)],['回収率',pct(r.returned,r.investment)],['購入点数',r.bets+'点'],['仮想投資',yen(r.investment)],['払戻金額',yen(r.returned)]].map(([k,v])=>'<div class="stat"><b>'+v+'</b><span>'+k+'</span></div>').join('')+'</div>'+(hole?'':peak(r))+'</div>';
   box.innerHTML='<h2>本線予想</h2>'+card('事前予想',results[0],false)+card('展示後予想',results[1],false)+'<h2>穴予想</h2>'+card('穴狙い集計',results[2],true)+'<p class="small muted">同一レースに複数の予想がある場合は別件として集計します。結果確定分のみの仮想成績です。</p>';
   status.textContent=date+'｜結果確定分を集計';
  }catch(e){if(cloudUser?.id===uid){box.replaceChildren();status.textContent='集計結果を取得できませんでした。';}}
