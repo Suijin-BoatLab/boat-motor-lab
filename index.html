@@ -6428,13 +6428,14 @@ async function renderRaceFrameInfo({race,venue,date,panel}){
 function selectVerifiedSeriesScoreRows(rows,date,title,dayNo,cutoff=Infinity){
  const normalize=v=>String(v??'').normalize('NFKC').replace(/\s+/g,'').replace(/^(?:一般|G[123]|SG)/,'');
  const day=v=>{const t=normalize(v);return t==='初日'?1:Number(t.match(/^(\d+)日目$/)?.[1]||0);};
- const wanted=normalize(title),current=Number(dayNo),target=Date.parse(date+'T00:00:00Z');
+ const seriesKey=v=>{const key=normalize(v);return key===normalize('オレンジリボン運動支援競走 BOATRACE振興会会長賞')?normalize('BOATRACE振興会会長賞'):key;};
+ const wanted=seriesKey(title),current=Number(dayNo),target=Date.parse(date+'T00:00:00Z');
  if(!wanted||!Number.isInteger(current)||current<1||!Number.isFinite(target))return [];
  const valid=rows.filter(x=>{
   const d=Date.parse(x.race_date+'T00:00:00Z'),n=day(x.event_day);
   const update=String(x.source_updated_label??'').normalize('NFKC').match(/(20\d{2})[年/.-](\d{1,2})[月/.-](\d{1,2})/);
   const checked=Date.parse(x.source_checked_at);
-  return normalize(x.series_name)===wanted&&n>=1&&n<=current&&target-d===(current-n)*86400000&&!!update&&Date.UTC(+update[1],+update[2]-1,+update[3])===d&&Number.isFinite(checked)&&checked<=cutoff;
+  return seriesKey(x.series_name)===wanted&&n>=1&&n<=current&&target-d===(current-n)*86400000&&!!update&&Date.UTC(+update[1],+update[2]-1,+update[3])===d&&Number.isFinite(checked)&&checked<=cutoff;
  });
  const latest=valid.map(x=>x.race_date).sort().pop();
  return valid.filter(x=>x.race_date===latest);
