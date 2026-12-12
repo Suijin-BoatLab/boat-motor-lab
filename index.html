@@ -8004,51 +8004,7 @@ async function syncSelectedRaceResult(options={}){
   const {data,error}=await cloudClient.functions.invoke('sync-race-results',{body:{date,venue_code:code,race_no:race}});
   if(error){let detail='';try{if(typeof error?.context?.text==='function')detail=await error.context.text();else if(typeof error?.context?.body?.text==='function')detail=await error.context.body.text();if(detail){try{const parsed=JSON.parse(detail);detail=parsed.error||parsed.message||detail;}catch(_){}}}catch(_){}throw new Error(detail||error.message||'結果取得に失敗しました')}
   if(data?.error)throw new Error(data.error);
-  // 艇愛DBの実データ形式は source_data.entries[]。
-  // st_flag / st は本番結果の値のみを確認し、展示 preview は参照しない。
-  let autoFCount=0,autoFSkipped=0,autoFWarning='';
-  try{
-   const source=data?.source_data??{};
-   const entries=Array.isArray(source.entries)?source.entries:[];
-   const found=new Map();
-   const isOfficialF=(entry)=>{
-    const flag=String(entry.st_flag??'').trim().toUpperCase();
-    const st=entry.st;
-    const flagIsF=/^F(?:[.．+＋-]?\d*)?$/.test(flag);
-    const stText=String(st??'').trim().toUpperCase().replace(/[\s　]/g,'');
-    const stIsF=/^F(?:[.．+＋-]?\d*)?$/.test(stText);
-    const stIsNegative=(typeof st==='number'&&Number.isFinite(st)&&st<0)||
-      (typeof st==='string'&&/^-0?\.\d+$/.test(st.trim()));
-    return flagIsF||stIsF||stIsNegative;
-   };
-   for(const entry of entries){
-    if(!entry||typeof entry!=='object'||!isOfficialF(entry))continue;
-    const reg=String(entry.regno??entry.racer_registration_no??'').replace(/\D/g,'');
-    const lane=Number(entry.boat);
-    if(!/^\d{4}$/.test(reg)||!Number.isInteger(lane)||lane<1||lane>6){autoFSkipped++;continue;}
-    found.set(reg+':'+lane,{reg,lane,name:entry.name??null,rawSt:String(entry.st_flag??entry.st??'F')});
-   }
-   for(const incident of found.values()){
-    const {data:existing,error:lookupError}=await cloudClient.from('racer_f_incidents')
-     .select('id').eq('user_id',cloudUser.id).eq('racer_registration_no',incident.reg)
-     .eq('incident_date',date).eq('venue_code',code).eq('race_no',race)
-     .eq('lane',incident.lane).eq('f_type','本番F').limit(1);
-    if(lookupError)throw lookupError;
-    if(existing?.length){autoFSkipped++;continue;}
-    const {error:insertError}=await cloudClient.from('racer_f_incidents').insert({
-     user_id:cloudUser.id,racer_registration_no:incident.reg,racer_name:incident.name,
-     incident_date:date,venue_code:code,venue_name:venue,race_no:race,lane:incident.lane,
-     f_type:'本番F',source_name:'race_result_auto',
-     source_data:{entry_method:'艇愛DB本番結果 entries[] の st_flag / st から自動連携',actual_st_raw:incident.rawSt}
-    });
-    if(insertError){
-     if(insertError.code==='23505'){autoFSkipped++;continue;}
-     throw insertError;
-    }
-    autoFCount++;
-   }
-   if(!Array.isArray(source.entries))autoFWarning='取得元に entries[] がありません。F判定は実行していません。';
-  }catch(fSyncError){autoFWarning=fSyncError?.message||String(fSyncError);}
+  // F history is synchronized by the server from stored race results.
   const raw=data?.source_data??{},keys=Object.keys(raw);
   const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const decisionLabel=data?.decision_method?safe(data.decision_method):'未解析（元データ保存済み）';
@@ -8075,10 +8031,7 @@ async function syncSelectedRaceResult(options={}){
   }).join('');
   panel.innerHTML=renderDetailedRaceResult({race_no:race,source_data:raw,decision_method:data?.decision_method},date,venue);
   status.textContent='保存完了。着順 '+resultEntries.length+'艇・払戻 '+payouts.length+'件を反映しました。決まり手：'+decisionLabel+
-   (autoFCount?' 本番F '+autoFCount+'件をF管理へ自動登録しました。':'')+
-   (autoFSkipped?' 重複・登録番号不明 '+autoFSkipped+'件は追加していません。':'')+
-   (autoFWarning?' F自動連携は保留：'+autoFWarning:'');
-  if(autoFCount&&typeof renderFHistory==='function'&&$('fHistory')&&!$('fHistory').classList.contains('hidden'))await renderFHistory();
+   ' F情報はサーバーで自動反映します。';
  }catch(err){status.textContent='取得できませんでした：'+(err?.message||String(err))}
  finally{btn.disabled=false}
 }
