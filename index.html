@@ -5932,16 +5932,19 @@ $('homeNextDay').onclick=()=>shiftHomeDate(1);
 $('homeToday').onclick=()=>{ $('homeDate').value=localDate();$('homeDateLabel').textContent=$('homeDate').value;loadSchedule(); };
 function shiftHomeDate(days){const input=$('homeDate');const d=new Date((input.value||localDate())+'T12:00:00');d.setDate(d.getDate()+days);input.value=d.toLocaleDateString('sv-SE');$('homeDateLabel').textContent=input.value;loadSchedule();}
 
+function isConfirmedCarryoverF(h,start,previousStart,today,splitRows){
+ return h.incident_date<start&&((splitRows||[]).some(x=>String(x.racer_registration_no)===String(h.racer_registration_no)&&x.incident_date===h.incident_date)||(h.incident_date>=previousStart&&h.suspension_start_date&&h.suspension_end_date&&h.suspension_start_date>=h.incident_date&&h.suspension_end_date>=h.suspension_start_date&&h.suspension_end_date>=today));
+}
 async function renderDailyFInfo(){
  const list=$('dailyFList'),status=$('dailyFStatus'),today=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Tokyo'});
  if(!list||!status)return;
  if(!cloudClient||!cloudUser){list.innerHTML='';status.textContent='ログイン後に表示できます。';return;}
  if(dailyFScheduleDate!==today||!dailyFSchedule){list.innerHTML='';status.textContent='本日の開催情報を読み込み中です。開催一覧で本日を選択してください。';return;}
- const uid=cloudUser.id, payload=dailyFSchedule, {data,error}=await cloudClient.rpc('suijin_shared_f_history',{p_regs:null});
+ const uid=cloudUser.id, payload=dailyFSchedule, [{data,error},splitResult]=await Promise.all([cloudClient.rpc('suijin_shared_f_history',{p_regs:null}),cloudClient.rpc('suijin_split_f_pending_read',{p_regs:null})]);
  if(cloudUser?.id!==uid||payload!==dailyFSchedule)return;
- if(error){list.innerHTML='';status.textContent='共通F情報を取得できませんでした。';return;}
+ if(error||splitResult.error){list.innerHTML='';status.textContent='共通F情報を取得できませんでした。';return;}
  const m=Number(today.slice(5,7)),y=Number(today.slice(0,4)),start=m>=11?y+'-11-01':m>=5?y+'-05-01':(y-1)+'-11-01',counts=new Map(),previousCounts=new Map(),previousStart=m>=11?y+'-05-01':m>=5?(y-1)+'-11-01':(y-1)+'-05-01';
- for(const h of data||[]){const reg=String(h.racer_registration_no);if(h.incident_date>=start&&h.incident_date<=today)counts.set(reg,(counts.get(reg)||0)+1);else if(h.incident_date>=previousStart&&h.incident_date<start&&h.suspension_start_date&&h.suspension_end_date&&h.suspension_start_date>=h.incident_date&&h.suspension_end_date>=h.suspension_start_date&&h.suspension_end_date>=today)previousCounts.set(reg,(previousCounts.get(reg)||0)+1);}
+ for(const h of data||[]){const reg=String(h.racer_registration_no);if(h.incident_date>=start&&h.incident_date<=today)counts.set(reg,(counts.get(reg)||0)+1);else if(isConfirmedCarryoverF(h,start,previousStart,today,splitResult.data))previousCounts.set(reg,(previousCounts.get(reg)||0)+1);}
  const rows=[];let unknown=0,total=0;
  for(const [v,stadium] of Object.entries(payload.programs.stadiums||{}))for(const [n,r] of Object.entries(stadium.races||{}))for(const [k,p] of Object.entries(r.racers||{})){
   if(!p)continue;total++;const reg=String(p.number??p.registration_number??''),raw=p.f_count??p.f_count_current,official=raw!==null&&raw!==undefined&&String(raw).trim()!==''&&/^\d+$/.test(String(raw))?Number(raw):null,history=counts.get(reg)||0;
@@ -5951,7 +5954,7 @@ async function renderDailyFInfo(){
  }
  rows.sort((a,b)=>(a.cut?.getTime()??Infinity)-(b.cut?.getTime()??Infinity)||a.n-b.n||a.lane-b.lane);
  const esc=escapeRaceText;
- status.textContent=today+'｜延べ'+rows.length+'出走／F回数未確認 '+unknown+'／全'+total+'出走。今期F・確認済みの前期F未消化のみ。前期の日程不明は除外しています。';
+ status.textContent=today+'｜延べ'+rows.length+'出走／F回数未確認 '+unknown+'／全'+total+'出走。今期F・確認済みの前期F未消化のみ。承認済み分割消化を含み、その他の前期日程不明は除外しています。';
  list.innerHTML=rows.length?rows.map(r=>'<article class="panel" style="padding:12px;margin:8px 0"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+esc(r.venue)+' '+r.n+'R '+(r.cut?esc(r.cut.toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Tokyo'})):'')+'</b><strong style="color:#ff7373;'+(r.f+r.previous>=2?'text-shadow:0 0 9px #ff3030;':'')+'">'+[r.f?'今期F'+r.f:'',r.previous?'前期F'+r.previous+'未消化':''].filter(Boolean).join('／')+'</strong></div><div style="display:flex;align-items:center;gap:8px"><span class="racecard-lane l'+r.lane+'">'+r.lane+'</span><b>'+esc(r.name)+'</b><span style="margin-left:auto" class="small muted">平均ST '+esc(r.st??'未取得')+'</span></div></article>').join(''):'<div class="panel">確認できたF持ち選手はありません。</div>';
 }
 setInterval(()=>{if(!$('dailyFInfo')?.classList.contains('hidden'))renderDailyFInfo();},120000);
@@ -7858,12 +7861,13 @@ async function loadRaceFInfo({date,venue,raceNo,racers,panel}){
  if(!roster.length){panel.innerHTML='<div class="panel"><b>🚩 F情報</b><p class="home-sub">出走表から登録番号を取得できませんでした。</p></div>';return}
  panel.innerHTML='<div class="panel"><b>🚩 F情報｜'+raceNo+'R</b><p class="home-sub">F回数・休み日程・事故情報を登録番号で照合しています…</p></div>';
  const regs=roster.map(x=>x.reg);
- const [summaryResult,snapshotResult,incidentResult]=await Promise.all([
+ const [summaryResult,snapshotResult,incidentResult,splitResult]=await Promise.all([
   cloudClient.from('racer_f_period_summary').select('racer_registration_no,racer_name,current_f_count,unserved_f_count,previous_f_count,suspension_start_date,suspension_end_date,suspension_status,latest_f_data_at').eq('user_id',cloudUser.id).in('racer_registration_no',regs),
   cloudClient.from('racer_incident_source_snapshots').select('racer_registration_no,current_f_count,unserved_f_count,previous_f_count,accident_points,accident_rate,suspension_start_date,suspension_end_date,source_name,source_url,captured_at,data_status,notes').eq('user_id',cloudUser.id).in('racer_registration_no',regs),
-  cloudClient.rpc('suijin_shared_f_history',{p_regs:regs})
+  cloudClient.rpc('suijin_shared_f_history',{p_regs:regs}),
+  cloudClient.rpc('suijin_split_f_pending_read',{p_regs:regs})
  ]);
- const error=summaryResult.error||snapshotResult.error||incidentResult.error;
+ const error=summaryResult.error||snapshotResult.error||incidentResult.error||splitResult.error;
  if(error){panel.innerHTML='<div class="panel"><b>🚩 F情報</b><p class="home-sub">情報を読み込めませんでした：'+esc(error.message)+'</p></div>';return}
  const summaries=summaryResult.data||[],snapshots=snapshotResult.data||[],incidents=incidentResult.data||[];
  const body=roster.sort((a,b)=>a.lane-b.lane).map(p=>{
@@ -7875,24 +7879,24 @@ async function loadRaceFInfo({date,venue,raceNo,racers,panel}){
   const effective=ownAll;
   // 期別集計テーブルを優先し、未取得ステータスのスナップショットだけを理由に有効な0件を消さない。
   const today=localDate(),year=Number(today.slice(0,4)),month=Number(today.slice(5,7)),periodStart=month>=11?year+'-11-01':month>=5?year+'-05-01':(year-1)+'-11-01',previousStart=month>=11?year+'-05-01':month>=5?(year-1)+'-11-01':(year-1)+'-05-01';
-  const c=effective.filter(h=>h.incident_date>=periodStart).length,prev=effective.filter(h=>h.incident_date>=previousStart&&h.incident_date<periodStart).length;
+  const c=effective.filter(h=>h.incident_date>=periodStart&&h.incident_date<=today).length,prev=effective.filter(h=>isConfirmedCarryoverF(h,periodStart,previousStart,today,splitResult.data)).length; const splitPending=(splitResult.data||[]).some(x=>String(x.racer_registration_no)===p.reg);
   const current=c||(summary?.current_f_count??snap?.current_f_count??null);
   const unserved=summary?.unserved_f_count??snap?.unserved_f_count??null;
-  const previous=prev||(summary?.previous_f_count??snap?.previous_f_count??null);
+  const previous=prev||null;
   const dated=[...effective].filter(x=>x.suspension_start_date||x.suspension_end_date);
   const active=dated.find(x=>x.current_suspension_status==='消化中'||x.current_suspension_status==='開始前')||dated[0];
   const start=active?.suspension_start_date||snap?.suspension_start_date;
   const end=active?.suspension_end_date||snap?.suspension_end_date;
-  const suspension=active?.current_suspension_status||(start&&end?(new Date().toLocaleDateString('sv-SE')<start?'開始前':new Date().toLocaleDateString('sv-SE')<=end?'消化中':'消化済み'):'日程未確認');
+  const suspension=splitPending?'分割消化・完了未確認':active?.current_suspension_status||(start&&end?(new Date().toLocaleDateString('sv-SE')<start?'開始前':new Date().toLocaleDateString('sv-SE')<=end?'消化中':'消化済み'):'日程未確認');
   const latest=effective[0];
   const latestText=latest?esc(latest.incident_date)+' '+esc(latest.venue_name||'')+' '+esc(latest.race_no||'')+'R／'+esc(latest.f_type||'F'):'履歴未登録';
   const accidentStatus=snap?.data_status==='verified'?'確認済み':snap?.data_status==='partial'?'一部取得':'未取得';
-  const dateText=start&&end?('開始 '+esc(start)+'<br>終了 '+esc(end)):'休み日程 未取得';
+  const dateText=splitPending?'終了日未確定':start&&end?('開始 '+esc(start)+'<br>終了 '+esc(end)):'休み日程 未取得';
   return '<tr><td><b>'+p.lane+'号艇 '+esc(p.name)+'</b><br><span class="small muted">登録 '+esc(p.reg)+'</span></td><td>'+show(current)+'</td><td>'+show(unserved)+'</td><td>'+show(previous)+'</td><td>'+show(snap?.accident_points)+'</td><td>'+show(snap?.accident_rate)+'</td><td style="min-width:112px;white-space:normal;overflow-wrap:anywhere"><b>'+esc(suspension)+'</b><br><span class="small muted">'+dateText+'</span></td><td style="min-width:150px;white-space:normal;overflow-wrap:anywhere"><span class="small">'+latestText+'</span><br><span class="small muted">'+esc(accidentStatus)+(snap?.source_name?'／'+esc(snap.source_name):'')+'</span></td></tr>';
  }).join('');
  const verified=snapshots.filter(x=>x.data_status==='verified').length;
  const missing=roster.length-verified;
- panel.innerHTML='<div class="panel"><div class="racecard-heading"><h3>🚩 F情報・事故情報｜'+esc(venue)+' '+raceNo+'R</h3><span class="muted small">'+roster.length+'選手</span></div><p class="home-sub">選手登録番号でF履歴・F休み・事故情報を照合。外部ソース未取得の値は「未取得」と表示します。</p><div class="tablewrap"><table class="racecard-table"><thead><tr><th>選手</th><th>今期F</th><th>未消化</th><th>前期F</th><th>事故点</th><th>事故率</th><th>F休み</th><th>最新履歴・取得状況</th></tr></thead><tbody>'+body+'</tbody></table></div><p class="home-sub">外部データ確認済み '+verified+'／'+roster.length+'人。未確認 '+missing+'人。既存F履歴 '+incidents.length+'件（本番Fとの重複を除く）。F履歴の集計値は登録済み履歴の範囲であり、全選手の完全取得を意味しません。</p></div>';
+ panel.innerHTML='<div class="panel"><div class="racecard-heading"><h3>🚩 F情報・事故情報｜'+esc(venue)+' '+raceNo+'R</h3><span class="muted small">'+roster.length+'選手</span></div><p class="home-sub">選手登録番号でF履歴・F休み・事故情報を照合。外部ソース未取得の値は「未取得」と表示します。</p><div class="tablewrap"><table class="racecard-table"><thead><tr><th>選手</th><th>今期F</th><th>未消化</th><th>前期F未消化</th><th>事故点</th><th>事故率</th><th>F休み</th><th>最新履歴・取得状況</th></tr></thead><tbody>'+body+'</tbody></table></div><p class="home-sub">外部データ確認済み '+verified+'／'+roster.length+'人。未確認 '+missing+'人。既存F履歴 '+incidents.length+'件（本番Fとの重複を除く）。F履歴の集計値は登録済み履歴の範囲であり、全選手の完全取得を意味しません。</p></div>';
 }
 
 function raceTimeOf(e){const v=e?.race_time??e?.time??e?.result_time??e?.finish_time??e?.resultTime??e?.['レースタイム']??e?.['タイム'];return v===null||v===undefined||String(v).trim()===''?'—':String(v).trim()}
