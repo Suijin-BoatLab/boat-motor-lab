@@ -2902,7 +2902,7 @@ async function renderDailyPredictionResults(){
   if(error)throw error;
   const results=summarizeDailyPredictionResults(data||[]),yen=n=>n.toLocaleString('ja-JP')+'円',pct=(n,d)=>d?(100*n/d).toFixed(1)+'%':'—';
   const card=(label,r,hole)=>'<div class="panel"><h3>'+label+'</h3><p class="small muted">対象 '+r.total+(hole?'件':'R')+' ／ 結果確定 '+r.checked+' ／ 的中 '+r.hits+'</p><div class="statgrid">'+[['的中率',pct(r.hits,r.checked)],['回収率',pct(r.returned,r.investment)],['購入点数',r.bets+'点'],['仮想投資',yen(r.investment)],['払戻金額',yen(r.returned)]].map(([k,v])=>'<div class="stat"><b>'+v+'</b><span>'+k+'</span></div>').join('')+'</div></div>';
-  box.innerHTML='<h2>本線予想</h2>'+card('事前予想',results[0],false)+card('展示後予想',results[1],false)+'<h2>穴予想</h2>'+card('ロジック・パターン集計',results[2],true)+'<p class="small muted">穴予想は方式ごとの集計。同一レースに複数方式が該当する場合は別件です。結果確定分のみの仮想成績です。</p>';
+  box.innerHTML='<h2>本線予想</h2>'+card('事前予想',results[0],false)+card('展示後予想',results[1],false)+'<h2>穴予想</h2>'+card('穴狙い集計',results[2],true)+'<p class="small muted">同一レースに複数の予想がある場合は別件として集計します。結果確定分のみの仮想成績です。</p>';
   status.textContent=date+'｜結果確定分を集計';
  }catch(e){if(cloudUser?.id===uid){box.replaceChildren();status.textContent='集計結果を取得できませんでした。';}}
 }
