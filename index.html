@@ -2914,7 +2914,8 @@ async function renderDailyPredictionResults(){
  if(!cloudClient||!uid){box.replaceChildren();status.textContent='ログイン後に表示できます。';return;}
  try{
   const {data,error}=await cloudClient.rpc('suijin_common_summary_rows',{p_from:date,p_to:date});
-  const timing=await cloudClient.rpc('suijin_daily_result_times',{p_date:date}).catch(()=>({error:true}));
+  let timing={error:true};
+  try{timing=await cloudClient.rpc('suijin_daily_result_times',{p_date:date});}catch(e){timing={error:true};}
   if(cloudUser?.id!==uid||date!==new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Tokyo'}))return;
   if(error)throw error;
   const results=summarizeDailyPredictionResults(data||[],timing.error?[]:timing.data),yen=n=>n.toLocaleString('ja-JP')+'円',pct=(n,d)=>d?(100*n/d).toFixed(1)+'%':'—';
