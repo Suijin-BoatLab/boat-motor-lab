@@ -3356,7 +3356,9 @@ async function loadRacePatternTrials(){
  if(!cloudClient||!cloudUser){status.textContent='独立検証を見るにはログインしてください。';return;}
  status.textContent=date+' の独立検証データを読み込んでいます…';
  try{
-  const {data:pending,error:pendingError}=await cloudClient.from('race_pattern_trials').select('*').eq('pattern_type','45_attack').eq('user_id',cloudUser.id).eq('race_date',date).eq('result_status','pending');
+  const {data:canWrite,error:writerError}=await cloudClient.rpc('suijin_dev_validation_read_v1',{p_mode:'writer',p_date:date,p_from:null,p_names:null,p_offset:0});if(writerError)throw writerError;
+
+  const {data:pending,error:pendingError}=(canWrite?await cloudClient.from('race_pattern_trials').select('*').eq('pattern_type','45_attack').eq('user_id',cloudUser.id).eq('race_date',date).eq('result_status','pending'):{data:[],error:null});
   if(pendingError)throw pendingError;
   let resultUpdates=0;
   try{
@@ -3380,7 +3382,7 @@ async function loadRacePatternTrials(){
     }
    }
   }catch(resultError){console.warn('独立検証の結果照合に失敗:',resultError);}
-  const {data,error}=await cloudClient.from('race_pattern_trials').select('*').eq('pattern_type','45_attack').eq('user_id',cloudUser.id).eq('race_date',date).order('venue_code').order('race_no');
+  const {data,error}=await cloudClient.rpc('suijin_dev_validation_read_v1',{p_mode:'pattern',p_date:date,p_from:null,p_names:null,p_offset:0});
   if(error)throw error;
   const list=data||[];
   const groups=['45_attack'];
@@ -3413,7 +3415,9 @@ async function extractRacePatternTrials(){
  if(btn)btn.disabled=true;
  if(status)status.textContent=date+' の保存済み初回スコアから候補を抽出しています…';
  try{
-  const {data:source,error}=await cloudClient.from('race_prediction_trials').select('race_date,venue_code,venue_name,race_no,boat_rankings,result_status').eq('user_id',cloudUser.id).eq('race_date',date).in('engine_version',['standard_v1','standard_pre_exhibition_v1']).neq('result_status','cancelled').limit(500);
+  const {data:canWrite,error:writerError}=await cloudClient.rpc('suijin_dev_validation_read_v1',{p_mode:'writer',p_date:date,p_from:null,p_names:null,p_offset:0});if(writerError)throw writerError;if(!canWrite)throw new Error('共通DBの管理者のみ抽出・保存できます');
+
+  const {data:source,error}=await cloudClient.rpc('suijin_dev_validation_read_v1',{p_mode:'initial',p_date:date,p_from:null,p_names:null,p_offset:0});
   if(error)throw error;
   const makeBets=(firstPair,thirdLane)=>{
    const out=[];
@@ -3612,9 +3616,9 @@ async function extractPredictionMethodTrials(dateOverride=null){
  methodTrialExtractionBusy=true;if(btn)btn.disabled=true;if(status)status.textContent=date+' の初回予想・選手履歴・展示データを照合しています…';
  if(diag)diag.textContent='初回予想データを確認しています。';
  try{
-  const {data:source,error}=await cloudClient.from('race_prediction_trials')
-   .select('race_date,venue_code,venue_name,race_no,forecast_snapshot,input_snapshot,boat_rankings,bet_combinations,unit_stake_yen,result_status')
-   .eq('user_id',cloudUser.id).eq('race_date',date).in('engine_version',['standard_v1','standard_pre_exhibition_v1']).neq('result_status','cancelled').limit(500);
+  const {data:canWrite,error:writerError}=await cloudClient.rpc('suijin_dev_validation_read_v1',{p_mode:'writer',p_date:date,p_from:null,p_names:null,p_offset:0});if(writerError)throw writerError;if(!canWrite)throw new Error('共通DBの管理者のみ抽出・保存できます');
+
+  const {data:source,error}=await cloudClient.rpc('suijin_dev_validation_read_v1',{p_mode:'initial',p_date:date,p_from:null,p_names:null,p_offset:0});
   if(error)throw error;
   const races=[...new Map((source||[]).map(r=>[`${r.venue_code}|${r.race_no}`,r])).values()];
   const names=[...new Set(races.flatMap(r=>{
@@ -3632,7 +3636,7 @@ async function extractPredictionMethodTrials(dateOverride=null){
   const resultKey=(d,v,r,l,n)=>[d,Number(v),Number(r),Number(l),n].join('|');
   const verifiedByIdentity=new Map();
   for(let offset=0;;offset+=500){
-   const {data:page,error:verifiedError}=await cloudClient.from("prediction_method_trials").select("id,race_date,venue_code,race_no,condition_snapshot").eq("user_id",cloudUser.id).eq("race_date",date).not("condition_snapshot->verified_result","is",null).order("id").range(offset,offset+499);
+   const {data:page,error:verifiedError}=await cloudClient.rpc('suijin_dev_validation_read_v1',{p_mode:'verified',p_date:date,p_from:null,p_names:null,p_offset:offset});
    if(verifiedError)throw verifiedError;
    for(const trial of page||[])for(const b of trial.condition_snapshot?.verified_result?.boats||[]){
     const reg=resultReg(b.racerRegistrationNo);if(!reg)continue;
@@ -3646,9 +3650,7 @@ async function extractPredictionMethodTrials(dateOverride=null){
   let historyRows=0,historyError='';
   if(names.length){
    try{
-    const {data,error}=await cloudClient.from('historical_racer_entries')
-     .select('race_date,venue_code,race_no,lane,racer_registration_no,racer_name,actual_course,actual_st,finish_rank,decision_method')
-     .eq('user_id',cloudUser.id).eq('race_date',date).in('racer_name',names);
+    const {data,error}=await cloudClient.rpc('suijin_dev_validation_read_v1',{p_mode:'racer_day',p_date:date,p_from:null,p_names:names,p_offset:0});
     if(error)throw error;
     for(const h of data||[]){const reg=resultReg(h.racer_registration_no);if(!reg)continue;const key=resultKey(h.race_date,h.venue_code,h.race_no,h.lane,reg);raceDayByIdentity.set(key,raceDayByIdentity.has(key)?null:h);}
    }catch(e){historyError=e?.message||String(e);}
@@ -3659,10 +3661,7 @@ async function extractPredictionMethodTrials(dateOverride=null){
     const fromDate=from.toISOString().slice(0,10);
     let offset=0;const batch=1000;
     while(true){
-     const {data,error}=await cloudClient.from('historical_racer_entries')
-      .select('racer_name,actual_course,decision_method,race_date,race_no,actual_st,actual_st_is_f')
-      .eq('user_id',cloudUser.id).in('racer_name',names).gte('race_date',fromDate).lt('race_date',date).order('race_date',{ascending:false}).order('race_no',{ascending:false})
-      .range(offset,offset+batch-1);
+     const {data,error}=await cloudClient.rpc('suijin_dev_validation_read_v1',{p_mode:'racer_history',p_date:date,p_from:fromDate,p_names:names,p_offset:offset});
      if(error)throw error;
      const page=data||[];historyRows+=page.length;
      for(const h of page){
@@ -3707,9 +3706,7 @@ async function extractPredictionMethodTrials(dateOverride=null){
   // BOATCASTのオリジナル展示を未取得レースだけ収集。Edge Functionは既存の非NULL値を保持して補完する。
   let exhibitionRows=[],exhibitionError='',collectorSaved=0,collectorNotPublished=0,collectorNoData=0,collectorUnsupported=0,collectorErrors=0,collectorChecked=0;
   try{
-   const {data,error}=await cloudClient.from('historical_motor_entries')
-    .select('venue_code,race_no,lane,motor_number,exhibition_time,straight_time,turn_time,lap_time,half_lap_time,source_data')
-    .eq('user_id',cloudUser.id).eq('race_date',date).limit(3000);
+   const {data,error}=await cloudClient.rpc('suijin_dev_validation_read_v1',{p_mode:'exhibition',p_date:date,p_from:null,p_names:null,p_offset:0});
    if(error)throw error;exhibitionRows=data||[];
   }catch(e){exhibitionError=e?.message||String(e);}
   const originalByRace=new Map();
@@ -3748,9 +3745,7 @@ async function extractPredictionMethodTrials(dateOverride=null){
     if(diag)diag.textContent='展示データ取得中：'+Math.min(offset+batch.length,uniqueTargets.length)+'/'+uniqueTargets.length+'R確認。成功 '+collectorSaved+'R／未掲載 '+collectorNotPublished+'R／未対応 '+collectorUnsupported+'R／要確認 '+collectorErrors+'R。';
    }
    try{
-    const {data,error}=await cloudClient.from('historical_motor_entries')
-     .select('venue_code,race_no,lane,motor_number,exhibition_time,straight_time,turn_time,lap_time,half_lap_time,source_data')
-     .eq('user_id',cloudUser.id).eq('race_date',date).limit(3000);
+    const {data,error}=await cloudClient.rpc('suijin_dev_validation_read_v1',{p_mode:'exhibition',p_date:date,p_from:null,p_names:null,p_offset:0});
     if(error)throw error;exhibitionRows=data||[];
     originalByRace.clear();
     for(const x of exhibitionRows){
@@ -3767,9 +3762,7 @@ async function extractPredictionMethodTrials(dateOverride=null){
    const fromDate=new Date(date+'T12:00:00Z');fromDate.setUTCDate(fromDate.getUTCDate()-7);
    let offset=0;const pageSize=1000;
    while(true){
-    const {data,error}=await cloudClient.from('historical_motor_entries').select('venue_code,motor_number,race_date,source_data')
-     .eq('user_id',cloudUser.id).gte('race_date',fromDate.toISOString().slice(0,10)).lt('race_date',date)
-     .order('race_date',{ascending:false}).range(offset,offset+pageSize-1);
+    const {data,error}=await cloudClient.rpc('suijin_dev_validation_read_v1',{p_mode:'motor_history',p_date:date,p_from:fromDate.toISOString().slice(0,10),p_names:null,p_offset:offset});
     if(error)throw error;
     const page=data||[];
     for(const row of page){
@@ -4047,7 +4040,9 @@ async function loadPredictionMethodTrials(){
  if(!status||!summary||!box)return;
  if(!cloudClient||!cloudUser){methodSummaryRows=null;renderMethodCompactSummary();status.textContent='検証結果を見るにはログインしてください。';summary.innerHTML='';box.innerHTML='';return;}
  try{
-  const {data:pending,error:pendingError}=await cloudClient.from('prediction_method_trials').select('*').eq('user_id',cloudUser.id).eq('race_date',date).eq('result_status','pending');
+  const {data:canWrite,error:writerError}=await cloudClient.rpc('suijin_dev_validation_read_v1',{p_mode:'writer',p_date:date,p_from:null,p_names:null,p_offset:0});if(writerError)throw writerError;
+
+  const {data:pending,error:pendingError}=(canWrite?await cloudClient.from('prediction_method_trials').select('*').eq('user_id',cloudUser.id).eq('race_date',date).eq('result_status','pending'):{data:[],error:null});
   if(pendingError)throw pendingError;
   let resultRows=[];
   const {data:results,error:resultError}=await cloudClient.rpc('suijin_shared_race_results',{p_from:date,p_to:date}).select('race_date,venue_code,race_no,result_combination,payout_yen,result_status').eq('race_date',date).eq('result_status','fetched').limit(500);
@@ -4061,7 +4056,7 @@ async function loadPredictionMethodTrials(){
    const payload={result_status:'checked',actual_order:actual.split('').join('-'),actual_payout_combination:actual.split('').join('-'),actual_payout_yen:payout,hit_combinations:hits,returned_yen:hits.length?payout*Number(trial.unit_stake_yen||100)/100:0,checked_at:new Date().toISOString(),updated_at:new Date().toISOString()};
    const {error:updateError}=await cloudClient.from('prediction_method_trials').update(payload).eq('id',trial.id).eq('user_id',cloudUser.id).eq('result_status','pending');if(updateError)throw updateError;
   }
-  const {data,error}=await cloudClient.from('prediction_method_trials').select('*').eq('user_id',cloudUser.id).eq('race_date',date).neq('method_key','logic_inner_123').neq('method_key','pattern_3course_late_avg_fast_actual').order('method_category').order('venue_code').order('race_no');
+  const {data,error}=await cloudClient.rpc('suijin_dev_validation_read_v1',{p_mode:'method',p_date:date,p_from:null,p_names:null,p_offset:0});
   if(error)throw error;
   const list=data||[],filtered=list.filter(x=>methodTrialFilter==='all'||x.method_category===methodTrialFilter);
   let schedule=null;
