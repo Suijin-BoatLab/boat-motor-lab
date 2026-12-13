@@ -2221,9 +2221,10 @@ header nav button[data-tab]:not([data-tab="home"]).active{background:#32164c!imp
     <p id="cloudAuthChecking" class="small muted" aria-live="polite">ログイン状態を確認しています…</p>
     <div id="cloudSignedOut" class="hidden">
       <div id="cloudAuthChoice">
-        <div class="actions"><button class="btn primary" type="button" id="cloudChooseSignup">新規会員登録（無料）</button></div>
-        <p class="small muted">登録特典1,000ポイント（有効期限30日間）</p>
-        <div class="actions"><button class="btn secondary" type="button" id="cloudChooseLogin">登録済みの方はこちら・ログイン</button></div>
+        <h3 class="auth-choice-brand">SUIJIN WORKS</h3>
+        <p class="auth-choice-caption">アカウント登録・ログイン</p>
+        <button class="btn auth-choice-card" type="button" id="cloudChooseSignup"><strong>新規会員登録（無料）</strong><span>新規登録特典 1,000ポイント</span><small>有効期限：付与日から30日間</small></button>
+        <button class="btn auth-choice-card" type="button" id="cloudChooseLogin"><strong>登録済みの方はこちら</strong><span>ログイン</span></button>
       </div>
       <div id="cloudAuthForm" class="hidden">
         <button class="btn secondary" type="button" id="cloudAuthBack">‹ 戻る</button>
@@ -9471,4 +9472,17 @@ main .highlight,main .important{
 #racecards [id^="raceScoreRateSection-"] table thead th.score-rate-lane-header.l5{background:#ffe65a!important;color:#202124!important}
 #racecards [id^="raceScoreRateSection-"] table thead th.score-rate-lane-header.l6{background:#4ba892!important;color:#fff!important}
 #racecards [id^="raceScoreRateSection-"] table thead th.score-rate-lane-header :is(span,small){color:inherit!important}
+</style>
+
+<style id="suijin-auth-choice-cards">
+#cloudAuthChoice{display:flex;flex-direction:column;gap:14px;text-align:center;padding:12px 0}
+#cloudAuthChoice .auth-choice-brand{font-size:24px;font-weight:900;margin:0;color:var(--text,#eef4fc)}
+#cloudAuthChoice .auth-choice-caption{font-size:16px;font-weight:700;margin:0 0 4px;color:var(--muted,#a5b4c5)}
+#cloudAuthChoice .auth-choice-card{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:14px;width:100%;min-height:112px;white-space:normal!important;padding:18px 10px!important;border:1.5px solid var(--auth-accent)!important;border-radius:14px!important;background:rgba(12,18,26,.7)!important;box-shadow:none!important;text-align:center!important;color:#eef4fc!important}
+#cloudAuthChoice .auth-choice-card strong{color:var(--auth-accent)!important;font-size:18px;line-height:1.4}
+#cloudAuthChoice .auth-choice-card span{font-size:16px;line-height:1.4}
+#cloudAuthChoice .auth-choice-card small{font-size:12px;color:#a5b4c5}
+#cloudChooseSignup{--auth-accent:#00c9e9}
+#cloudChooseLogin{--auth-accent:#ba80f0}
+#cloudAuthChoice.hidden{display:none!important}
 </style>
