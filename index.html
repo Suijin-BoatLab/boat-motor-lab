@@ -6004,7 +6004,7 @@ async function renderRaceFrameInfo({race,venue,date,panel}){
  const month=base.getMonth()+1,year=base.getFullYear();
  const termFrom=month>=11?year+'-11-01':month<=4?(year-1)+'-11-01':year+'-05-01';
  const regs=racers.map(x=>x.reg);
- const loadHistory=async()=>{const out=[];let offset=0,batch=[];do{const {data,error}=await cloudClient.rpc('suijin_dev_frame_history_v1',{p_regs:regs,p_from:'2026-01-01',p_to:date,p_races:null,p_offset:offset});if(error)throw error;batch=data||[];out.push(...batch);offset+=batch.length;}while(batch.length===1000);return out;};
+ const loadHistory=async()=>{const {data,error}=await cloudClient.rpc('suijin_frame_read_v2',{p_regs:regs,p_from:'2026-01-01',p_to:date});if(error)throw error;if(!Array.isArray(data))throw new Error('invalid history');return data;};
  let records=[];
  if(guestPreview){
   // 開発版の未ログイン確認用。実データには接続せず、画面上でも検証用と明示する。
@@ -6023,45 +6023,7 @@ async function renderRaceFrameInfo({race,venue,date,panel}){
  }else{
   try{records=await loadHistory();}catch(error){console.warn('枠別情報の履歴取得に失敗:',error);panel.innerHTML='<p class="frame-info-loading">過去成績を取得できませんでした。時間をおいて再読み込みしてください。</p>';return;}
  }
- // 決まり手は1着艇側に保存されるため、対象選手の出走日・開催場に属する1着艇を取得して照合する。
- if(!guestPreview){
-  try{
-   const raceKeySet=new Set(records.map(x=>String(x.race_date)+'|'+Number(x.venue_code)+'|'+Number(x.race_no)));
-   const dates=[...new Set(records.map(x=>String(x.race_date)))].sort();
-   const venues=[...new Set(records.map(x=>Number(x.venue_code)).filter(Number.isFinite))];
-   const winners=[];
-   // .or(and(...)) の大量条件に依存せず、日付・場で絞ってから対象レースだけをローカル照合する。
-   const raceKeys=[...raceKeySet].map(k=>{const [date,venue,race]=k.split('|');return {date,venue:Number(venue),race:Number(race)};});
-   for(let i=0;i<raceKeys.length;i+=30){
-    const {data,error}=await cloudClient.rpc('suijin_dev_frame_history_v1',{p_regs:null,p_from:null,p_to:null,p_races:raceKeys.slice(i,i+30),p_offset:0});
-    if(error)throw error;
-    winners.push(...(data||[]).filter(x=>Number(x.finish_rank)===1));
-   }
-   const winnerMethodByRace=new Map(winners
-    .filter(x=>raceKeySet.has(String(x.race_date)+'|'+Number(x.venue_code)+'|'+Number(x.race_no)))
-    .map(x=>[String(x.race_date)+'|'+Number(x.venue_code)+'|'+Number(x.race_no),x.decision_method]));
-   records=records.map(x=>{
-    const key=String(x.race_date)+'|'+Number(x.venue_code)+'|'+Number(x.race_no);
-    const winnerMethod=winnerMethodByRace.get(key)||null;
-    const course=Number(x.actual_course),rank=Number(x.finish_rank);
-    let courseDecisionMethod=null;
-    if(course===1){
-     if(rank===1&&winnerMethod==='逃げ')courseDecisionMethod='逃げ';
-     else if(rank>=2&&rank<=6){
-      courseDecisionMethod=winnerMethod==='差し'?'差され':winnerMethod==='まくり'?'まくられ':winnerMethod==='まくり差し'?'まくり差され':null;
-     }
-    }else if(rank===1&&['逃げ','差し','まくり','まくり差し'].includes(winnerMethod)){
-     courseDecisionMethod=winnerMethod;
-    }
-    return {...x,course_decision_method:courseDecisionMethod};
-   });
-  }catch(error){
-   console.warn('決まり手のレース単位照合に失敗:',error);
-   panel.innerHTML='<p class="frame-info-loading">決まり手履歴の照合に失敗しました。再読み込みしてください。</p>';return;
-  }
- }else{
-  records=records.map(x=>({...x,course_decision_method:x.actual_course===1?(x.finish_rank===1?'逃げ':null):x.finish_rank===1?x.decision_method:null}));
- }
+ if(guestPreview){records=records.map(x=>({...x,course_decision_method:x.actual_course===1?(x.finish_rank===1?'逃げ':null):x.finish_rank===1?x.decision_method:null}));}
  const makeByReg=()=>new Map(regs.map(reg=>[reg,records.filter(x=>x.racer_registration_no===reg).sort((a,b)=>String(b.race_date).localeCompare(String(a.race_date))||Number(b.race_no)-Number(a.race_no))]));
  let byReg=makeByReg(),gradeBackfillDone=records.length>0&&records.every(x=>x.grade_number!==null&&x.grade_number!==undefined);
  let mainPeriod='recent10',entryMode='frame',method='all',lowerPeriod='recent10';
@@ -6110,38 +6072,7 @@ async function renderRaceFrameInfo({race,venue,date,panel}){
  let methodPeriod='six';
  let startRankRecords=[];
  const startPeriods=[['recent10','直近10走'],['three','直近3ヶ月'],['one','直近1ヶ月'],['six','直近6ヶ月'],['local','当地'],['term','今期'],['grade','SG/G1〜3'],['general','一般戦']];
- const loadStartRankHistory=async()=>{
-  const keys=[...new Map(records.map(x=>[x.race_date+'|'+x.venue_code+'|'+x.race_no,{date:x.race_date,venue:x.venue_code,race:x.race_no}])).values()];
-  const all=[];
-  // Keep each OR filter short and pagination deterministic; large OR expressions
-  // can silently omit race rows on mobile/PostgREST requests.
-  for(let i=0;i<keys.length;i+=10){
-   const chunk=keys.slice(i,i+10);
-   const filters=chunk.map(k=>'and(race_date.eq.'+k.date+',venue_code.eq.'+k.venue+',race_no.eq.'+k.race+')').join(',');
-   let offset=0,batch=[];
-   do{
-    const {data,error}=await cloudClient.rpc('suijin_dev_frame_history_v1',{p_regs:null,p_from:null,p_to:null,p_races:chunk,p_offset:offset});
-    if(error)throw error;
-    batch=data||[];all.push(...batch);offset+=batch.length;
-   }while(batch.length===1000);
-  }
-  const groups=new Map();
-  all.forEach(x=>{const key=x.race_date+'|'+x.venue_code+'|'+x.race_no;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(x);});
-  const ranked=[];
-  groups.forEach(rows=>{
-   const valid=rows.filter(x=>x.actual_st!==null&&x.actual_st!==undefined&&x.actual_st!==''&&!x.actual_st_is_f&&Number.isFinite(Number(x.actual_st))).sort((a,b)=>Number(a.actual_st)-Number(b.actual_st));
-   let previousSt=null;
-   let previousRank=0;
-   valid.forEach((x,i)=>{
-    const currentSt=Number(x.actual_st);
-    // 同一レース内で同じSTは同順位（競技順位方式）。次順位は同着人数分だけ繰り下げる。
-    if(previousSt===null||currentSt!==previousSt)previousRank=i+1;
-    ranked.push({...x,start_rank:previousRank});
-    previousSt=currentSt;
-   });
-  });
-  startRankRecords=ranked;
- };
+ const loadStartRankHistory=async()=>{startRankRecords=records.filter(x=>x.start_rank!=null&&x.actual_st!=null&&!x.actual_st_is_f);};
  if(guestPreview){
   const groups=new Map();records.forEach(x=>{const key=x.race_date+'|'+x.venue_code+'|'+x.race_no;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(x);});
   groups.forEach(rows=>{const valid=rows.filter(x=>Number.isFinite(Number(x.actual_st))&&!x.actual_st_is_f).sort((a,b)=>Number(a.actual_st)-Number(b.actual_st));let prev=null,rank=0;valid.forEach((x,i)=>{if(prev===null||Number(x.actual_st)!==prev)rank=i+1;startRankRecords.push({...x,start_rank:rank});prev=Number(x.actual_st);});});
@@ -6204,7 +6135,7 @@ async function renderRaceFrameInfo({race,venue,date,panel}){
     if(data?.failed_days?.length){const first=data.failed_days[0];throw new Error(first.date+'：'+first.error);}
     from=addDays(to,1);
    }
-   records=await loadHistory();byReg=makeByReg();gradeBackfillDone=true;return true;
+   records=await loadHistory();await loadStartRankHistory();byReg=makeByReg();gradeBackfillDone=records.length>0&&records.every(x=>x.grade_number!=null);return gradeBackfillDone;
   }catch(error){
    console.warn('レース格データの取得に失敗:',error);
    panel.innerHTML='<p class="frame-info-loading">一般戦のレース格データを取得できませんでした。'+esc(error instanceof Error?error.message:'原因不明')+'。もう一度お試しください。</p>';
