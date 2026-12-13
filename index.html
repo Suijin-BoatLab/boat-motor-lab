@@ -5735,9 +5735,9 @@ function cloudSetAuthMode(mode){
 }
 for(const [id,mode] of [['cloudChooseSignup','signup'],['cloudChooseLogin','login'],['cloudChooseLegacy','legacy'],['cloudChooseReset','reset'],['cloudAuthBack','choice']])$(id).onclick=()=>cloudSetAuthMode(mode);
 function cloudRenderAuth(){
- suijinSyncAdminNav();
  const signed=!!cloudUser?.email_confirmed_at;
  if(!signed&&cloudUser)cloudUser=null;
+ suijinSyncAdminNav();
  $('cloudAuthChecking').classList.toggle('hidden',cloudAuthResolved);
  $('cloudSignedOut').classList.toggle('hidden',signed||!cloudAuthResolved);
  $('cloudSignedIn').classList.toggle('hidden',!signed);
@@ -5747,18 +5747,37 @@ function cloudRenderAuth(){
 async function cloudInit(){
  if(!window.supabase?.createClient){cloudStatus('クラウド機能を読み込めません。通信環境を確認してください。');return}
  const authStorageKey='sb-'+new URL(SUPABASE_URL).hostname.split('.')[0]+'-auth-token';
- cloudClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{storageKey:authStorageKey,persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+ // Keep the SDK's existing project-specific storage key. Never log credential values.
+ const authStorage={
+  getItem:key=>window.localStorage.getItem(key),
+  removeItem:key=>window.localStorage.removeItem(key),
+  setItem(key,value){
+   try{window.localStorage.setItem(key,value);}
+   catch(error){
+    if(error?.name!=='QuotaExceededError'&&error?.code!==22&&error?.code!==1014)throw error;
+    // Reclaim only reproducible odds display caches, not records or predictions.
+    const cacheKeys=[];
+    for(let i=0;i<window.localStorage.length;i++){const k=window.localStorage.key(i);if(k?.startsWith('bml-odds-'))cacheKeys.push(k);}
+    for(const k of cacheKeys)window.localStorage.removeItem(k);
+    window.localStorage.setItem(key,value);
+   }
+  }
+ };
+ cloudClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{storage:authStorage,storageKey:authStorageKey,persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+ let authRevision=0;
  cloudClient.auth.onAuthStateChange((event,sessionNow)=>{
-  // Run application work after the Supabase auth lock is released.
-  setTimeout(()=>{
+  // Record the event synchronously; never let a stale snapshot overwrite a newer event.
   if(event==='INITIAL_SESSION')return;
-  if(event==='TOKEN_REFRESHED'&&sessionNow?.user?.id===cloudUser?.id)return;
+  ++authRevision;
+  setTimeout(()=>{
+  if(event==='TOKEN_REFRESHED'&&cloudAuthResolved&&sessionNow?.user?.id&&sessionNow.user.id===cloudUser?.id)return;
   cloudAuthResolved=true;cloudUser=sessionNow?.user||null;cloudRenderAuth();if(event==='PASSWORD_RECOVERY'&&cloudUser){$('cloudPasswordSettingsLabel').textContent='新しいパスワードを設定してください';setTimeout(()=>{$('cloudPasswordSettings').scrollIntoView({block:'center'});},0);}if(oddsReviewOwner!==cloudUser?.id){++oddsReviewRequest;oddsReviewData=null;oddsReviewOwner=null;$('oddsReviewTable').replaceChildren();$('oddsReviewStatus').textContent='ログイン後に集計できます。';if(cloudUser&&!$('shadowCompare').classList.contains('hidden'))setTimeout(loadCombinedOddsReview,0);}if(document.getElementById('specialStatsTables')){document.getElementById('specialStatsTables').replaceChildren();if(!document.getElementById('backtest').classList.contains('hidden'))loadSpecialTrainingStats();}
   if(cloudUser)setTimeout(()=>{void legalRefreshConsent();refreshDashboardCards();cloudSync();loadOriginalExhibitionVenueStatus();if(!$('analysis').classList.contains('hidden'))loadHistoricalMotorHistory()},0);
   else {refreshDashboardCards();cloudStatus(event==='SIGNED_OUT'?'ログアウトしました。端末内の記録と自動バックアップは残っています。':'ログインが必要です。');}
   },0);
  });
  let authResult;
+ const initialRevision=authRevision;
  try{
   for(let attempt=0;attempt<3;attempt++){
    authResult=await cloudClient.auth.getSession();
@@ -5766,17 +5785,22 @@ async function cloudInit(){
    if(attempt<2)await new Promise(resolve=>setTimeout(resolve,800*(attempt+1)));
   }
  }catch(e){authResult={error:e};}
- if(authResult?.error){$('cloudAuthChecking').textContent='ログイン状態を確認できません。通信が回復してから再読み込みしてください。';cloudStatus('ログイン状態の確認に失敗しました。');return;}
+ if(initialRevision===authRevision){
+ if(authResult?.error){$('cloudAuthChecking').textContent='ログイン状態を確認中です。通信が回復すると再確認します。';cloudStatus('ログイン状態の確認に失敗しました。');}
+ else{
  const session=authResult?.data?.session;
  cloudAuthResolved=true;cloudUser=session?.user||null;cloudRenderAuth();
  if(session){const url=new URL(window.location.href);const hash=new URLSearchParams(url.hash.slice(1));if(hash.has('access_token')||hash.has('refresh_token')){url.hash='';history.replaceState(history.state,'',url.pathname+url.search);}}
  if(cloudUser){refreshDashboardCards();void legalRefreshConsent();void cloudSync();void loadOriginalExhibitionVenueStatus();}
+ }}
  let resumeBusy=false;
  async function resumeAuth(){
   if(resumeBusy||document.visibilityState==='hidden')return;
   resumeBusy=true;
+  const revision=authRevision;
   try{
    const {data,error}=await cloudClient.auth.getSession();
+   if(revision!==authRevision)return;
    if(error){cloudStatus('通信回復後にログイン状態を再確認します。');return;}
    const user=data?.session?.user||null;
    if(user?.id!==cloudUser?.id||!cloudAuthResolved){
@@ -5789,6 +5813,7 @@ async function cloudInit(){
  document.addEventListener('visibilitychange',resumeAuth);
  window.addEventListener('pageshow',resumeAuth);
  window.addEventListener('online',resumeAuth);
+ if(!cloudAuthResolved)setTimeout(resumeAuth,2000);
 }
 async function importMotorHistorySixMonths(){
  const out=$('historyImportStatus'),btn=$('historyImportStart');
