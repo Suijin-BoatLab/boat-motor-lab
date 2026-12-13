@@ -2438,22 +2438,12 @@ async function showRacerRaceCourseDetail(r,lane,course,venue){
   // SG/G1: stored race grade number 1=SG, 2=G1. Women's races require six confirmed female entrants.
   const raceKey=x=>String(x.race_date)+'|'+Number(x.venue_code)+'|'+Number(x.race_no);
   const raceKeyRows=[...new Map([...frameRows,...courseRows].map(x=>[raceKey(x),x])).values()];
-  const participantRows=[];
+  const participantRows=[],genderByReg=new Map();
   for(let i=0;i<raceKeyRows.length;i+=10){
-   const filters=raceKeyRows.slice(i,i+10).map(x=>'and(race_date.eq.'+x.race_date+',venue_code.eq.'+x.venue_code+',race_no.eq.'+x.race_no+')').join(',');
-   let partOffset=0,partBatch=[];
-   do{
-    const {data,error}=await cloudClient.from('historical_racer_entries').select('race_date,venue_code,race_no,racer_registration_no').eq('user_id',cloudUser.id).or(filters).range(partOffset,partOffset+999);
-    if(error)throw error;
-    partBatch=data||[];participantRows.push(...partBatch);partOffset+=partBatch.length;
-   }while(partBatch.length===1000);
-  }
-  const participantRegs=[...new Set(participantRows.map(x=>String(x.racer_registration_no||'')).filter(Boolean))];
-  const genderByReg=new Map();
-  for(let i=0;i<participantRegs.length;i+=400){
-   const {data,error}=await cloudClient.from('racer_master').select('racer_registration_no,gender').eq('user_id',cloudUser.id).in('racer_registration_no',participantRegs.slice(i,i+400));
+   const races=raceKeyRows.slice(i,i+10).map(x=>({race_date:x.race_date,venue_code:Number(x.venue_code),race_no:Number(x.race_no)}));
+   const {data,error}=await cloudClient.rpc('suijin_racer_participants_v1',{p_races:races});
    if(error)throw error;
-   (data||[]).forEach(x=>genderByReg.set(String(x.racer_registration_no),String(x.gender||'').trim().toLowerCase()));
+   (data||[]).forEach(x=>{participantRows.push(x);genderByReg.set(String(x.racer_registration_no),String(x.gender||'').trim().toLowerCase());});
   }
   const participantsByRace=new Map();
   participantRows.forEach(x=>{
