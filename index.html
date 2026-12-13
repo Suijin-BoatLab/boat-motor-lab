@@ -2377,11 +2377,9 @@ $('backFromMotorAnalysis').onclick=()=>{showTab('home');window.scrollTo({top:0,b
 $('openSelectedRaceEntry').onclick=()=>{const date=$('homeDate').value,venue=homeVenue,race=homeRace;if(!date||!venue||!race){$('raceAnalysisStatus').textContent='先に開催日・競艇場・レース番号を選択してください。';return;}showTab('entry');$('venue').value=venue;$('raceDate').value=date;$('raceNo').value=String(race);$('fetchMsg').textContent='開催一覧で選択したレースです。「選択レースのデータを取得」から出走表を読み込めます。';};
 let racerMasterPage=0,racerMasterLastCount=0;
 function racerMasterEsc(v){return String(v??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function racerMasterQuery(){
- const name=$('racerMasterSearch').value.trim(),reg=$('racerMasterReg').value.trim(),grade=$('racerMasterGrade').value,branch=$('racerMasterBranch').value;
- let q=cloudClient.from('racer_master').select('racer_registration_no,racer_name,racer_class,branch,registration_term,hometown,birth_date,gender,height_cm,weight_kg,blood_type,profile_source,profile_checked_at,first_seen_date,last_seen_date,profile_data',{count:'exact'}).eq('user_id',cloudUser.id).order('racer_registration_no');
- if(name)q=q.ilike('racer_name','%'+name+'%');if(reg)q=q.eq('racer_registration_no',reg);if(grade)q=q.eq('racer_class',grade);if(branch)q=q.eq('branch',branch);
- return q;
+async function loadCommonRacerMaster(request){
+ const {data,error}=await cloudClient.rpc('suijin_dev_racer_master_v1',{p_request:request});
+ return {data:data?.rows||[],count:data?.count||0,error};
 }
 async function loadRacerMaster(page=0){
  const status=$('racerMasterStatus'),list=$('racerMasterList'),detail=$('racerMasterDetail');
@@ -2389,7 +2387,7 @@ async function loadRacerMaster(page=0){
  const name=$('racerMasterSearch').value.trim(),reg=$('racerMasterReg').value.trim(),grade=$('racerMasterGrade').value,branch=$('racerMasterBranch').value;
  if(!name&&!reg&&!grade&&!branch){status.textContent='選手名・登録番号・級別・支部のいずれかを指定してください。';list.innerHTML='';detail.classList.add('hidden');return;}
  racerMasterPage=page;status.textContent='検索しています…';detail.classList.add('hidden');detail.innerHTML='';
- const {data,error,count}=await racerMasterQuery().range(page*100,page*100+99);
+ const {data,error,count}=await loadCommonRacerMaster({name,reg,grade,branch,offset:page*100});
  if(error){status.textContent='検索できません：'+error.message;return;}
  racerMasterLastCount=Number(count??0);$('racerMasterCount')&&($('racerMasterCount').textContent=racerMasterLastCount.toLocaleString('ja-JP')+'名');
  if(!data?.length){status.textContent='該当する選手が見つかりません。';list.innerHTML='';return;}
@@ -6502,7 +6500,7 @@ async function renderRaceFrameInfo({race,venue,date,panel}){
    if(!cloudClient||!cloudUser){alert('選手個別情報を見るにはログインしてください。');return;}
    btn.disabled=true;
    try{
-    const {data,error}=await cloudClient.from('racer_master').select('racer_registration_no,racer_name,racer_class,branch,registration_term,hometown,birth_date,gender,height_cm,weight_kg,blood_type,profile_source,profile_checked_at,first_seen_date,last_seen_date,profile_data').eq('user_id',cloudUser.id).eq('racer_registration_no',reg).limit(1);
+    const {data,error}=await loadCommonRacerMaster({reg});
     if(error)throw error;
     const profile=(data||[])[0];
     if(!profile)throw new Error('登録番号 '+reg+' の選手マスター情報が見つかりません。先に選手マスターへ登録してください。');
@@ -6855,7 +6853,7 @@ async function renderVenueRaceCards(){
   try{
    for(let i=0;i<registrationNumbers.length;i+=100){
     const batch=registrationNumbers.slice(i,i+100);
-    const {data,error}=await cloudClient.from('racer_master').select('racer_registration_no,hometown,profile_data').eq('user_id',cloudUser.id).in('racer_registration_no',batch);
+    const {data,error}=await loadCommonRacerMaster({regs:batch});
     if(error)throw error;
     (data||[]).forEach(profile=>{
      const reg=String(profile.racer_registration_no||'').replace(/\D/g,'');
@@ -7989,7 +7987,7 @@ async function renderVenueRaceCards(){
   if(!cloudClient||!cloudUser){alert('選手個別情報を見るにはログインしてください。');return;}
   btn.disabled=true;
   try{
-   const {data,error}=await cloudClient.from('racer_master').select('racer_registration_no,racer_name,racer_class,branch,registration_term,hometown,birth_date,gender,height_cm,weight_kg,blood_type,profile_source,profile_checked_at,first_seen_date,last_seen_date,profile_data').eq('user_id',cloudUser.id).eq('racer_registration_no',reg).limit(1);
+   const {data,error}=await loadCommonRacerMaster({reg});
    if(error)throw error;
    const profile=(data||[])[0];
    if(!profile)throw new Error('登録番号 '+reg+' の選手マスター情報が見つかりません。');
