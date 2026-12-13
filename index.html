@@ -2233,7 +2233,7 @@ header nav button[data-tab]:not([data-tab="home"]).active{background:#32164c!imp
         <div class="field" id="cloudPasswordField"><label for="cloudPassword">パスワード</label><input id="cloudPassword" type="password" autocomplete="current-password" placeholder="パスワードを入力"></div>
         <label id="cloudAuthConsent" class="small hidden" style="display:flex;align-items:flex-start;gap:9px;margin:12px 0"><input id="cloudSignupConsent" type="checkbox" style="width:auto;margin-top:3px"><span><a href="./legal.html#terms" target="_blank" rel="noopener">利用規約</a>および<a href="./legal.html#privacy" target="_blank" rel="noopener">プライバシーポリシー</a>を確認し、同意します。</span></label>
         <div class="actions"><button class="btn primary hidden" type="button" id="cloudPasswordLogin">ログイン</button><button class="btn primary hidden" type="button" id="cloudPasswordSignup">フリー会員登録</button><button class="btn primary hidden" type="button" id="cloudLogin">認証メールを送信</button><button class="btn primary hidden" type="button" id="cloudPasswordReset">再設定メールを送信</button></div>
-        <div id="cloudAuthHelp" class="hidden"><button class="btn secondary" type="button" id="cloudChooseReset">パスワードを忘れた方</button><details><summary>メールリンクで登録済みの方</summary><p class="small muted">パスワード未設定の会員はメールでログインできます。</p><button class="btn secondary" type="button" id="cloudChooseLegacy">メールリンクでログイン</button></details></div>
+        <div id="cloudEmailOtp" class="hidden"><p class="small muted">メールの認証リンクが開けない場合は、メールに記載された認証番号を入力してください。</p><div class="field"><label for="cloudEmailOtpCode">認証番号</label><input id="cloudEmailOtpCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div><button class="btn primary" type="button" id="cloudEmailOtpVerify">認証番号でログイン</button></div><div id="cloudAuthHelp" class="hidden"><button class="btn secondary" type="button" id="cloudChooseReset">パスワードを忘れた方</button><details><summary>メールリンクで登録済みの方</summary><p class="small muted">パスワード未設定の会員はメールでログインできます。</p><button class="btn secondary" type="button" id="cloudChooseLegacy">メールリンクでログイン</button></details></div>
       </div>
     </div>
     <div id="cloudSignedIn" class="hidden">
@@ -5726,7 +5726,7 @@ function cloudSetAuthMode(mode){
  const choice=mode==='choice',signup=mode==='signup',login=mode==='login',legacy=mode==='legacy',reset=mode==='reset';
  $('cloudAuthChoice').classList.toggle('hidden',!choice);$('cloudAuthForm').classList.toggle('hidden',choice);
  $('cloudAuthTitle').textContent=signup?'新規会員登録':login?'ログイン':legacy?'メールリンクでログイン':'パスワード再設定';
- $('cloudPassword').value='';$('cloudSignupConsent').checked=false;
+ $('cloudPassword').value='';$('cloudSignupConsent').checked=false;$('cloudEmailOtp').classList.add('hidden');$('cloudEmailOtpCode').value='';
  $('cloudPasswordField').classList.toggle('hidden',!(signup||login));
  $('cloudPassword').autocomplete=signup?'new-password':'current-password';
  $('cloudPassword').placeholder=signup?'12文字以上':'パスワードを入力';
@@ -5978,10 +5978,12 @@ $('cloudLogin').onclick=async()=>{
   try{localStorage.setItem(legalPendingKey,JSON.stringify({email:email.toLowerCase(),at:Date.now()}))}catch{}
   const {error}=await cloudClient.auth.signInWithOtp({email,options:{emailRedirectTo:window.location.origin+window.location.pathname,shouldCreateUser:false}});
   if(error)throw error;
-  cloudStatus('登録済みの場合、認証リンクが届きます。メールを開いてリンクをタップしてください。');
+  $('cloudEmailOtp').classList.remove('hidden');cloudStatus('登録済みの場合、認証メールが届きます。リンクまたは認証番号をご利用ください。');
  }catch(err){try{localStorage.removeItem(legalPendingKey)}catch{}cloudStatus('送信できませんでした：'+err.message)}
  finally{$('cloudLogin').disabled=false}
 };
+
+$('cloudEmailOtpVerify').onclick=async()=>{const btn=$('cloudEmailOtpVerify'),token=$('cloudEmailOtpCode').value.trim();if(!/^\d{6}$/.test(token)){cloudStatus('6桁の認証番号を入力してください。');return}btn.disabled=true;try{cloudPasswordReady();const {error}=await cloudClient.auth.verifyOtp({email:cloudPasswordEmail(),token,type:'email'});if(error)throw error;$('cloudEmailOtpCode').value='';cloudStatus('ログインしました。')}catch(e){cloudStatus('認証できませんでした。番号と有効期限をご確認ください。')}finally{btn.disabled=false}};
 
 // Development-only password authentication, using the existing Supabase account.
 function cloudPasswordEmail(){const email=$('cloudEmail').value.trim();if(!/^\S+@\S+\.\S+$/.test(email))throw new Error('有効なメールアドレスを入力してください。');return email}
