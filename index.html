@@ -2610,7 +2610,7 @@ async function loadAutoPredictionQueue(autoStart=true){
  if(!status||!box)return;
  if(!cloudClient||!cloudUser){status.textContent='自動予想を利用するにはログインしてください。';return;}
  const date=$('homeDate')?.value||localDate();
- const {data,error}=await cloudClient.from('auto_prediction_jobs').select('id,status,locked_at,attempts,available_at').eq('user_id',cloudUser.id).eq('race_date',date);
+ const {data,error}=await cloudClient.rpc('suijin_prod_remaining_read_v1',{p_mode:'jobs',p_date:date});
  if(error){status.textContent='自動予想状況を取得できません：'+error.message;return;}
  const rows=data||[];
  const counts={queued:0,running:0,completed:0,failed:0,skipped:0};
@@ -2628,65 +2628,10 @@ async function loadTodayTestHistory(){
  const date=dateInput.value;if(!date){status.textContent='開催日を選択してください。';return;}
  if(btn)btn.disabled=true;status.textContent=date+' の初回予想を読み込んでいます…';box.innerHTML='';summary.innerHTML='';
  try{
-  const {data:rows,error}=await cloudClient.from('race_prediction_trials')
-   .select('id,race_date,venue_code,venue_name,race_no,priority_type,a_material_score,b_material_score,boat_rankings,input_snapshot,scenario_snapshot,forecast_snapshot,bet_combinations,unit_stake_yen,result_status,actual_order,actual_payout_yen,actual_payout_combination,hit_combinations,investment_yen,returned_yen,created_at')
-   .eq('user_id',cloudUser.id).eq('race_date',date).order('venue_code').order('race_no').limit(500);
+  const {data:rows,error}=await cloudClient.rpc('suijin_prod_remaining_read_v1',{p_mode:'history',p_date:date});
   if(error)throw error;
   const list=rows||[];
-  // 公式結果が公開済みなら、保存済み初回予想の「結果待ち」行だけを照合する。
-  // 初回予想・既に確定した結果は上書きしない。
-  let resultSyncMessage='';let syncedCount=0;let resultFetchSource='';
-  try{
-   const compact=date.replaceAll('-','');
-   const resultUrls=['https://boatraceopenapi.github.io/api/v1/'+date.slice(0,4)+'/'+compact+'.json'];
-   // 当日分は today.json も予備取得先として使い、日付ファイルの更新遅延を吸収する。
-   if(date===new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Tokyo'}))resultUrls.push('https://boatraceopenapi.github.io/api/v1/today.json');
-   let official=null,lastHttpStatus=0,lastFetchError=null;
-   for(const url of resultUrls){
-    try{
-     const response=await fetch(url,{cache:'no-store'});
-     lastHttpStatus=response.status;
-     if(!response.ok)continue;
-     const payload=await response.json();
-     if(payload?.programs?.stadiums){official=payload;resultFetchSource=url.includes('today.json')?'today.json':'日付JSON';break;}
-    }catch(fetchError){lastFetchError=fetchError;}
-   }
-   if(official){
-    const stadiums=official.programs.stadiums;
-    const normResult=value=>String(value??'').replace(/[^1-6]/g,'');
-    for(const trial of list){
-     if(trial.result_status==='checked'||trial.result_status==='cancelled')continue;
-     const race=stadiums[String(trial.venue_code)]?.races?.[String(trial.race_no)];
-     const result=race?.result;
-     if(!result||typeof result!=='object')continue;
-     const racerObject=result.racers&&typeof result.racers==='object'?result.racers:{};
-     const resultRacers=Object.entries(racerObject).map(([key,value])=>({
-      entry:Number(value?.entry_number??key),
-      place:Number(value?.place_number),
-      value
-     })).filter(x=>Number.isInteger(x.entry)&&x.entry>=1&&x.entry<=6&&Number.isInteger(x.place)&&x.place>=1&&x.place<=6);
-     // 欠場艇などで6艇すべての着順がない場合も、3着まで確定していれば結果として扱う。
-     if(resultRacers.length<3)continue;
-     const trifecta=Array.isArray(result.payouts?.trifecta)?result.payouts.trifecta:[];
-     const validPayouts=trifecta.filter(x=>normResult(x?.combination).length===3&&Number.isFinite(Number(x?.amount)));
-     if(!validPayouts.length)continue;
-     const bets=Array.isArray(trial.bet_combinations)?trial.bet_combinations:[];
-     const hitCombos=bets.filter(b=>validPayouts.some(p=>normResult(p.combination)===normResult(b)));
-     const unitStake=Math.max(1,Number(trial.unit_stake_yen)||100);
-     const returned=hitCombos.reduce((sum,b)=>sum+Number(validPayouts.find(p=>normResult(p.combination)===normResult(b))?.amount||0)*unitStake/100,0);
-     const ordered=resultRacers.sort((a,b)=>a.place-b.place||a.entry-b.entry);
-     const actual=ordered.slice(0,3).map(x=>x.entry).join('-');
-     const primary=validPayouts[0];
-     const updatePayload={result_status:'checked',actual_order:actual,actual_payout_combination:String(primary.combination).replace(/[^1-6]/g,'').split('').join('-'),actual_payout_yen:Number(primary.amount),hit_combinations:hitCombos,returned_yen:Math.round(returned)};
-     const {error:updateError}=await cloudClient.from('race_prediction_trials').update(updatePayload).eq('id',trial.id).eq('user_id',cloudUser.id).neq('result_status','checked');
-     if(updateError)throw updateError;
-     Object.assign(trial,updatePayload);syncedCount++;
-    }
-    resultSyncMessage='／公式結果照合 '+syncedCount+'レース更新（'+resultFetchSource+'）';
-   }else if(lastHttpStatus===404){resultSyncMessage='／公式結果データは未公開';}
-   else if(lastFetchError){resultSyncMessage='／結果取得エラー：'+(lastFetchError?.message||String(lastFetchError));}
-   else{resultSyncMessage='／公式結果取得 HTTP '+lastHttpStatus;}
-  }catch(syncError){console.warn('予想一覧の自動結果照合に失敗:',syncError);resultSyncMessage='／結果照合エラー：'+(syncError?.message||String(syncError));}
+  const resultSyncMessage='／サーバー側で結果照合';
   const valid=list.filter(x=>x.result_status!=='cancelled');
   const checked=valid.filter(x=>x.result_status==='checked');
   const hits=checked.filter(x=>(x.hit_combinations||[]).length>0);
@@ -2996,11 +2941,7 @@ async function loadMainPredictionRaceCards(){
  const cacheKey=owner+'|'+date+'|'+($('mainPredictionVenueFilter')?.value||'')+'|'+($('mainPredictionSort')?.value||'cutoff')+'|'+($('mainPredictionResultMode')?.value==='final');
  if(box.dataset.listContext!==cacheKey){box.replaceChildren();box.dataset.listContext=cacheKey;const cached=mainPredictionMemoryCache.get(cacheKey);if(cached&&Date.now()-cached.at<300000){box.innerHTML=cached.html;status.textContent='保存済み表示｜最終更新 '+new Date(cached.at).toLocaleTimeString('ja-JP')+'／更新中';}}
  try{
-  const {data,error}=await cloudClient.from('race_prediction_trials')
-   .select('id,venue_code,venue_name,race_no,boat_rankings,input_snapshot,bet_combinations,investment_yen,unit_stake_yen,result_status,actual_order,actual_payout_combination,hit_combinations,returned_yen,engine_version,created_at,updated_at')
-   .eq('user_id',cloudUser.id).eq('race_date',date)
-   .in('engine_version',['standard_v1','standard_pre_exhibition_v1'])
-   .order('venue_code').order('race_no').limit(500);
+  const {data,error}=await cloudClient.rpc('suijin_prod_remaining_read_v1',{p_mode:'history',p_date:date});
   if(error)throw error;
   const rawRows=data||[];
   // DB履歴は保持したまま、画面では同一ユーザー・日付・場・レースを1カードにまとめる。
@@ -3019,9 +2960,7 @@ async function loadMainPredictionRaceCards(){
   const duplicateCount=rawRows.length-rows.length;
   let initialJobMap=new Map();
   try{
-   const {data:jobRows,error:jobError}=await cloudClient.from('auto_prediction_jobs')
-    .select('venue_code,race_no,generated_at,status')
-    .eq('user_id',cloudUser.id).eq('race_date',date);
+   const {data:jobRows,error:jobError}=await cloudClient.rpc('suijin_prod_remaining_read_v1',{p_mode:'jobs',p_date:date});
    if(jobError)throw jobError;
    (jobRows||[]).forEach(job=>initialJobMap.set(String(job.venue_code)+'-'+String(job.race_no),job));
   }catch(jobMetaError){console.warn('初回予想取得時刻の取得に失敗:',jobMetaError);}
@@ -3034,44 +2973,7 @@ async function loadMainPredictionRaceCards(){
    if(!response.ok)throw new Error('開催時刻データを取得できません（'+response.status+'）');
    schedulePayload=await response.json();
   }catch(scheduleError){scheduleNote='／締切時刻を取得できないレースは後方に表示';}
-  // 公式結果を保存済み初回予想へ照合する。確定済み・中止レースは一切変更しない。
-  let resultSyncMessage='',syncedCount=0;
-  try{
-   const compact=date.replaceAll('-','');
-   const resultResponse=await fetch('https://boatraceopenapi.github.io/api/v1/'+date.slice(0,4)+'/'+compact+'.json',{cache:'no-store'});
-   if(resultResponse.ok){
-    const official=await resultResponse.json(),stadiums=official?.programs?.stadiums||{};
-    const normResult=value=>String(value??'').replace(/[^1-6]/g,'');
-    for(const trial of rows){
-     if(trial.result_status==='checked'||trial.result_status==='cancelled')continue;
-     const result=stadiums[String(trial.venue_code)]?.races?.[String(trial.race_no)]?.result;
-     if(!result||typeof result!=='object')continue;
-     const racers=result.racers&&typeof result.racers==='object'?Object.values(result.racers):[];
-     const ranks=racers.map(x=>Number(x?.place_number)).filter(n=>Number.isInteger(n)&&n>=1&&n<=6);
-     const payouts=(Array.isArray(result.payouts?.trifecta)?result.payouts.trifecta:[])
-      .filter(x=>normResult(x?.combination).length===3&&Number.isFinite(Number(x?.amount)));
-     if(racers.length<6||ranks.length<3||!payouts.length)continue;
-     const bets=Array.isArray(trial.bet_combinations)?trial.bet_combinations:[];
-     const hits=bets.filter(b=>payouts.some(p=>normResult(p.combination)===normResult(b)));
-     const unit=Math.max(1,Number(trial.unit_stake_yen)||100);
-     const returned=hits.reduce((sum,b)=>sum+Number(payouts.find(p=>normResult(p.combination)===normResult(b))?.amount||0)*unit/100,0);
-     const primary=payouts[0],actual=normResult(primary.combination).split('').join('-');
-     const payload={result_status:'checked',actual_order:actual,actual_payout_combination:actual,actual_payout_yen:Number(primary.amount),hit_combinations:hits,returned_yen:Math.round(returned)};
-     const {error:updateError}=await cloudClient.from('race_prediction_trials').update(payload)
-      .eq('id',trial.id).eq('user_id',cloudUser.id).eq('result_status','pending');
-     if(updateError)throw updateError;
-     Object.assign(trial,payload);syncedCount++;
-    }
-    resultSyncMessage='／公式結果照合 '+syncedCount+'レース更新';
-   }else if(resultResponse.status===404){
-    resultSyncMessage='／公式結果データ未公開';
-   }else{
-    resultSyncMessage='／公式結果取得 HTTP '+resultResponse.status;
-   }
-  }catch(syncError){
-   console.warn('本線予想一覧の公式結果照合に失敗:',syncError);
-   resultSyncMessage='／結果照合エラー：'+(syncError?.message||String(syncError));
-  }
+  const resultSyncMessage='／サーバー側で結果照合';
   const cutoffFor=x=>{
    const race=schedulePayload?.programs?.stadiums?.[String(x.venue_code)]?.races?.[String(x.race_no)];
    return raceCutoffDate(race,date);
@@ -4410,12 +4312,14 @@ $('dailyVenueRecoveryPeriod')?.addEventListener('change',loadDailyVenueRecovery)
 async function loadBacktestRuns(){
  const box=$('backtestRuns');if(!box)return;
  if(!cloudClient||!cloudUser){box.textContent='検証履歴を見るにはログインしてください。';return}
- const {data,error}=await cloudClient.from('race_prediction_backtest_runs').select('id,from_date,to_date,race_count,usable_race_count,scored_boat_count,top1_hits,top2_hits,top3_hits,created_at').eq('user_id',cloudUser.id).order('created_at',{ascending:false}).limit(10);
+ const {data,error}=await cloudClient.rpc('suijin_prod_remaining_read_v1',{p_mode:'backtest'});
  if(error){box.textContent='履歴を読み込めません：'+error.message;return}
  if(!data?.length){box.textContent='まだ検証履歴はありません。';return}
  box.innerHTML=data.map(x=>'<div class="panel"><b>'+x.from_date+' ～ '+x.to_date+'</b><p>対象 '+x.race_count+'レース／4艇以上スコア算出 '+x.usable_race_count+'レース</p><p>順位一致：1着 '+x.top1_hits+'艇・2着以内 '+x.top2_hits+'艇・3着以内 '+x.top3_hits+'艇</p></div>').join('');
 }
 async function runPredictionBacktest(){
+ if($('backtestStatus'))$('backtestStatus').textContent='共通DBの手動補完・検証は開発用の正本管理者画面で実行してください。本番側では重複保存しません。';return;
+
  const status=$('backtestStatus'),btn=$('backtestRun');
  if(!cloudClient||!cloudUser){status.textContent='先に「保存・設定」からログインしてください。';return}
  if(btn.disabled)return;
@@ -5662,6 +5566,8 @@ async function cloudInit(){
  if(!cloudAuthResolved)setTimeout(resumeAuth,2000);
 }
 async function importMotorHistorySixMonths(){
+ if($('historyImportStatus'))$('historyImportStatus').textContent='共通DBの手動補完・検証は開発用の正本管理者画面で実行してください。本番側では重複保存しません。';return;
+
  const out=$('historyImportStatus'),btn=$('historyImportStart');
  if(!cloudClient||!cloudUser){out.textContent='先に「保存・移行」でログインしてください。';return}
  if(btn.disabled)return;
@@ -5672,7 +5578,7 @@ async function importMotorHistorySixMonths(){
  for(let d=new Date(start);d<=end;d.setUTCDate(d.getUTCDate()+1))dates.push(fmt(d));
  try{
   out.textContent='詳細履歴の不足日を確認しています…';
-  const {data:dailyMeta,error:readError}=await cloudClient.from('historical_motor_daily').select('race_date,motor_data').gte('race_date',range.from).lte('race_date',range.to);
+  const {data:dailyMeta,error:readError}=await cloudClient.rpc('suijin_prod_remaining_read_v1',{p_mode:'cache',p_from:range.from,p_date:range.to});
   if(readError)throw readError;
   const complete=new Set((dailyMeta||[]).filter(row=>{
    const m=row.motor_data||{},entries=Number(m.entries_seen)||0,detailed=Number(m.detailed_entries)||0,races=Number(m.races_seen)||0;
@@ -5715,6 +5621,8 @@ async function importMotorHistorySixMonths(){
 $('historyImportStart').onclick=importMotorHistorySixMonths;
 
 async function collectOriginalExhibitionForRace(){
+ if($('originalCollectStatus'))$('originalCollectStatus').textContent='共通DBの手動補完・検証は開発用の正本管理者画面で実行してください。本番側では重複保存しません。';return;
+
  const btn=$('originalCollectStart'),status=$('originalCollectStatus'),result=$('originalCollectResult');
  if(!cloudClient||!cloudUser){status.textContent='先に「保存・移行」でログインしてください。';return}
  if(btn.disabled)return;
@@ -5736,6 +5644,8 @@ async function collectOriginalExhibitionForRace(){
  finally{btn.disabled=false}
 }
 async function collectOriginalExhibitionAll(){
+ if($('originalCollectStatus'))$('originalCollectStatus').textContent='共通DBの手動補完・検証は開発用の正本管理者画面で実行してください。本番側では重複保存しません。';return;
+
  const btn=$('originalCollectAllStart'),status=$('originalCollectStatus'),result=$('originalCollectResult');
  if(!cloudClient||!cloudUser){status.textContent='先にログインしてください。';return}
  if(btn.disabled)return;
@@ -5760,6 +5670,8 @@ async function collectOriginalExhibitionAll(){
 }
 $('originalCollectAllStart').onclick=collectOriginalExhibitionAll;
 async function collectOriginalExhibitionRange(){
+ if($('originalCollectStatus'))$('originalCollectStatus').textContent='共通DBの手動補完・検証は開発用の正本管理者画面で実行してください。本番側では重複保存しません。';return;
+
  const btn=$('originalCollectRangeStart'),status=$('originalCollectStatus'),result=$('originalCollectResult');
  if(!cloudClient||!cloudUser){status.textContent='先にログインしてください。';return}
  if(btn.disabled)return;
@@ -5801,7 +5713,7 @@ async function loadOriginalExhibitionVenueStatus(){
  try{
   const [{data:venues,error:venueError},{data:checks,error:checkError}]=await Promise.all([
    cloudClient.from('venue_original_exhibition_capabilities').select('venue_code,venue_name,lap_status,half_lap_status,turn_status,straight_status,historical_status,observed_races,last_success_date').order('venue_code'),
-   cloudClient.from('original_exhibition_collection_checks').select('venue_code,race_date,race_no,status,lap_found,half_lap_found,turn_found,straight_found,saved_boats,checked_at').order('checked_at',{ascending:false}).limit(2000)
+   cloudClient.rpc('suijin_prod_remaining_read_v1',{p_mode:'checks'})
   ]);
   if(venueError)throw venueError;
   if(checkError)throw checkError;
