@@ -4643,8 +4643,8 @@ async function renderAllRacerFInfo(){
  if(!cloudClient||!cloudUser){coverage.textContent='ログイン後に表示できます。';return}
  coverage.textContent='選手マスターとボートレース日和のF情報・事故率を照合しています…';out.innerHTML='';
  const [mr,sr,fr]=await Promise.all([
-  cloudClient.from('racer_master').select('racer_registration_no,racer_name,racer_class').eq('user_id',cloudUser.id).order('racer_registration_no').range(0,1999),
-  cloudClient.from('racer_incident_source_snapshots').select('racer_registration_no,current_f_count,unserved_f_count,previous_f_count,accident_points,accident_rate,suspension_start_date,suspension_end_date,source_name,captured_at').eq('user_id',cloudUser.id).order('captured_at',{ascending:false}).range(0,4999),
+  cloudClient.rpc('suijin_dev_f_read_v1',{p_mode:'master',p_regs:null}),
+  cloudClient.rpc('suijin_dev_f_read_v1',{p_mode:'snapshot',p_regs:null}),
   cloudClient.rpc('suijin_shared_f_history',{p_regs:null})
  ]);
  if(mr.error||sr.error||fr.error){coverage.textContent='取得できませんでした：'+(mr.error||sr.error||fr.error).message;return}
@@ -8025,8 +8025,8 @@ async function loadRaceFInfo({date,venue,raceNo,racers,panel}){
  panel.innerHTML='<div class="panel"><b>🚩 F情報｜'+raceNo+'R</b><p class="home-sub">F回数・休み日程・事故情報を登録番号で照合しています…</p></div>';
  const regs=roster.map(x=>x.reg);
  const [summaryResult,snapshotResult,incidentResult,splitResult]=await Promise.all([
-  cloudClient.from('racer_f_period_summary').select('racer_registration_no,racer_name,current_f_count,unserved_f_count,previous_f_count,suspension_start_date,suspension_end_date,suspension_status,latest_f_data_at').eq('user_id',cloudUser.id).in('racer_registration_no',regs),
-  cloudClient.from('racer_incident_source_snapshots').select('racer_registration_no,current_f_count,unserved_f_count,previous_f_count,accident_points,accident_rate,suspension_start_date,suspension_end_date,source_name,source_url,captured_at,data_status,notes').eq('user_id',cloudUser.id).in('racer_registration_no',regs),
+  cloudClient.rpc('suijin_dev_f_read_v1',{p_mode:'summary',p_regs:regs}),
+  cloudClient.rpc('suijin_dev_f_read_v1',{p_mode:'snapshot',p_regs:regs}),
   cloudClient.rpc('suijin_shared_f_history',{p_regs:regs}),
   cloudClient.rpc('suijin_split_f_pending_read',{p_regs:regs})
  ]);
