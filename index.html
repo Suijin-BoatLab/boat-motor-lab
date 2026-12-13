@@ -7056,12 +7056,7 @@ async function renderVenueRaceCards(){
    if(filters.length){
     let offset=0,historyBatch=[];
     do{
-     const {data,error}=await cloudClient.from('historical_motor_entries')
-      .select('race_date,race_no,lane,motor_number,boat_number,finish_rank')
-      .eq('venue_code',venueCodes[venue]).gte('race_date',historyFrom).lte('race_date',date)
-      .or(filters.join(','))
-      .order('race_date',{ascending:true}).order('race_no',{ascending:true}).order('lane',{ascending:true})
-      .range(offset,offset+999);
+     const {data,error}=await cloudClient.rpc('suijin_dev_equipment_read_v1',{p_mode:'history',p_venue_code:venueCodes[venue],p_start_date:historyFrom,p_end_date:date,p_motor_numbers:currentMotorNumbers.length?currentMotorNumbers:null,p_boat_numbers:currentBoatNumbers.length?currentBoatNumbers:null,p_race_no:null,p_offset:offset});
      if(error)throw error;
      historyBatch=data||[];
      historyBatch.forEach(x=>{
@@ -7092,17 +7087,13 @@ async function renderVenueRaceCards(){
   }catch(error){motorHistoryLoadMessage='モーター履歴の集計に失敗しました：'+(error.message||'取得エラー');console.warn('モーター・ボート成績の集計に失敗しました:',error);}
   // 当日履歴と保存済み出走情報は独立した取得なので並列化する。
   const [historyResult,savedResult]=await Promise.all([
-   cloudClient.from('historical_motor_entries')
-    .select('race_no,lane,motor_number,boat_number,exhibition_time,lap_time,half_lap_time,straight_time,turn_time,exhibition_st_raw,exhibition_st,exhibition_st_is_f')
-    .eq('race_date',date).eq('venue_code',venueCodes[venue]),
-   cloudClient.from('race_records')
-    .select('race_no,race_entries(lane,motor_number,motor_place_rate,motor_place2_rate,motor_place3_rate,boat_number,boat_place_rate,boat_place2_rate,boat_place3_rate)')
-    .eq('user_id',cloudUser.id).eq('race_date',date).eq('venue_code',venueCodes[venue])
+   cloudClient.rpc('suijin_dev_equipment_read_v1',{p_mode:'history',p_venue_code:venueCodes[venue],p_start_date:date,p_end_date:date,p_motor_numbers:null,p_boat_numbers:null,p_race_no:null,p_offset:0}),
+   cloudClient.rpc('suijin_dev_equipment_read_v1',{p_mode:'saved',p_venue_code:venueCodes[venue],p_start_date:date,p_end_date:date,p_motor_numbers:null,p_boat_numbers:null,p_race_no:null,p_offset:0})
   ]);
   if(historyResult.error)console.warn('当日モーター・ボート履歴の補完データを取得できませんでした:',historyResult.error);
   else (historyResult.data||[]).forEach(x=>storedMotorByRaceLane.set(Number(x.race_no)+'|'+Number(x.lane),x));
   if(savedResult.error)console.warn('保存済みモーター・ボート率の補完データを取得できませんでした:',savedResult.error);
-  else (savedResult.data||[]).forEach(r=>(r.race_entries||[]).forEach(x=>storedEntryByRaceLane.set(Number(r.race_no)+'|'+Number(x.lane),x)));
+  else (savedResult.data||[]).forEach(x=>storedEntryByRaceLane.set(Number(x.race_no)+'|'+Number(x.lane),x));
 
  }
  const updateHistoryCells=()=>document.querySelectorAll('.racecard-db-history[data-history-kind]').forEach(el=>{
@@ -7252,13 +7243,13 @@ async function renderVenueRaceCards(){
       if(item?.status==='error')throw new Error(item.message||'BOATCASTから取得できませんでした');
       if(item?.status==='not_published')throw new Error('このレースのオリジナル展示データはBOATCAST未掲載です');
       if(item?.status==='unsupported_metrics')throw new Error(item.message||'この競艇場は対象外です');
-      const {data,error}=await cloudClient.from('historical_motor_entries').select('race_no,lane,exhibition_time,lap_time,half_lap_time,straight_time,turn_time').eq('race_date',date).eq('venue_code',venueCodes[venue]).eq('race_no',n);
+      const {data,error}=await cloudClient.rpc('suijin_dev_equipment_read_v1',{p_mode:'history',p_venue_code:venueCodes[venue],p_start_date:date,p_end_date:date,p_motor_numbers:null,p_boat_numbers:null,p_race_no:n,p_offset:0});
       if(error)throw error;
       (data||[]).forEach(row=>cached.set(Number(row.race_no)+'|'+Number(row.lane),row));
       rows=(data||[]);
       hasOriginal=rows.some(row=>row.lap_time!=null||row.half_lap_time!=null||row.straight_time!=null||row.turn_time!=null);
      }else if(!rows.length&&cloudClient){
-      const {data,error}=await cloudClient.from('historical_motor_entries').select('race_no,lane,exhibition_time,lap_time,half_lap_time,straight_time,turn_time').eq('race_date',date).eq('venue_code',venueCodes[venue]).eq('race_no',n);
+      const {data,error}=await cloudClient.rpc('suijin_dev_equipment_read_v1',{p_mode:'history',p_venue_code:venueCodes[venue],p_start_date:date,p_end_date:date,p_motor_numbers:null,p_boat_numbers:null,p_race_no:n,p_offset:0});
       if(error)throw error;
       (data||[]).forEach(row=>cached.set(Number(row.race_no)+'|'+Number(row.lane),row));
       rows=data||[];
