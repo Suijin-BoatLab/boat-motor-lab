@@ -3371,20 +3371,7 @@ async function loadRacePatternCumulative(){
  if(!box||!status)return;
  if(!cloudClient||!cloudUser){status.textContent='日別成績を見るにはログインしてください。';box.innerHTML='';return;}
  try{
-  const all=[];let offset=0,batchSize=1000;
-  // 日付条件をDB側に押し込まず、ユーザーの保存データをページ取得してから日付を正規化する。
-  // date列の返却形式差で日付候補が0件になるケースを避ける。
-  while(true){
-   const {data,error}=await cloudClient.from('race_pattern_trials')
-    .select('race_date,test_bets,result_status,hit_combinations,investment_yen,returned_yen,unit_stake_yen')
-    .eq('pattern_type','45_attack')
-    .eq('user_id',cloudUser.id)
-    .order('race_date').range(offset,offset+batchSize-1);
-   if(error)throw error;
-   const page=data||[];all.push(...page);
-   if(page.length<batchSize)break;
-   offset+=batchSize;
-  }
+  const all=(await loadCommonSummaryRows('2026-12-03',localDate())).filter(x=>x.source==='pattern');
   const active=all.filter(x=>x.result_status!=='cancelled')
    .map(x=>({...x,race_date:normalizeRaceDate(x.race_date)}))
    .filter(x=>x.race_date&&x.race_date>='2026-12-03');
