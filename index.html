@@ -2223,7 +2223,7 @@ header nav button[data-tab]:not([data-tab="home"]).active{background:#32164c!imp
       <div class="field"><label for="cloudEmail">メールアドレス</label><input id="cloudEmail" type="email" autocomplete="email" placeholder="メールアドレスを入力"></div>
       <label class="small" style="display:flex;align-items:flex-start;gap:9px;margin:12px 0"><input id="cloudSignupConsent" type="checkbox" style="width:auto;margin-top:3px"><span><a href="./legal.html#terms" target="_blank" rel="noopener">利用規約</a>および<a href="./legal.html#privacy" target="_blank" rel="noopener">プライバシーポリシー</a>を確認し、同意します。</span></label>
       <div class="actions"><button class="btn primary" id="cloudLogin">フリー会員登録・ログイン</button></div>
-      <p class="small muted">登録済みの方も同じボタンからログインできます。</p><div id="cloudOtpPanel"><label for="cloudOtp">メールの認証番号（8桁）</label><input id="cloudOtp" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="8"><div id="cloudOtpKeys" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0"></div><button type="button" class="btn primary" id="cloudOtpVerify">認証番号でログイン</button></div>
+      <p class="small muted">登録済みの方も同じボタンからログインできます。</p><button type="button" class="btn secondary" id="cloudOtpOpen">認証番号でログインする場合はこちら（任意）</button><div id="cloudOtpPanel" class="hidden"><label for="cloudOtp">メールの認証番号（8桁）</label><input id="cloudOtp" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="8"><div id="cloudOtpKeys" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0"></div><button type="button" class="btn primary" id="cloudOtpVerify">認証番号でログイン</button></div>
     </div>
     <div id="cloudSignedIn" class="hidden">
       <p class="small" id="cloudUser"></p><div id="legalConsentPanel" class="panel"><p class="small">規約同意履歴（開発版 v1.2）</p><label class="small"><input type="checkbox" id="legalConsentConfirm" style="width:auto"> <a href="./legal.html#terms" target="_blank" rel="noopener">利用規約</a>・<a href="./legal.html#privacy" target="_blank" rel="noopener">プライバシーポリシー</a>に同意します。</label><button class="btn secondary" id="legalConsentSave" type="button">同意を保存</button><p class="small" id="legalConsentStatus" aria-live="polite"></p></div>
@@ -5924,10 +5924,11 @@ $('cloudLogin').onclick=async()=>{
   try{localStorage.setItem(legalPendingKey,JSON.stringify({email:email.toLowerCase(),at:Date.now()}))}catch{}
   const {error}=await cloudClient.auth.signInWithOtp({email,options:{emailRedirectTo:window.location.origin+window.location.pathname,shouldCreateUser:true}});
   if(error)throw error;
-  $('cloudOtpPanel').classList.remove('hidden'); cloudStatus('認証メールを送信しました。リンクを開くか、メールの認証番号を入力してください。');
- }catch(err){try{localStorage.removeItem(legalPendingKey)}catch{}cloudStatus(/rate limit/i.test(err.message||'')?'メール送信上限に達しました。既に届いた有効な認証番号があれば、下の欄でログインできます。':'送信できませんでした：'+err.message)}
+  cloudStatus('認証メールを送信しました。メール内のログインリンクを開いてください。');
+ }catch(err){try{localStorage.removeItem(legalPendingKey)}catch{}cloudStatus(/rate limit/i.test(err.message||'')?'メール送信上限に達しました。既に届いた有効なメールのリンク、または任意の認証番号ログインをご利用ください。':'送信できませんでした：'+err.message)}
  finally{$('cloudLogin').disabled=false}
 };
+$('cloudOtpOpen').onclick=()=>{$('cloudOtpPanel').classList.toggle('hidden');};
 for(const key of ['1','2','3','4','5','6','7','8','9','0','消去']){
  const b=document.createElement('button');b.type='button';b.className='btn secondary';b.textContent=key;b.onclick=()=>{const e=$('cloudOtp');e.value=key==='消去'?e.value.slice(0,-1):(e.value+key).slice(0,8);};$('cloudOtpKeys').append(b);
 }
