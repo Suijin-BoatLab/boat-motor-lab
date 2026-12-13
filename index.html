@@ -2398,7 +2398,7 @@ async function showRacerRaceCourseDetail(r,lane,course,venue){
  try{
   const all=[];let offset=0,batch=[];
   do{
-   const {data,error}=await cloudClient.from('historical_racer_entries').select('race_date,venue_code,venue_name,race_no,lane,actual_course,finish_rank,actual_st,actual_st_raw,actual_st_is_f,decision_method,source_data,grade_number').eq('user_id',cloudUser.id).eq('racer_registration_no',reg).order('race_date',{ascending:false}).order('race_no',{ascending:false}).range(offset,offset+999);
+   const {data,error}=await cloudClient.rpc('suijin_racer_detail_v1',{p_reg:reg,p_offset:offset});
    if(error)throw error;
    batch=data||[];all.push(...batch);offset+=batch.length;
   }while(batch.length===1000);
@@ -2513,7 +2513,7 @@ async function showRacerMasterDetail(r){
   (async()=>{
    const all=[];let start=0;
    while(true){
-    const {data,error}=await cloudClient.from('historical_racer_entries').select('race_date,venue_name,race_no,lane,actual_course,finish_rank,actual_st,actual_st_raw,actual_st_is_f,decision_method').eq('user_id',cloudUser.id).eq('racer_registration_no',reg).order('race_date',{ascending:false}).order('race_no',{ascending:false}).range(start,start+999);
+    const {data,error}=await cloudClient.rpc('suijin_racer_detail_v1',{p_reg:reg,p_offset:start});
     if(error)return {data:null,error};
     all.push(...(data||[]));
     if(!data||data.length<1000)break;
