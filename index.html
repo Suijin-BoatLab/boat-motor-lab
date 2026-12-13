@@ -7020,20 +7020,15 @@ async function renderVenueRaceCards(){
    const showPreviewTab=async tab=>{
     tabButtons.forEach(x=>x.classList.toggle('active',x.dataset.previewTab===tab));
     panes.forEach(x=>x.classList.toggle('hidden',x.dataset.previewPane!==tab));
-    if(tab!=='original'||box.dataset.originalLoaded==='true')return;
+    if(tab!=='original'||box.dataset.originalLoading==='true')return;
+    box.dataset.originalLoading='true';
     const status=box.querySelector('[data-original-status]');
     if(status)status.textContent='オリジナル展示データを読み込んでいます…';
     try{
-     const cached=storedMotorByRaceLane;
-     let rows=[...Array(6)].map((_,i)=>cached.get(n+'|'+(i+1))).filter(Boolean);
-     let hasOriginal=rows.some(row=>row.lap_time!=null||row.half_lap_time!=null||row.straight_time!=null||row.turn_time!=null);
-     // Scheduled collector owns ingestion; use stored data.
-     if(!hasOriginal&&cloudClient&&cloudUser){
-      const {data,error}=await cloudClient.from('historical_motor_entries').select('race_no,lane,exhibition_time,lap_time,half_lap_time,straight_time,turn_time').eq('race_date',date).eq('venue_code',venueCodes[venue]).eq('race_no',n);
-      if(error)throw error;
-      (data||[]).forEach(row=>cached.set(Number(row.race_no)+'|'+Number(row.lane),row));
-      rows=data||[];
-     }
+     if(!cloudClient||!cloudUser)throw new Error('ログインが必要です');
+     const {data,error}=await cloudClient.rpc('suijin_race_original_display_v1',{p_date:date,p_venue:Number(venueCodes[venue]),p_race:Number(n)});
+     if(error)throw error;
+     const cached=new Map((data||[]).map(row=>[n+'|'+Number(row.lane),row]));
      let count=0;
      const originalCells=[...box.querySelectorAll('[data-original-field]')];
      originalCells.forEach(cell=>{
@@ -7054,8 +7049,7 @@ async function renderVenueRaceCards(){
       });
      });
      if(status){status.hidden=!!count;status.textContent=count?'':(cloudUser?'このレースのオリジナル展示データは未掲載、または取得できませんでした。':'取得にはログイン状態が必要です。');}
-     box.dataset.originalLoaded='true';
-    }catch(error){if(status)status.textContent='オリジナル展示データを取得できませんでした：'+(error.message||'取得エラー');}
+    }catch(error){if(status){status.hidden=false;status.textContent='オリジナル展示データを取得できませんでした：'+(error.message||'取得エラー');}}finally{box.dataset.originalLoading='false';}
    };
    tabButtons.forEach(x=>x.onclick=()=>showPreviewTab(x.dataset.previewTab));
    return;
