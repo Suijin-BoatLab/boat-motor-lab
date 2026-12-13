@@ -5734,9 +5734,12 @@ async function cloudInit(){
  cloudUser=session?.user||null;cloudRenderAuth();
  if(cloudUser){refreshDashboardCards();void legalRefreshConsent();void cloudSync();void loadOriginalExhibitionVenueStatus();}
  cloudClient.auth.onAuthStateChange((event,sessionNow)=>{
+  // Run application work after the Supabase auth lock is released.
+  setTimeout(()=>{
   cloudUser=sessionNow?.user||null;cloudRenderAuth();if(event==='PASSWORD_RECOVERY'&&cloudUser){$('cloudPasswordSettingsLabel').textContent='新しいパスワードを設定してください';setTimeout(()=>$('cloudPasswordSettings').scrollIntoView({block:'center'}),0);}if(oddsReviewOwner!==cloudUser?.id){++oddsReviewRequest;oddsReviewData=null;oddsReviewOwner=null;$('oddsReviewTable').replaceChildren();$('oddsReviewStatus').textContent='ログイン後に集計できます。';if(cloudUser&&!$('shadowCompare').classList.contains('hidden'))setTimeout(loadCombinedOddsReview,0);}if(document.getElementById('specialStatsTables')){document.getElementById('specialStatsTables').replaceChildren();if(!document.getElementById('backtest').classList.contains('hidden'))loadSpecialTrainingStats();}
   if(cloudUser)setTimeout(()=>{void legalRefreshConsent();refreshDashboardCards();cloudSync();loadOriginalExhibitionVenueStatus();if(!$('analysis').classList.contains('hidden'))loadHistoricalMotorHistory()},0);
   else {refreshDashboardCards();cloudStatus(event==='SIGNED_OUT'?'ログアウトしました。端末内の記録と自動バックアップは残っています。':'ログインが必要です。');}
+  },0);
  });
 }
 async function importMotorHistorySixMonths(){
