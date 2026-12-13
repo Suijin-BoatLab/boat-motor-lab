@@ -2915,20 +2915,20 @@ async function loadSuijinUpcomingRaces(){
    return '<article class="suijin-upcoming-row"><div class="suijin-upcoming-title"><strong>'+esc(x.venue_name)+' '+x.race_no+'R</strong><span>締切 '+time+'</span></div><b class="suijin-upcoming-countdown">'+countdown+'</b></article>';
   }).join('')+'</div>';
  };
- const cached=dashboardRead('upcoming',owner,date);if(cached)render(cached);
+ const cached=dashboardRead('upcoming-common-v2',owner,date);if(cached)render(cached);
  try{
- const rows=await dashboardFetch('upcoming:'+owner+':'+date,async()=>{
+ const rows=await dashboardFetch('upcoming-common-v2:'+owner+':'+date,async()=>{
  const [trialResult,scheduleResult]=await Promise.all([
- cloudClient.from('race_prediction_trials').select('venue_code,venue_name,race_no,result_status').eq('user_id',owner).eq('race_date',date).limit(500),
+ cloudClient.rpc('suijin_common_summary_rows',{p_from:date,p_to:date}),
  cloudClient.from('shared_odds_race_schedule').select('venue_code,race_no,deadline_at').eq('race_date',date).gt('deadline_at',new Date().toISOString()).limit(500)
  ]);
  if(trialResult.error)throw trialResult.error;
  let deadlines=new Map((scheduleResult.data||[]).map(x=>[x.venue_code+'|'+x.race_no,x.deadline_at]));
  if(scheduleResult.error||!deadlines.size){const res=await fetch('https://boatraceopenapi.github.io/api/v1/'+date.slice(0,4)+'/'+date.replaceAll('-','')+'.json',{cache:'no-store'});if(!res.ok)throw Error('schedule HTTP '+res.status);const payload=await res.json();for(const [v,stadium] of Object.entries(payload?.programs?.stadiums||{}))for(const [n,race] of Object.entries(stadium.races||{})){const cutoff=raceCutoffDate(race,date);if(cutoff)deadlines.set(v+'|'+n,cutoff.toISOString());}}
- const unique=new Map();for(const row of trialResult.data||[]){if(['checked','cancelled'].includes(row.result_status))continue;const key=row.venue_code+'|'+row.race_no,cutoff=deadlines.get(key);if(!cutoff||new Date(cutoff)<=new Date())continue;unique.set(key,{venue_code:Number(row.venue_code),venue_name:row.venue_name||venues[Number(row.venue_code)-1]||'競艇場',race_no:Number(row.race_no),cutoff});}return [...unique.values()];
+ const unique=new Map();for(const row of (trialResult.data||[]).filter(x=>x.source==='main')){if(['checked','cancelled'].includes(row.result_status))continue;const key=row.venue_code+'|'+row.race_no,cutoff=deadlines.get(key);if(!cutoff||new Date(cutoff)<=new Date())continue;unique.set(key,{venue_code:Number(row.venue_code),venue_name:row.venue_name||venues[Number(row.venue_code)-1]||'競艇場',race_no:Number(row.race_no),cutoff});}return [...unique.values()];
  });
  if(cloudUser?.id!==owner||localDate()!==date)return;
- dashboardWrite('upcoming',owner,date,rows);render(rows);
+ dashboardWrite('upcoming-common-v2',owner,date,rows);render(rows);
  }catch(e){console.warn('締切レース取得失敗',e);if(!cached&&cloudUser?.id===owner)box.textContent='狙い目レースを取得できませんでした。';}
 }
 
