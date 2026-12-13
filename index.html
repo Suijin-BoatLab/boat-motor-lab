@@ -7927,7 +7927,7 @@ async function renderVenueRaceCards(){
     return time+'<small class="motor-stat-count">'+positionHtml+'</small>';
    };
    const laneColors=['#fff','#222','#d83232','#1673c5','#ffeb3b','#009e86'];
-   const row=x=>'<tr><th class="motor-stat-lane" style="background:'+laneColors[x.lane-1]+';color:'+(x.lane===2||x.lane===3||x.lane===4||x.lane===6?'#fff':'#20242b')+'">'+x.lane+'</th><td class="motor-stat-no">No. '+(x.motor??'—')+'</td><td>'+rankCell(x)+'</td><td>'+metric(x.two,x.twoCount,itemRanks.two,x.lane)+'</td><td>'+metric(x.three,x.threeCount,itemRanks.three,x.lane)+'</td><td>'+metric(x.first,x.firstCount,itemRanks.first,x.lane)+'</td><td>'+metric(x.second,x.secondCount,itemRanks.second,x.lane)+'</td><td>'+metric(x.third,x.thirdCount,itemRanks.third,x.lane)+'</td><td>'+exCell(x)+'</td><td>'+countCell(x.finalAppearances,itemRanks.finalAppearances,x.lane)+'</td><td>'+countCell(x.finalWins,itemRanks.finalWins,x.lane)+'</td><td>'+countCell(x.entries,itemRanks.entries,x.lane)+'</td></tr>';
+   const row=x=>'<tr><th class="motor-stat-lane" style="background:'+laneColors[x.lane-1]+' !important;color:'+([2,3,4,6].includes(Number(x.lane))?'#fff':'#20242b')+' !important">'+x.lane+'</th><td class="motor-stat-no">No. '+(x.motor??'—')+'</td><td>'+rankCell(x)+'</td><td>'+metric(x.two,x.twoCount,itemRanks.two,x.lane)+'</td><td>'+metric(x.three,x.threeCount,itemRanks.three,x.lane)+'</td><td>'+metric(x.first,x.firstCount,itemRanks.first,x.lane)+'</td><td>'+metric(x.second,x.secondCount,itemRanks.second,x.lane)+'</td><td>'+metric(x.third,x.thirdCount,itemRanks.third,x.lane)+'</td><td>'+exCell(x)+'</td><td>'+countCell(x.finalAppearances,itemRanks.finalAppearances,x.lane)+'</td><td>'+countCell(x.finalWins,itemRanks.finalWins,x.lane)+'</td><td>'+countCell(x.entries,itemRanks.entries,x.lane)+'</td></tr>';
    const tableRows=boats.map(row).join('');
    const tableHead='<tr><th>枠</th><th>モーターNo.</th><th>場内順位<br>(2連対率)</th><th>2連対率</th><th>3連対率</th><th>1着率</th><th>2着率</th><th>3着率</th><th>展示タイム<br>展示順位</th><th>優出回数</th><th>優勝回数</th><th>出走回数</th></tr>';
    const style='<style>.motor-stats-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:10px 0 16px;background:#fff;color:#242832;border:1px solid #d9dee6}.motor-stats-table{border-collapse:collapse;min-width:920px;width:100%;font-size:13px;text-align:center}.motor-stats-table th,.motor-stats-table td{border-bottom:1px solid #d9dee6;padding:9px 7px;white-space:nowrap}.motor-stats-table thead th{background:#f5f6f8;color:#606875;font-weight:700}.motor-stats-table .motor-stat-lane{font-size:16px;width:42px}.motor-stats-table .motor-stat-no{background:#f2f3f5;font-weight:700}.motor-stat-value{display:inline-block}.motor-stat-count{display:block;color:#a5a8ad;font-size:11px}.motor-stat-rank.is-first,.motor-stat-highlight.is-first{background:#ffbca9;padding:3px 7px;border-radius:2px}.motor-stat-rank.is-second,.motor-stat-highlight.is-second{background:#ffe18a;padding:3px 7px;border-radius:2px}</style>';
@@ -7973,8 +7973,8 @@ async function renderVenueRaceCards(){
    };
    const recentRunRows=boats.map(x=>{
     const runs=recentRunsByMotor.get(Number(x.motor))||[];
-    const laneColor=laneColors[x.lane-1]||'#fff',laneText=[2,3,4,6].includes(x.lane)?'#fff':'#20242b';
-    const laneCell='<th rowspan="3" class="motor-recent-lane" style="background:'+laneColor+';color:'+laneText+'">'+x.lane+'</th>';
+    const laneColor=laneColors[x.lane-1]||'#fff',laneText=[2,3,4,6].includes(Number(x.lane))?'#fff':'#20242b';
+    const laneCell='<th rowspan="3" class="motor-recent-lane" style="background:'+laneColor+' !important;color:'+laneText+' !important">'+x.lane+'</th>';
     const motorCell='<td rowspan="3" class="motor-recent-motor">No. '+(x.motor??'—')+'</td>';
     const labels=['レーサー','展示タイム／順位','進入／着順'];
     const kinds=['racer','time','result'];
