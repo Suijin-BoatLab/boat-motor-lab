@@ -69,7 +69,9 @@ Deno.serve(async(req:Request)=>{
     const boats=Array.isArray(data.boats)?data.boats:[];
     if(boats.length!==6)throw new Error("分析結果が6艇そろっていません");
     const motorScores=new Map<number,number>(),motorParts=new Map<number,any>();
-    const specs=[{key:"exhibition_time",days:30,min:3,weight:.35},{key:"exhibition_time",days:180,min:10,weight:.25},{key:"straight_time",days:30,min:3,weight:.25},{key:"straight_time",days:180,min:10,weight:.15}];
+    const venueHistoryWeights: Record<number,number[]>={3:[100,0,0],12:[20,30,50],13:[40,10,50],18:[20,80,0]};
+    const venueWeights=venueHistoryWeights[Number(job.venue_code)];
+    const specs=venueWeights?["exhibition_time","lap_time","turn_time"].flatMap((key,i)=>venueWeights[i]>0?[{key,days:30,min:3,weight:venueWeights[i]*.35},{key,days:180,min:10,weight:venueWeights[i]*.25}]:[]):[{key:"exhibition_time",days:30,min:3,weight:.35},{key:"exhibition_time",days:180,min:10,weight:.25},{key:"straight_time",days:30,min:3,weight:.25},{key:"straight_time",days:180,min:10,weight:.15}];
     for(const spec of specs){
      const eligible=boats.filter(x=>{const h=x.history?.find((v:any)=>v.days===spec.days);return !!x.motor_number&&h?.[spec.key]!=null&&Number(h[spec.key+"_count"])>=spec.min;}).sort((x,y)=>Number(x.history.find((h:any)=>h.days===spec.days)[spec.key])-Number(y.history.find((h:any)=>h.days===spec.days)[spec.key]));
      if(eligible.length<2)continue;
@@ -79,7 +81,7 @@ Deno.serve(async(req:Request)=>{
       i=j+1;
      }
     }
-    for(const [lane,p] of motorParts)if(p.count>=2&&p.weight>0&&p.metrics.has("exhibition_time")&&p.metrics.has("straight_time"))motorScores.set(lane,Math.round(p.weighted/p.weight));
+    for(const [lane,p] of motorParts)if(p.count>=2&&p.weight>0&&(venueWeights?true:p.metrics.has("exhibition_time")&&p.metrics.has("straight_time")))motorScores.set(lane,Math.round(p.weighted/p.weight));
     const parts=new Map<number,any>();for(const b of boats)parts.set(Number(b.lane),{weighted:0,weight:0,components:[],breakdown:[]});
     for(const b of boats){const p=parts.get(Number(b.lane)),m=motorScores.get(Number(b.lane));if(m!==undefined){p.weighted+=m*.40;p.weight+=.40;p.components.push("モーター");p.breakdown.push({component:"モーター",score:m,weight:.40,raw_value:m});}}
     const addMetric=(name:string,value:(b:any)=>any,weight:number,valid:(b:any)=>boolean,ascending=false)=>{
