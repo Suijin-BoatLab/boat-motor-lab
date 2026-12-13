@@ -5733,15 +5733,19 @@ function cloudRenderAuth(){
 }
 async function cloudInit(){
  if(!window.supabase?.createClient){cloudStatus('クラウド機能を読み込めません。通信環境を確認してください。');return}
- cloudClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
- const {data:{session},error}=await cloudClient.auth.getSession();
- if(error){cloudStatus('ログイン状態を確認できません：'+error.message);return}
+ const authStorageKey='sb-'+new URL(SUPABASE_URL).hostname.split('.')[0]+'-auth-token';
+ cloudClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{storageKey:authStorageKey,persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+ let authResult=await cloudClient.auth.getSession();
+ if(authResult.error&&(authResult.error.name==='AuthRetryableFetchError'||authResult.error.status>=500)){await new Promise(resolve=>setTimeout(resolve,800));authResult=await cloudClient.auth.getSession();}
+ const {data:{session},error}=authResult;
+ if(error){cloudStatus('ログイン状態を確認できません：'+error.message+'。通信状態を確認して再読み込みしてください。');return}
+ if(session){const url=new URL(window.location.href);const hash=new URLSearchParams(url.hash.slice(1));if(hash.has('access_token')||hash.has('refresh_token')){url.hash='';history.replaceState(history.state,'',url.pathname+url.search);}}
  cloudUser=session?.user||null;cloudRenderAuth();
  if(cloudUser){refreshDashboardCards();void legalRefreshConsent();void cloudSync();void loadOriginalExhibitionVenueStatus();}
- cloudClient.auth.onAuthStateChange((_event,sessionNow)=>{
+ cloudClient.auth.onAuthStateChange((event,sessionNow)=>{
   cloudUser=sessionNow?.user||null;cloudRenderAuth();if(oddsReviewOwner!==cloudUser?.id){++oddsReviewRequest;oddsReviewData=null;oddsReviewOwner=null;$('oddsReviewTable').replaceChildren();$('oddsReviewStatus').textContent='ログイン後に集計できます。';if(cloudUser&&!$('shadowCompare').classList.contains('hidden'))setTimeout(loadCombinedOddsReview,0);}if(document.getElementById('specialStatsTables')){document.getElementById('specialStatsTables').replaceChildren();if(!document.getElementById('backtest').classList.contains('hidden'))loadSpecialTrainingStats();}
   if(cloudUser)setTimeout(()=>{void legalRefreshConsent();refreshDashboardCards();cloudSync();loadOriginalExhibitionVenueStatus();if(!$('analysis').classList.contains('hidden'))loadHistoricalMotorHistory()},0);
-  else {refreshDashboardCards();cloudStatus('ログアウトしました。端末内の記録と自動バックアップは残っています。');}
+  else {refreshDashboardCards();cloudStatus(event==='SIGNED_OUT'?'ログアウトしました。端末内の記録と自動バックアップは残っています。':'ログインが必要です。');}
  });
 }
 async function importMotorHistorySixMonths(){
@@ -5930,7 +5934,7 @@ $('cloudLogin').onclick=async()=>{
  $('cloudLogin').disabled=true;cloudStatus('認証リンクを送信しています…');
  try{
   try{localStorage.setItem(legalPendingKey,JSON.stringify({email:email.toLowerCase(),at:Date.now()}))}catch{}
-  const {error}=await cloudClient.auth.signInWithOtp({email,options:{emailRedirectTo:window.location.href.split('#')[0],shouldCreateUser:true}});
+  const {error}=await cloudClient.auth.signInWithOtp({email,options:{emailRedirectTo:window.location.origin+window.location.pathname,shouldCreateUser:true}});
   if(error)throw error;
   cloudStatus('認証リンクを送信しました。メールを開いてリンクをタップしてください。初めての方は認証完了後に会員登録され、1,000ポイントが付与されます。');
  }catch(err){try{localStorage.removeItem(legalPendingKey)}catch{}cloudStatus('送信できませんでした：'+err.message)}
