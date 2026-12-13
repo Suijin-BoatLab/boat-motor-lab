@@ -4574,7 +4574,7 @@ async function fetchShobugake(){
  if(!date){status.textContent='開催日を指定してください。';return}
  btn.disabled=true;status.textContent='ボートレース日和から出走表コメントを取得しています…';
  try{
-  const {data,error}=await cloudClient.functions.invoke('sync-kyoteibiyori-shobugake-data',{body:{date,place_no,race_no}});
+  const {data,error}=await cloudClient.functions.invoke('suijin-dev-shobugake-collect-v1',{body:{date,place_no,race_no}});
   if(error)throw error;
   if(data?.error)throw new Error(data.error);
   status.textContent='取得完了：勝負がけ記述 '+Number(data.found||0)+'件／保存 '+Number(data.saved||0)+'件。'+(data.note||'');
@@ -4587,10 +4587,8 @@ async function renderShobugake(){
  const status=$('shobugakeStatus'),list=$('shobugakeList'),summary=$('shobugakeSummary');
  if(!cloudClient||!cloudUser){status.textContent='勝負がけ情報を見るには「保存・設定」からログインしてください。';list.innerHTML='';summary.innerHTML='';return}
  status.textContent='保存済みの勝負がけ情報を読み込んでいます…';list.innerHTML='';
- let q=cloudClient.from('racer_shobugake_source_snapshots').select('race_date,venue_name,race_no,lane,racer_registration_no,racer_name,shobugake_text,shobugake_category,source_url,captured_at').eq('user_id',cloudUser.id).order('race_date',{ascending:false}).order('venue_no').order('race_no').limit(2000);
  const from=$('shobugakeFrom')?.value,to=$('shobugakeTo')?.value;
- if(from)q=q.gte('race_date',from);if(to)q=q.lte('race_date',to);
- const {data,error}=await q;
+ const {data,error}=await cloudClient.rpc('suijin_dev_shobugake_read_v1',{p_from:from||null,p_to:to||null,p_venue:null,p_race:null});
  if(error){status.textContent='読み込みエラー：'+error.message;return}
  const rows=data||[],esc=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
  summary.innerHTML='<div class="stat"><b>'+rows.length+'</b><span>保存データ件数</span></div><div class="stat"><b>'+new Set(rows.map(x=>x.racer_registration_no)).size+'</b><span>対象選手数</span></div><div class="stat"><b>'+new Set(rows.map(x=>x.race_date)).size+'</b><span>対象日数</span></div>';
@@ -8006,9 +8004,9 @@ async function loadRaceShobugake({date,venue,raceNo,racers,panel,button}){
  panel.innerHTML='<div class="panel"><b>🔥 勝負がけ情報｜'+esc(venue)+' '+raceNo+'R</b></div>';
  if(button)button.disabled=true;
  try{
-  const {data,error}=await cloudClient.functions.invoke('sync-kyoteibiyori-shobugake-data',{body:{date,place_no:venueNo,race_no:raceNo}});
+  const {data,error}=await cloudClient.functions.invoke('suijin-dev-shobugake-collect-v1',{body:{date,place_no:venueNo,race_no:raceNo}});
   if(error)throw error;if(data?.error)throw new Error(data.error);
-  const {data:rows,error:readError}=await cloudClient.from('racer_shobugake_source_snapshots').select('lane,racer_registration_no,racer_name,shobugake_text,source_url,captured_at').eq('user_id',cloudUser.id).eq('race_date',date).eq('venue_no',venueNo).eq('race_no',raceNo).order('lane');
+  const {data:rows,error:readError}=await cloudClient.rpc('suijin_dev_shobugake_read_v1',{p_from:date,p_to:date,p_venue:venueNo,p_race:raceNo});
   if(readError)throw readError;
   const found=rows||[];
   const body=found.length?'<div class="tablewrap"><table class="racecard-table"><thead><tr><th>艇</th><th>選手</th><th>勝負がけ情報（原文）</th></tr></thead><tbody>'+found.map(x=>'<tr><td>'+esc(x.lane)+'</td><td>'+esc(x.racer_name)+'<br>'+esc(x.racer_registration_no)+'</td><td>'+esc(x.shobugake_text)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="home-sub">このレースでは勝負がけに関する記述を確認できませんでした。記述がないことを「勝負がけ対象外」とは判定しません。</p>';
