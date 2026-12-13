@@ -6295,7 +6295,7 @@ async function renderRaceFrameInfo({race,venue,date,panel}){
  const month=base.getMonth()+1,year=base.getFullYear();
  const termFrom=month>=11?year+'-11-01':month<=4?(year-1)+'-11-01':year+'-05-01';
  const regs=racers.map(x=>x.reg);
- const loadHistory=async()=>{const out=[];let offset=0,batch=[];do{const {data,error}=await cloudClient.from('historical_racer_entries').select('race_date,venue_code,race_no,actual_course,finish_rank,decision_method,racer_registration_no,grade_number').in('racer_registration_no',regs).gte('race_date','2026-01-01').lte('race_date',date).order('race_date',{ascending:false}).order('race_no',{ascending:false}).range(offset,offset+999);if(error)throw error;batch=data||[];out.push(...batch);offset+=batch.length;}while(batch.length===1000);return out;};
+ const loadHistory=async()=>{const out=[];let offset=0,batch=[];do{const {data,error}=await cloudClient.rpc('suijin_dev_frame_history_v1',{p_regs:regs,p_from:'2026-01-01',p_to:date,p_races:null,p_offset:offset});if(error)throw error;batch=data||[];out.push(...batch);offset+=batch.length;}while(batch.length===1000);return out;};
  let records=[];
  if(guestPreview){
   // 開発版の未ログイン確認用。実データには接続せず、画面上でも検証用と明示する。
@@ -6322,16 +6322,11 @@ async function renderRaceFrameInfo({race,venue,date,panel}){
    const venues=[...new Set(records.map(x=>Number(x.venue_code)).filter(Number.isFinite))];
    const winners=[];
    // .or(and(...)) の大量条件に依存せず、日付・場で絞ってから対象レースだけをローカル照合する。
-   for(let i=0;i<dates.length;i+=30){
-    const dateBatch=dates.slice(i,i+30);
-    const {data,error}=await cloudClient.from('historical_racer_entries')
-     .select('race_date,venue_code,race_no,decision_method')
-     .eq('user_id',cloudUser.id)
-     .eq('finish_rank',1)
-     .in('race_date',dateBatch)
-     .in('venue_code',venues);
+   const raceKeys=[...raceKeySet].map(k=>{const [date,venue,race]=k.split('|');return {date,venue:Number(venue),race:Number(race)};});
+   for(let i=0;i<raceKeys.length;i+=30){
+    const {data,error}=await cloudClient.rpc('suijin_dev_frame_history_v1',{p_regs:null,p_from:null,p_to:null,p_races:raceKeys.slice(i,i+30),p_offset:0});
     if(error)throw error;
-    winners.push(...(data||[]));
+    winners.push(...(data||[]).filter(x=>Number(x.finish_rank)===1));
    }
    const winnerMethodByRace=new Map(winners
     .filter(x=>raceKeySet.has(String(x.race_date)+'|'+Number(x.venue_code)+'|'+Number(x.race_no)))
@@ -6416,7 +6411,7 @@ async function renderRaceFrameInfo({race,venue,date,panel}){
    const filters=chunk.map(k=>'and(race_date.eq.'+k.date+',venue_code.eq.'+k.venue+',race_no.eq.'+k.race+')').join(',');
    let offset=0,batch=[];
    do{
-    const {data,error}=await cloudClient.from('historical_racer_entries').select('race_date,venue_code,race_no,racer_registration_no,actual_course,actual_st,actual_st_is_f,grade_number').or(filters).order('race_date',{ascending:true}).order('venue_code',{ascending:true}).order('race_no',{ascending:true}).order('racer_registration_no',{ascending:true}).range(offset,offset+999);
+    const {data,error}=await cloudClient.rpc('suijin_dev_frame_history_v1',{p_regs:null,p_from:null,p_to:null,p_races:chunk,p_offset:offset});
     if(error)throw error;
     batch=data||[];all.push(...batch);offset+=batch.length;
    }while(batch.length===1000);
