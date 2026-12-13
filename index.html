@@ -2218,14 +2218,22 @@ header nav button[data-tab]:not([data-tab="home"]).active{background:#32164c!imp
   <div class="panel" id="cloudPanel">
     <h2>☁ クラウド保存・アカウント</h2>
     <p class="small muted">初回登録はメールで本人確認します。登録後はメールアドレスとパスワードでログインできます。</p>
-    <div id="cloudSignedOut">
-      <p class="small"><strong>フリー会員登録・ログイン</strong><br>どなたでも無料で登録できます。新規登録が完了すると1,000ポイントを自動付与します（有効期限：付与日から30日間）。</p>
-      <div class="field"><label for="cloudEmail">メールアドレス</label><input id="cloudEmail" type="email" autocomplete="email" placeholder="メールアドレスを入力"></div>
-      <label class="small" style="display:flex;align-items:flex-start;gap:9px;margin:12px 0"><input id="cloudSignupConsent" type="checkbox" style="width:auto;margin-top:3px"><span><a href="./legal.html#terms" target="_blank" rel="noopener">利用規約</a>および<a href="./legal.html#privacy" target="_blank" rel="noopener">プライバシーポリシー</a>を確認し、同意します。</span></label>
-      <div class="field"><label for="cloudPassword">パスワード</label><input id="cloudPassword" type="password" autocomplete="current-password" minlength="12" placeholder="新規登録は12文字以上"></div>
-      <div class="actions"><button class="btn primary" type="button" id="cloudPasswordLogin">ログイン</button><button class="btn secondary" type="button" id="cloudPasswordSignup">フリー会員登録</button></div>
-      <div class="actions"><button class="btn secondary" type="button" id="cloudLogin">メールリンクでログイン（既存会員）</button><button class="btn secondary" type="button" id="cloudPasswordReset">パスワードを忘れた方</button></div>
-      <p class="small muted">旧メールリンク方式の会員は、ログイン後にパスワードを設定できます。</p>
+    <p id="cloudAuthChecking" class="small muted" aria-live="polite">ログイン状態を確認しています…</p>
+    <div id="cloudSignedOut" class="hidden">
+      <div id="cloudAuthChoice">
+        <div class="actions"><button class="btn primary" type="button" id="cloudChooseSignup">新規会員登録（無料）</button></div>
+        <p class="small muted">登録特典1,000ポイント（有効期限30日間）</p>
+        <div class="actions"><button class="btn secondary" type="button" id="cloudChooseLogin">登録済みの方はこちら・ログイン</button></div>
+      </div>
+      <div id="cloudAuthForm" class="hidden">
+        <button class="btn secondary" type="button" id="cloudAuthBack">‹ 戻る</button>
+        <h3 id="cloudAuthTitle"></h3>
+        <div class="field"><label for="cloudEmail">メールアドレス</label><input id="cloudEmail" type="email" autocomplete="username" placeholder="メールアドレスを入力"></div>
+        <div class="field" id="cloudPasswordField"><label for="cloudPassword">パスワード</label><input id="cloudPassword" type="password" autocomplete="current-password" placeholder="パスワードを入力"></div>
+        <label id="cloudAuthConsent" class="small hidden" style="display:flex;align-items:flex-start;gap:9px;margin:12px 0"><input id="cloudSignupConsent" type="checkbox" style="width:auto;margin-top:3px"><span><a href="./legal.html#terms" target="_blank" rel="noopener">利用規約</a>および<a href="./legal.html#privacy" target="_blank" rel="noopener">プライバシーポリシー</a>を確認し、同意します。</span></label>
+        <div class="actions"><button class="btn primary hidden" type="button" id="cloudPasswordLogin">ログイン</button><button class="btn primary hidden" type="button" id="cloudPasswordSignup">フリー会員登録</button><button class="btn primary hidden" type="button" id="cloudLogin">認証メールを送信</button><button class="btn primary hidden" type="button" id="cloudPasswordReset">再設定メールを送信</button></div>
+        <div id="cloudAuthHelp" class="hidden"><button class="btn secondary" type="button" id="cloudChooseReset">パスワードを忘れた方</button><details><summary>メールリンクで登録済みの方</summary><p class="small muted">パスワード未設定の会員はメールでログインできます。</p><button class="btn secondary" type="button" id="cloudChooseLegacy">メールリンクでログイン</button></details></div>
+      </div>
     </div>
     <div id="cloudSignedIn" class="hidden">
       <p class="small" id="cloudUser"></p><div class="panel" id="cloudPasswordSettings"><p class="small" id="cloudPasswordSettingsLabel">パスワードの設定・変更</p><div class="field"><label for="cloudNewPassword">新しいパスワード（12文字以上）</label><input id="cloudNewPassword" type="password" autocomplete="new-password" minlength="12"></div><div class="field"><label for="cloudNewPasswordConfirm">新しいパスワード（確認）</label><input id="cloudNewPasswordConfirm" type="password" autocomplete="new-password" minlength="12"></div><button class="btn secondary" type="button" id="cloudPasswordSave">パスワードを保存</button></div><div id="legalConsentPanel" class="panel"><p class="small">規約同意履歴（開発版 v1.2）</p><label class="small"><input type="checkbox" id="legalConsentConfirm" style="width:auto"> <a href="./legal.html#terms" target="_blank" rel="noopener">利用規約</a>・<a href="./legal.html#privacy" target="_blank" rel="noopener">プライバシーポリシー</a>に同意します。</label><button class="btn secondary" id="legalConsentSave" type="button">同意を保存</button><p class="small" id="legalConsentStatus" aria-live="polite"></p></div>
@@ -5712,11 +5720,25 @@ async function legalRefreshConsent(){
  }else{status.textContent='規約を確認し、同意を保存してください。'}
  }catch(e){status.textContent='同意履歴を確認できませんでした。再度お試しください。'}
 }
+let cloudAuthResolved=false;
+function cloudSetAuthMode(mode){
+ const choice=mode==='choice',signup=mode==='signup',login=mode==='login',legacy=mode==='legacy',reset=mode==='reset';
+ $('cloudAuthChoice').classList.toggle('hidden',!choice);$('cloudAuthForm').classList.toggle('hidden',choice);
+ $('cloudAuthTitle').textContent=signup?'新規会員登録':login?'ログイン':legacy?'メールリンクでログイン':'パスワード再設定';
+ $('cloudPassword').value='';$('cloudSignupConsent').checked=false;
+ $('cloudPasswordField').classList.toggle('hidden',!(signup||login));
+ $('cloudPassword').autocomplete=signup?'new-password':'current-password';
+ $('cloudPassword').placeholder=signup?'12文字以上':'パスワードを入力';
+ $('cloudAuthConsent').classList.toggle('hidden',!(signup||legacy));
+ for(const [id,visible] of [['cloudPasswordSignup',signup],['cloudPasswordLogin',login],['cloudLogin',legacy],['cloudPasswordReset',reset],['cloudAuthHelp',login]])$(id).classList.toggle('hidden',!visible);
+}
+for(const [id,mode] of [['cloudChooseSignup','signup'],['cloudChooseLogin','login'],['cloudChooseLegacy','legacy'],['cloudChooseReset','reset'],['cloudAuthBack','choice']])$(id).onclick=()=>cloudSetAuthMode(mode);
 function cloudRenderAuth(){
  suijinSyncAdminNav();
  const signed=!!cloudUser?.email_confirmed_at;
  if(!signed&&cloudUser)cloudUser=null;
- $('cloudSignedOut').classList.toggle('hidden',signed);
+ $('cloudAuthChecking').classList.toggle('hidden',cloudAuthResolved);
+ $('cloudSignedOut').classList.toggle('hidden',signed||!cloudAuthResolved);
  $('cloudSignedIn').classList.toggle('hidden',!signed);
  if(signed)$('cloudUser').textContent='ログイン中：'+(cloudUser.email||'メールアドレス確認済み');
  if(typeof suijinRefreshAccess==='function')suijinRefreshAccess();
@@ -5725,21 +5747,47 @@ async function cloudInit(){
  if(!window.supabase?.createClient){cloudStatus('クラウド機能を読み込めません。通信環境を確認してください。');return}
  const authStorageKey='sb-'+new URL(SUPABASE_URL).hostname.split('.')[0]+'-auth-token';
  cloudClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{storageKey:authStorageKey,persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
- let authResult=await cloudClient.auth.getSession();
- if(authResult.error&&(authResult.error.name==='AuthRetryableFetchError'||authResult.error.status>=500)){await new Promise(resolve=>setTimeout(resolve,800));authResult=await cloudClient.auth.getSession();}
- const {data:{session},error}=authResult;
- if(error){cloudStatus('ログイン状態を確認できません：'+error.message+'。通信状態を確認して再読み込みしてください。');return}
- if(session){const url=new URL(window.location.href);const hash=new URLSearchParams(url.hash.slice(1));if(hash.has('access_token')||hash.has('refresh_token')){url.hash='';history.replaceState(history.state,'',url.pathname+url.search);}}
- cloudUser=session?.user||null;cloudRenderAuth();
- if(cloudUser){refreshDashboardCards();void legalRefreshConsent();void cloudSync();void loadOriginalExhibitionVenueStatus();}
  cloudClient.auth.onAuthStateChange((event,sessionNow)=>{
   // Run application work after the Supabase auth lock is released.
   setTimeout(()=>{
-  cloudUser=sessionNow?.user||null;cloudRenderAuth();if(event==='PASSWORD_RECOVERY'&&cloudUser){$('cloudPasswordSettingsLabel').textContent='新しいパスワードを設定してください';setTimeout(()=>{$('cloudPasswordSettings').scrollIntoView({block:'center'});},0);}if(oddsReviewOwner!==cloudUser?.id){++oddsReviewRequest;oddsReviewData=null;oddsReviewOwner=null;$('oddsReviewTable').replaceChildren();$('oddsReviewStatus').textContent='ログイン後に集計できます。';if(cloudUser&&!$('shadowCompare').classList.contains('hidden'))setTimeout(loadCombinedOddsReview,0);}if(document.getElementById('specialStatsTables')){document.getElementById('specialStatsTables').replaceChildren();if(!document.getElementById('backtest').classList.contains('hidden'))loadSpecialTrainingStats();}
+  if(event==='INITIAL_SESSION')return;
+  if(event==='TOKEN_REFRESHED'&&sessionNow?.user?.id===cloudUser?.id)return;
+  cloudAuthResolved=true;cloudUser=sessionNow?.user||null;cloudRenderAuth();if(event==='PASSWORD_RECOVERY'&&cloudUser){$('cloudPasswordSettingsLabel').textContent='新しいパスワードを設定してください';setTimeout(()=>{$('cloudPasswordSettings').scrollIntoView({block:'center'});},0);}if(oddsReviewOwner!==cloudUser?.id){++oddsReviewRequest;oddsReviewData=null;oddsReviewOwner=null;$('oddsReviewTable').replaceChildren();$('oddsReviewStatus').textContent='ログイン後に集計できます。';if(cloudUser&&!$('shadowCompare').classList.contains('hidden'))setTimeout(loadCombinedOddsReview,0);}if(document.getElementById('specialStatsTables')){document.getElementById('specialStatsTables').replaceChildren();if(!document.getElementById('backtest').classList.contains('hidden'))loadSpecialTrainingStats();}
   if(cloudUser)setTimeout(()=>{void legalRefreshConsent();refreshDashboardCards();cloudSync();loadOriginalExhibitionVenueStatus();if(!$('analysis').classList.contains('hidden'))loadHistoricalMotorHistory()},0);
   else {refreshDashboardCards();cloudStatus(event==='SIGNED_OUT'?'ログアウトしました。端末内の記録と自動バックアップは残っています。':'ログインが必要です。');}
   },0);
  });
+ let authResult;
+ try{
+  for(let attempt=0;attempt<3;attempt++){
+   authResult=await cloudClient.auth.getSession();
+   if(!authResult.error)break;
+   if(attempt<2)await new Promise(resolve=>setTimeout(resolve,800*(attempt+1)));
+  }
+ }catch(e){authResult={error:e};}
+ if(authResult?.error){$('cloudAuthChecking').textContent='ログイン状態を確認できません。通信が回復してから再読み込みしてください。';cloudStatus('ログイン状態の確認に失敗しました。');return;}
+ const session=authResult?.data?.session;
+ cloudAuthResolved=true;cloudUser=session?.user||null;cloudRenderAuth();
+ if(session){const url=new URL(window.location.href);const hash=new URLSearchParams(url.hash.slice(1));if(hash.has('access_token')||hash.has('refresh_token')){url.hash='';history.replaceState(history.state,'',url.pathname+url.search);}}
+ if(cloudUser){refreshDashboardCards();void legalRefreshConsent();void cloudSync();void loadOriginalExhibitionVenueStatus();}
+ let resumeBusy=false;
+ async function resumeAuth(){
+  if(resumeBusy||document.visibilityState==='hidden')return;
+  resumeBusy=true;
+  try{
+   const {data,error}=await cloudClient.auth.getSession();
+   if(error){cloudStatus('通信回復後にログイン状態を再確認します。');return;}
+   const user=data?.session?.user||null;
+   if(user?.id!==cloudUser?.id||!cloudAuthResolved){
+    cloudAuthResolved=true;cloudUser=user;cloudRenderAuth();refreshDashboardCards();
+    if(user){void legalRefreshConsent();void cloudSync();void loadOriginalExhibitionVenueStatus();}
+   }
+  }catch(e){cloudStatus('通信回復後にログイン状態を再確認します。');}
+  finally{resumeBusy=false;}
+ }
+ document.addEventListener('visibilitychange',resumeAuth);
+ window.addEventListener('pageshow',resumeAuth);
+ window.addEventListener('online',resumeAuth);
 }
 async function importMotorHistorySixMonths(){
  const out=$('historyImportStatus'),btn=$('historyImportStart');
