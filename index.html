@@ -6461,9 +6461,7 @@ async function renderRaceScoreRate({venue,date,entrants,race,section,status,pane
  status.textContent='各場の公式得点率ランキングを確認しています…';panel.innerHTML='';
  if(!cloudClient){status.textContent='公式データ接続を準備中です。少し待ってから再度開いてください。';return;}
  try{
-  const {data:raw,error}=await cloudClient.from('official_series_score_snapshots')
-   .select('race_date,rank,racer_registration_no,racer_name,racer_class,racer_branch,score_rate,total_points,deduction_points,starts_count,series_results,notes,series_name,event_day,source_updated_label,source_checked_at,required_points')
-   .lte('race_date',date).eq('venue_code',venueNo).order('race_date',{ascending:false}).order('rank',{ascending:true}).limit(500);
+  const {data:raw,error}=await cloudClient.rpc('suijin_score_history_v1',{p_date:date,p_venue:venueNo,p_regs:null});
   if(error)throw error;
   const data=selectVerifiedSeriesScoreRows(raw||[],String(date),race?.title,race?.day_number);
   if(!data.length){status.textContent='この開催節の確認済み公式得点率はまだ取得されていません。';return;}
@@ -6654,9 +6652,7 @@ async function renderRaceSeasonStats({date,venue,races,dayNo,raceNo,panel}){
    const normalizedDate=String(date||'').slice(0,10);
    const venueCode=Number(venueCodes[venue]);
    officialQueryInfo={date:normalizedDate,venue:String(venue),venueCode,registrations:regList};
-   let {data,error}=await cloudClient.from('official_series_score_snapshots')
-    .select('race_date,rank,racer_registration_no,racer_name,score_rate,starts_count,series_name,event_day,source_updated_label,source_checked_at,required_points,total_points')
-    .lte('race_date',normalizedDate).eq('venue_code',venueCode).in('racer_registration_no',regList).order('race_date',{ascending:false}).limit(500);
+   let {data,error}=await cloudClient.rpc('suijin_score_history_v1',{p_date:normalizedDate,p_venue:venueCode,p_regs:regList});
    if(error)throw error;
    data=data||[];
    if(!data.length)officialScoreError='照合結果0件';
