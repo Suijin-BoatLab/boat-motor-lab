@@ -7073,7 +7073,7 @@ async function renderVenueRaceCards(){
    // モーター成績は、モーター履歴と選手結果履歴をレース日・場・R・艇番で照合した集計を使う。
    {
     // 6艇だけでなく、当該場で現在使用中のモーター全基を取得して場内順位を算出する。
-    const {data:motorRows,error:motorStatsError}=await cloudClient.rpc('get_venue_motor_stats',{
+    const {data:motorRows,error:motorStatsError}=await cloudClient.rpc('suijin_dev_motor_stats_v1',{
      p_venue_code:venueCodes[venue],p_start_date:motorStartDate,p_end_date:date,p_motor_numbers:null
     });
     if(motorStatsError)throw motorStatsError;
