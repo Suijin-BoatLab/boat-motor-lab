@@ -2740,7 +2740,7 @@ async function loadTodayTestHistory(){
  const date=dateInput.value;if(!date){status.textContent='開催日を選択してください。';return;}
  if(btn)btn.disabled=true;status.textContent=date+' の初回予想を読み込んでいます…';box.innerHTML='';summary.innerHTML='';
  try{
-  const {data:rows,error}=await cloudClient.rpc('suijin_dev_validation_read_v1',{p_mode:'initial',p_date:date,p_from:null,p_names:null,p_offset:0});
+  const {data:rows,error}=await cloudClient.rpc('suijin_dev_remaining_read_v1',{p_mode:'history',p_date:date});
   if(error)throw error;
   const list=rows||[];
   const resultSyncMessage='／サーバー側で結果照合';
