@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#090d14">
 <meta name="description" content="BOAT MOTOR LAB｜ボートレースの開催情報、レース記録、選手・モーター履歴、F管理をまとめる分析ツール。">
-<title>BOAT MOTOR LAB｜レース別機力分析</title>
+<title>【開発用】BOAT MOTOR LAB｜レース別機力分析</title>
 <style>
 :root{color-scheme:dark;--bg:#090d14;--panel:#121a26;--panel2:#182333;--line:#2a394d;--muted:#93a2b7;--text:#eef4fc;--blue:#42a5ff;--green:#43d19e;--gold:#f4c45e;--red:#ff7373}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -1707,7 +1707,7 @@ header nav button[data-tab]:not([data-tab="home"]).active{background:#32164c!imp
 <style id="target-sale-preparation">#targetSale #targetSaleRows,#targetSale button[onclick="renderTargetSale()"]{display:none!important}#targetSale #targetSaleStatus{text-align:center;font-size:24px;font-weight:800;color:#39ddff;padding:32px 12px}</style>
 <style id="suijin-admin-nav-gate">html:not(.suijin-admin-nav-allowed) header nav button:not([data-tab="home"]):not([data-tab="backup"]){display:none!important}html:not(.suijin-admin-nav-allowed) header nav button[data-tab="backup"]{border-color:#16839a!important;color:#b9edf5!important;box-shadow:none!important;background:#081b28!important}</style>
 </head>
-<body>
+<body><div id="suijin-dev-environment-label" style="position:fixed;top:env(safe-area-inset-top,0px);right:8px;z-index:99999;background:#ffcf66;color:#151515;font:700 11px system-ui;padding:3px 8px;border-radius:5px;pointer-events:none">開発用 DEV</div>
 <header><div class="brand">BOAT <span>MOTOR</span> LAB</div><div class="sub">MOTOR PERFORMANCE & RACE HISTORY</div><nav><button class="active" data-tab="home">🚩<br>開催一覧</button><button data-tab="prediction" class="hidden">🎯<br>予想</button><button data-tab="mainPrediction" class="hidden">🎯<br>本線予想</button><button data-tab="todayTest">🧪<br>穴検証</button><button data-tab="revivalTest" class="hidden" style="border:1px solid #a855f7;color:#d8b4fe">◇<br>復活検証</button><button data-tab="shadowCompare">📈<br>方式別検証</button><button data-tab="privatePredictionReview" class="hidden" style="border:1px solid #a855f7;color:#d8b4fe">◇<br>裏予想検証</button><button data-tab="memberOnly">🔒<br>メンバー専用</button><button data-tab="entry">✍️<br>データ入力</button><button data-tab="history">🗂️<br>記録一覧</button><button data-tab="fHistory">🚩<br>F情報</button><button data-tab="backtest">🎯<br>検証</button><button data-tab="suijinAdmin" id="suijinAdminNav" class="hidden">👥<br>会員管理</button><button data-tab="backup">☁️<br>保存・設定</button></nav></header>
 <main>
 <section id="home" class="home-page">
