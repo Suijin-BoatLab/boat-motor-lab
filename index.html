@@ -1074,125 +1074,38 @@ table.racecard-season-table tbody td small{font-size:9px!important;line-height:1
 .frame-info-racer-link{border:0;background:transparent;padding:0;color:#1472c5;font:inherit;font-weight:800;text-decoration:underline;text-underline-offset:2px;cursor:pointer}.frame-info-racer-link:disabled{opacity:.55}
 .racecard-racer-profile{border:0;background:transparent;padding:0;color:#1472c5;font:inherit;font-weight:800;text-decoration:underline;text-underline-offset:2px;cursor:pointer;text-align:left}.racecard-racer-profile:disabled{opacity:.55}
 
-#racerCourseModal{position:fixed;inset:0;z-index:10050;background:#fff;display:none;overflow-y:auto;color:#111;font-family:Arial,"Noto Sans JP",sans-serif}
+/* Racer detail: app dark theme, independent horizontal history tables */
+#racerCourseModal{position:fixed;inset:0;z-index:10050;background:#0b0d12;color:#eaf2f8;display:none;width:100%;max-width:100%;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;box-sizing:border-box;font-family:inherit}
 #racerCourseModal.is-open{display:block}
-#racerCourseModal .rcm-closebar{position:sticky;top:0;z-index:2;background:linear-gradient(110deg,#424bd4,#3f4bd6 80%,#47b7e9);color:#fff;text-align:center;font-size:22px;font-weight:800;padding:17px 12px;border:0;width:100%}
-#racerCourseModal .rcm-section{margin:16px 0 8px;background:linear-gradient(110deg,#424bd4,#3f4bd6 80%,#47b7e9);color:#fff;font-size:20px;font-weight:800;padding:9px 14px;border-radius:8px}
-#racerCourseModal .rcm-info{width:100%;border-collapse:collapse;table-layout:fixed}
-#racerCourseModal .rcm-info th{background:#68adcb;color:#fff;width:25%}
-#racerCourseModal .rcm-info th,#racerCourseModal .rcm-info td{border:1px solid #999;padding:8px 5px;text-align:center;font-weight:700}
-#racerCourseModal .rcm-stat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;margin:8px 0}
-#racerCourseModal .rcm-stat div{background:#68adcb;color:#fff;text-align:center;padding:8px 3px;font-weight:800}
-#racerCourseModal .rcm-stat b{display:block;background:#fff;color:#111;padding:7px 2px;font-size:18px}
-#racerCourseModal .rcm-table-wrap{overflow-x:auto}
-#racerCourseModal .rcm-table{width:100%;border-collapse:collapse;min-width:650px;text-align:center}
-#racerCourseModal .rcm-table th{background:#68adcb;color:#fff}
-#racerCourseModal .rcm-table th,#racerCourseModal .rcm-table td{border:1px solid #999;padding:8px 5px;font-weight:700;white-space:nowrap}
-#racerCourseModal .rcm-tabs{display:flex;gap:14px;padding:8px;overflow-x:auto;color:#4296bd;font-weight:800}
-#racerCourseModal .rcm-tabs button{border:0;background:transparent;color:inherit;font:inherit;white-space:nowrap;padding:5px 8px}
-#racerCourseModal .rcm-tabs button.active{background:#e76b6b;color:#fff}
-#racerCourseModal .rcm-body{padding:0 0 28px}
-#racerCourseModal .rcm-note{font-size:12px;color:#777;padding:8px}
-
-/* Racer detail: compact single-screen mobile layout */
-#racerCourseModal{width:100%;max-width:100vw;overflow-x:hidden;box-sizing:border-box}
 #racerCourseModal *{box-sizing:border-box}
-#racerCourseModal .rcm-body{width:100%;max-width:100%;padding:0 6px 18px;overflow-x:hidden}
-#racerCourseModal .rcm-closebar{height:54px;padding:8px 10px;font-size:18px;line-height:1.2}
-#racerCourseModal .rcm-section{margin:9px 0 5px;padding:6px 9px;border-radius:6px;font-size:15px;line-height:1.25}
-#racerCourseModal .rcm-info{font-size:11px}
-#racerCourseModal .rcm-info th,#racerCourseModal .rcm-info td{padding:4px 3px;line-height:1.25}
-#racerCourseModal .rcm-info th{width:27%}
-#racerCourseModal #rcmTermLabel{font-size:11px!important;padding:3px 5px!important;margin:3px 0}
-#racerCourseModal .rcm-stat{gap:2px;margin:3px 0}
-#racerCourseModal .rcm-stat div{padding:4px 2px;font-size:10px;line-height:1.2}
-#racerCourseModal .rcm-stat b{padding:4px 1px;font-size:13px;line-height:1.2}
-#racerCourseModal .rcm-tabs{gap:5px;padding:3px 2px;overflow:visible;flex-wrap:wrap;font-size:11px;line-height:1.2}
-#racerCourseModal .rcm-tabs button{padding:4px 7px}
-#racerCourseModal .rcm-body p{font-size:11px;line-height:1.35;margin:5px 0}
-#racerCourseModal .rcm-table-wrap{width:100%;max-width:100%;overflow-x:hidden}
-#racerCourseModal .rcm-table{width:100%;min-width:0;max-width:100%;table-layout:fixed;border-collapse:collapse;font-size:10px;line-height:1.2}
-#racerCourseModal .rcm-table th,#racerCourseModal .rcm-table td{padding:5px 2px;white-space:normal;overflow-wrap:anywhere;word-break:normal;text-align:center;vertical-align:middle}
-#racerCourseModal .rcm-table th:nth-child(1),#racerCourseModal .rcm-table td:nth-child(1){width:19%;font-size:9px}
-#racerCourseModal .rcm-table th:nth-child(2),#racerCourseModal .rcm-table td:nth-child(2){width:23%}
-#racerCourseModal .rcm-table th:nth-child(3),#racerCourseModal .rcm-table td:nth-child(3),
-#racerCourseModal .rcm-table th:nth-child(4),#racerCourseModal .rcm-table td:nth-child(4),
-#racerCourseModal .rcm-table th:nth-child(5),#racerCourseModal .rcm-table td:nth-child(5){width:8%}
-#racerCourseModal .rcm-table th:nth-child(6),#racerCourseModal .rcm-table td:nth-child(6){width:18%}
-#racerCourseModal .rcm-table th:nth-child(7),#racerCourseModal .rcm-table td:nth-child(7){width:16%}
-#racerCourseModal .rcm-note{font-size:9px;padding:4px}
-@media(max-width:390px){
- #racerCourseModal .rcm-table{font-size:9px}
- #racerCourseModal .rcm-table th,#racerCourseModal .rcm-table td{padding:4px 1px}
- #racerCourseModal .rcm-table th:nth-child(1),#racerCourseModal .rcm-table td:nth-child(1){font-size:8px}
- #racerCourseModal .rcm-section{font-size:14px}
-}
-
-#racerCourseModal .rcm-table{font-size:9px;table-layout:fixed;min-width:0}
-#racerCourseModal .rcm-table th,#racerCourseModal .rcm-table td{padding:4px 1px;white-space:normal;overflow-wrap:anywhere}
-#racerCourseModal .rcm-table th:nth-child(1),#racerCourseModal .rcm-table td:nth-child(1){width:16%}
-#racerCourseModal .rcm-table th:nth-child(2),#racerCourseModal .rcm-table td:nth-child(2){width:15%}
-#racerCourseModal .rcm-table th:nth-child(3),#racerCourseModal .rcm-table td:nth-child(3){width:7%}
-#racerCourseModal .rcm-table th:nth-child(4),#racerCourseModal .rcm-table td:nth-child(4){width:7%}
-#racerCourseModal .rcm-table th:nth-child(5),#racerCourseModal .rcm-table td:nth-child(5){width:7%}
-#racerCourseModal .rcm-table th:nth-child(6),#racerCourseModal .rcm-table td:nth-child(6){width:13%}
-#racerCourseModal .rcm-table th:nth-child(7),#racerCourseModal .rcm-table td:nth-child(7){width:13%}
-#racerCourseModal .rcm-table th:nth-child(8),#racerCourseModal .rcm-table td:nth-child(8){width:22%}
-#racerCourseModal .rcm-table td small{display:block;font-size:8px;line-height:1.1}
-#racerCourseModal .rcm-lane-badge{display:inline-flex;align-items:center;justify-content:center;width:17px;height:20px;font-size:12px;font-weight:900;border:1px solid #bbb}
-#racerCourseModal .rcm-combo{display:flex;align-items:center;justify-content:center;gap:1px;white-space:nowrap}
-#racerCourseModal .rcm-combo-ball{display:inline-flex;align-items:center;justify-content:center;width:15px;height:18px;font-size:11px;font-weight:900;border:1px solid #aaa}
-#racerCourseModal .rcm-combo-sep{font-size:8px;font-weight:800}
-@media(max-width:390px){
- #racerCourseModal .rcm-table{font-size:8px}
- #racerCourseModal .rcm-table th,#racerCourseModal .rcm-table td{padding:3px 0}
- #racerCourseModal .rcm-lane-badge{width:15px;height:18px}
- #racerCourseModal .rcm-combo-ball{width:13px;height:17px;font-size:10px}
-}
-/* Improve scanability while keeping the compact mobile table */
-#racerCourseModal .rcm-section{font-weight:900}
-#racerCourseModal .rcm-info th,#racerCourseModal .rcm-info td{font-weight:800}
-#racerCourseModal #rcmTermLabel,#racerCourseModal .rcm-stat div{font-weight:700}
-#racerCourseModal .rcm-stat b{font-weight:900}
-#racerCourseModal .rcm-tabs button{font-weight:800}
-#racerCourseModal .rcm-body p{font-weight:600}
-#racerCourseModal .rcm-table th{font-weight:900}
-#racerCourseModal .rcm-table td{font-weight:800}
-#racerCourseModal .rcm-table td small{font-weight:800}
-#racerCourseModal .rcm-lane-badge,#racerCourseModal .rcm-combo-ball{font-weight:900}
-#racerCourseModal .rcm-note{font-weight:600}
-
-/* Official-style readability pass: larger hierarchy, calmer spacing, no horizontal scroll */
-#racerCourseModal .rcm-section{font-size:18px;line-height:1.35;padding:9px 12px;margin:12px 0 7px;font-weight:900}
-#racerCourseModal .rcm-info{font-size:13px}
-#racerCourseModal .rcm-info th,#racerCourseModal .rcm-info td{padding:7px 5px;line-height:1.35;border-width:1.4px;font-weight:900}
-#racerCourseModal #rcmTermLabel{font-size:13px!important;font-weight:800!important;padding:6px 7px!important}
-#racerCourseModal .rcm-stat{gap:3px;margin:6px 0}
-#racerCourseModal .rcm-stat div{font-size:12px;line-height:1.3;padding:6px 3px;font-weight:900}
-#racerCourseModal .rcm-stat b{font-size:17px;line-height:1.25;padding:6px 2px;font-weight:900}
-#racerCourseModal .rcm-tabs{gap:8px;padding:5px 3px;font-size:13px;line-height:1.3;font-weight:900}
-#racerCourseModal .rcm-tabs button{padding:5px 8px;font-weight:900}
-#racerCourseModal .rcm-body p{font-size:13px;line-height:1.45;margin:8px 0;font-weight:700}
-#racerCourseModal .rcm-table{font-size:11px;line-height:1.3}
-#racerCourseModal .rcm-table th,#racerCourseModal .rcm-table td{padding:7px 2px;border-width:1.4px;font-weight:900;line-height:1.3}
-#racerCourseModal .rcm-table th:nth-child(1),#racerCourseModal .rcm-table td:nth-child(1){font-size:10px}
-#racerCourseModal .rcm-table th:nth-child(2),#racerCourseModal .rcm-table td:nth-child(2){font-size:11px}
-#racerCourseModal .rcm-table th:nth-child(6),#racerCourseModal .rcm-table td:nth-child(6){font-size:11px}
-#racerCourseModal .rcm-table th:nth-child(7),#racerCourseModal .rcm-table td:nth-child(7){font-size:11px}
-#racerCourseModal .rcm-table td small{font-size:10px;line-height:1.2;font-weight:900}
-#racerCourseModal .rcm-lane-badge{width:20px;height:24px;font-size:15px;border-width:2px}
-#racerCourseModal .rcm-combo{gap:2px}
-#racerCourseModal .rcm-combo-ball{width:19px;height:23px;font-size:14px;border-width:1.5px}
-#racerCourseModal .rcm-combo-sep{font-size:10px;font-weight:900}
-#racerCourseModal .rcm-note{font-size:11px;line-height:1.4;padding:6px}
-@media(max-width:390px){
- #racerCourseModal .rcm-section{font-size:17px}
- #racerCourseModal .rcm-table{font-size:10.5px}
- #racerCourseModal .rcm-table th,#racerCourseModal .rcm-table td{padding:6px 1px}
- #racerCourseModal .rcm-table th:nth-child(1),#racerCourseModal .rcm-table td:nth-child(1){font-size:9.5px}
- #racerCourseModal .rcm-lane-badge{width:18px;height:22px;font-size:14px}
- #racerCourseModal .rcm-combo-ball{width:17px;height:21px;font-size:13px}
-}
+#racerCourseModal .rcm-body{width:100%;max-width:100%;min-width:0;padding:0 8px calc(24px + env(safe-area-inset-bottom,0px));overflow-x:hidden;color:#eaf2f8}
+#racerCourseModal .rcm-closebar{position:sticky;top:0;z-index:2;display:block;width:100%;max-width:100%;min-height:54px;padding:12px;color:#35e7ff!important;background:#182630!important;border:0;border-bottom:1px solid #39877f;border-radius:0;font-size:18px;font-weight:900;text-align:center}
+#racerCourseModal .rcm-section{margin:12px 0 7px;padding:9px 12px;border:1px solid #39877f;border-radius:8px;background:#202b37;color:#35e7ff;font-size:18px;font-weight:900;line-height:1.35}
+#racerCourseModal .rcm-info{width:100%;min-width:0!important;max-width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}
+#racerCourseModal .rcm-info th{width:31%;background:#263541!important;color:#b9c8d5!important}
+#racerCourseModal .rcm-info th,#racerCourseModal .rcm-info td{padding:9px 5px;border:1px solid #344653!important;white-space:normal;overflow-wrap:anywhere;text-align:center;line-height:1.35;font-weight:800}
+#racerCourseModal .rcm-info td{background:#1b2530!important;color:#eaf2f8!important}
+#racerCourseModal .rcm-body p{font-size:13px;line-height:1.45;margin:8px 0;font-weight:700;color:#eaf2f8}
+#racerCourseModal #rcmTermLabel{padding:6px 7px!important;font-size:13px!important}
+#racerCourseModal .rcm-stat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:6px 0}
+#racerCourseModal .rcm-stat div{min-width:0;background:#263541;color:#b9c8d5;border:1px solid #39877f;border-radius:6px;overflow:hidden;text-align:center;padding:6px 3px 3px;font-size:12px;line-height:1.3;font-weight:800}
+#racerCourseModal .rcm-stat b{display:block;background:#1b2530;color:#eaf2f8;padding:7px 2px;border-radius:3px;font-size:17px;line-height:1.25;font-weight:900}
+#racerCourseModal .rcm-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:5px 0;min-width:0}
+#racerCourseModal .rcm-tabs button{min-width:0;min-height:38px;padding:6px 2px;border:1px solid #39877f;border-radius:8px;background:#202b37!important;color:#eaf2f8!important;font-size:13px;font-weight:800;white-space:nowrap}
+#racerCourseModal .rcm-tabs button.active{background:#123b43!important;color:#35e7ff!important;border-color:#35e7ff;box-shadow:inset 0 0 8px #35e7ff20}
+#racerCourseModal .rcm-table-wrap{display:block;width:100%;max-width:100%;min-width:0;overflow-x:auto!important;overflow-y:hidden;overscroll-behavior-x:contain;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch;scrollbar-color:#39877f #1b2530;border:1px solid #39877f;border-radius:6px;background:#1b2530;color:#eaf2f8}
+#racerCourseModal .rcm-table{width:100%;min-width:520px!important;max-width:none!important;table-layout:auto;border-collapse:collapse;font-size:13px;line-height:1.35;text-align:center}
+#racerCourseModal .rcm-table th,#racerCourseModal .rcm-table td{padding:8px 6px;border:1px solid #344653!important;white-space:nowrap;overflow-wrap:normal;text-align:center;vertical-align:middle;font-weight:800}
+#racerCourseModal .rcm-table th{background:#263541!important;color:#b9c8d5!important}
+#racerCourseModal .rcm-table td{background:#1b2530!important;color:#eaf2f8!important}
+#racerCourseModal .rcm-table tbody tr:nth-child(even) td{background:#202b37!important}
+#racerCourseModal .rcm-table td small{display:block;color:#b9c8d5;font-size:11px;line-height:1.2}
+#racerCourseModal .rcm-lane-badge{display:inline-flex;align-items:center;justify-content:center;width:22px;height:25px;font-size:15px;font-weight:900;border:1px solid #b9c8d5}
+#racerCourseModal .rcm-combo{display:flex;align-items:center;justify-content:center;gap:2px;white-space:nowrap}
+#racerCourseModal .rcm-combo-ball{display:inline-flex;align-items:center;justify-content:center;width:20px;height:24px;font-size:14px;font-weight:900;border:1px solid #b9c8d5}
+#racerCourseModal .rcm-combo-sep{font-size:11px;font-weight:900}
+#racerCourseModal .rcm-body .rcm-note{font-size:11px;color:#b9c8d5;line-height:1.4;padding:6px}
+@media(max-width:380px){#racerCourseModal .rcm-tabs button{font-size:12px}#racerCourseModal .rcm-section{font-size:17px}}
 
 /* App-wide typography weight only — preserve every existing size, spacing and layout */
 body{font-weight:600}
