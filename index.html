@@ -2704,7 +2704,7 @@ async function loadSuijinTodayHighPayoutTop3(){
  const norm=v=>String(v??'').replace(/[^1-6]/g,'');
  const venueName=code=>Object.entries(venueCodes||{}).find(([name,value])=>Number(value)===Number(code))?.[0]||'競艇場'+code;
  const owner=cloudUser.id;
- const render=rows=>{const top=rows.map(x=>({...x,tags:new Set(x.tags||[])}));
+ const render=rows=>{const top=rows.map(x=>({...x,tags:new Set((x.tags||[]).map(tag=>tag==='パターン'?'穴予想':tag))}));
   if(!top.length){box.innerHTML='<p class="small muted">本日の的中結果はまだありません。結果確定後に自動表示します。</p>';return;}
   box.innerHTML='<div class="suijin-top-hit-list">'+top.map((x,i)=>'<article class="suijin-top-hit-row"><div class="suijin-top-hit-rank">'+['🥇','🥈','🥉'][i]+'</div><div class="suijin-top-hit-info"><div class="suijin-top-hit-title"><strong>'+escapeHtml(x.venue_name)+' '+Number(x.race_no)+'R</strong><span>'+escapeHtml(x.combo.split('').join('-'))+'</span></div><div class="suijin-top-hit-tags">'+[...x.tags].map(tag=>'<span>'+tag+'</span>').join('')+'</div></div><b class="suijin-top-hit-amount">'+x.amount.toLocaleString('ja-JP')+'円</b></article>').join('')+'</div>';
  };
