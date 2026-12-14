@@ -2362,7 +2362,7 @@ async function loadRacerMaster(page=0){
 }
 
 async function racerDevOfficialProfile(r){
- if(!suijinAdminNavAllowed()||!cloudClient||!/^\d{4}$/.test(String(r.racer_registration_no||'')))return r;
+ if(!cloudUser||!cloudClient||!/^\d{4}$/.test(String(r.racer_registration_no||'')))return r;
  try{
   const {data:p,error}=await cloudClient.rpc('suijin_dev_official_racer_profile_v1',{p_reg:String(r.racer_registration_no)});
   if(error||!p||String(p.reg)!==String(r.racer_registration_no))return {...r,officialPreviewUnavailable:true};
@@ -2376,7 +2376,7 @@ async function racerDevOfficialProfile(r){
  }catch(_){return {...r,officialPreviewUnavailable:true};}
 }
 function racerDevOfficialProfileNote(r){
- if(r.officialPreviewSource)return '公式期別データ（開発・管理者検証）／基準日 '+racerMasterEsc(r.officialPreviewPeriod)+'。身長・体重等は公表時点の値です。';
+ if(r.officialPreviewSource)return '公式期別データ／基準日 '+racerMasterEsc(r.officialPreviewPeriod)+'。身長・体重等は公表時点の値です。';
  if(r.officialPreviewUnavailable)return '公式プロフィール補完データを取得できませんでした。';
  return '';
 }
