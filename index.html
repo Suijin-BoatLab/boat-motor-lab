@@ -4847,6 +4847,36 @@ $('targetsBack').onclick=()=>showTab('home');
 $('predictionBackToSchedule').onclick=()=>showTab(predictionWorkspaceReturnTab);
 $('refreshTargets').onclick=renderTargetRaces;
 setInterval(async()=>{if(document.visibilityState==='visible'&&$('homeDate').value===localDate()){await loadOfficialVenueStatus(localDate());renderVenues();}},300000);
+let candidateTrainingNavigationSerial=0;
+async function openCandidateSpecialTraining(date,venue,raceNo,sourceButton){
+ const n=Number(raceNo);
+ if(!suijinSpecialPreviewAllowed()||!cloudClient||!cloudUser){alert('特別会員専用です。ログインと会員状況をご確認ください。');return;}
+ if($('homeDate').value!==date||!venues.includes(venue)||!Number.isInteger(n)||n<1||n>12||!homePayload?.programs?.stadiums?.[String(venueCodes[venue])]?.races?.[String(n)]){
+  alert('対象レースの開催情報を確認できません。候補レースを再読み込みしてください。');return;
+ }
+ const serial=++candidateTrainingNavigationSerial,navSerial=motorAnalysisNavigationSerial,userId=cloudUser.id;
+ const sourceSection=sourceButton.closest('main section');
+ sourceButton.disabled=true;
+ try{
+  homeVenue=venue;homeRace=n;
+  await renderVenueRaceCards();
+  if(serial!==candidateTrainingNavigationSerial||navSerial!==motorAnalysisNavigationSerial||sourceSection?.classList.contains('hidden')||!suijinSpecialPreviewAllowed()||cloudUser?.id!==userId||$('homeDate').value!==date||homeVenue!==venue||homeRace!==n)return;
+  const card=$('racecard-'+n),button=card?.querySelector('[data-training-race="'+n+'"]'),panel=$('specialTrainingPanel-'+n);
+  if(!button||!panel||!card.contains(panel)||button.classList.contains('hidden'))throw new Error('対象レースの特別会員専用画面が見つかりません。');
+  showTab('racecards');
+  $('racecardVenueTitle').textContent=venue+'｜出走表一覧｜選択 '+n+'R';
+  if(panel.classList.contains('hidden'))button.click();
+  if(panel.classList.contains('hidden'))throw new Error('特別会員専用画面を開けませんでした。');
+  const destinationSerial=motorAnalysisNavigationSerial;
+  requestAnimationFrame(()=>{
+   if(serial!==candidateTrainingNavigationSerial||destinationSerial!==motorAnalysisNavigationSerial||$('homeDate').value!==date||homeVenue!==venue||homeRace!==n||!button.isConnected||panel.classList.contains('hidden'))return;
+   const headerHeight=document.querySelector('header')?.getBoundingClientRect().height||0;
+   window.scrollTo({top:Math.max(0,window.scrollY+button.getBoundingClientRect().top-headerHeight-12),behavior:'instant'});
+  });
+ }catch(error){console.warn('候補レースから特別会員専用画面を開けませんでした:',error);alert('予想組み立て画面を開けませんでした。もう一度お試しください。');}
+ finally{sourceButton.disabled=false;}
+}
+
 async function renderTargetRaces(){
  const date=$('homeDate').value||$('predictionDate').value;
  $('targetsDateLabel').textContent=date;
@@ -4930,7 +4960,7 @@ async function renderTargetRaces(){
   const attackText=r.attacks.map(a=>'<li>'+a.lane+'号艇 '+escapeRaceText(a.name)+'：'+a.method+'率 <b>'+a.rate.toFixed(1)+'%</b>（'+a.count+'/'+a.starts+'走）</li>').join('');
   return '<article class="panel"><div class="racecard-heading"><div><h2>'+r.venue+' '+r.raceNo+'R</h2><div class="racecard-meta">'+(r.race.closed_at?escapeRaceText(r.race.closed_at.slice(11,16)+'締切'):'締切時刻未取得')+'</div></div><span class="tag">2条件一致</span></div><p>1号艇の逃げ率：<b>'+r.firstRate.toFixed(1)+'%</b>（'+r.firstCount+'/'+r.firstStarts+'走）</p><p>攻め手のある選手</p><ul>'+attackText+'</ul><div class="racecard-actions"><button class="btn primary" data-target-predict="'+r.venue+'|'+r.raceNo+'">このレースを予想</button><button class="btn secondary" data-target-card="'+r.venue+'|'+r.raceNo+'">出走表を見る</button></div></article>';
  }).join(''):'<div class="racecard-empty">設定した2条件を両方満たすレースはありません。データ不足のレースは候補に含めていません。</div>';
- box.querySelectorAll('[data-target-predict]').forEach(b=>b.onclick=()=>{const [v,n]=b.dataset.targetPredict.split('|');openRacePredictionWorkspace(date,v,n,'prediction');});
+ box.querySelectorAll('[data-target-predict]').forEach(b=>b.onclick=()=>{const [v,n]=b.dataset.targetPredict.split('|');void openCandidateSpecialTraining(date,v,n,b);});
  box.querySelectorAll('[data-target-card]').forEach(b=>b.onclick=()=>{const [v,n]=b.dataset.targetCard.split('|');homeVenue=v;homeRace=Number(n);renderVenueRaceCards();showTab('racecards');});
  status.textContent='照合完了：出走選手 '+regs.size+'名／取得 '+stats.length+'件／展示進入枠なり '+frameNariConfirmed+'レース／非枠なり除外 '+nonFrameNariExcluded+'レース／展示進入未確認 '+entryUnknown+'レース／1号艇履歴不足 '+unavailable.length+'レース／1号艇逃げ率50％超 '+firstRateOverThreshold+'レース／2〜6号艇コース履歴あり '+attackHistoryAvailable+'艇分・不足 '+attackHistoryMissing+'艇分／攻め手率20％未満 '+noAttackRate+'レース／候補 '+rows.length+'レース';
 
