@@ -7728,7 +7728,7 @@ async function renderVenueRaceCards(){
  });
  $('racecardList').querySelectorAll('[data-result-race]').forEach(b=>b.onclick=()=>{const n=Number(b.dataset.resultRace),section=$('raceResultSection-'+n),panel=$('raceResultPanel-'+n),status=$('raceResultStatus-'+n),isOpen=!section.classList.contains('hidden');if(isOpen){section.classList.add('hidden');b.setAttribute('aria-expanded','false');}else{section.classList.remove('hidden');b.setAttribute('aria-expanded','true');if(!panel.innerHTML.trim())syncSelectedRaceResult({date,venue:homeVenue,race:n,statusId:'raceResultStatus-'+n,panelId:'raceResultPanel-'+n,button:b});}});
  $('racecardList').querySelectorAll('[data-shobugake-race]').forEach(b=>b.onclick=()=>{const n=Number(b.dataset.shobugakeRace),race=rs[String(n)]||{};const panel=$('raceShobugakePanel-'+n);panel.classList.remove('hidden');loadRaceShobugake({date,venue:homeVenue,raceNo:n,racers:race.racers||{},panel,button:b});});
- $('racecardList').querySelectorAll('[data-finfo-race]').forEach(b=>b.onclick=()=>{const n=Number(b.dataset.finfoRace),race=rs[String(n)]||{};const panel=$('raceFInfoPanel-'+n);panel.classList.remove('hidden');loadRaceFInfo({date,venue:homeVenue,raceNo:n,racers:race.racers||{},panel});});
+ $('racecardList').querySelectorAll('[data-finfo-race]').forEach(b=>b.onclick=()=>{const n=Number(b.dataset.finfoRace),race=rs[String(n)]||{};const panel=$('raceFInfoPanel-'+n);if(!panel.classList.contains('hidden')){panel.classList.add('hidden');return;}panel.classList.remove('hidden');loadRaceFInfo({date,venue:homeVenue,raceNo:n,racers:race.racers||{},panel});});
  const firstDayRace=Object.values(rs).find(x=>x?.day_number);
  const seriesDayNo=Math.max(1,Math.min(6,Number(firstDayRace?.day_number||1)));
 
