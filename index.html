@@ -4099,7 +4099,7 @@ async function renderTargetSale(){
  const valid=()=>seq===targetSaleRequest&&cloudUser?.id===uid&&suijinAdminNavAllowed();
  status.textContent='読み込み中…';
  const date=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
- try{const {data,error}=await cloudClient.rpc('suijin_admin_target_catalog_v1',{p_date:date});if(!valid())return;if(error)throw error;
+ try{const data=await dashboardFetch('admin-target:'+uid+':'+date,async()=>{const {data,error}=await cloudClient.rpc('suijin_admin_target_catalog_v1',{p_date:date});if(error)throw error;return data;});if(!valid())return;
  const esc=v=>escapeHtml(String(v??'')),norm=v=>String(v??'').replace(/[^1-6]/g,''),rows=Array.isArray(data)?data:[];
  const cut=r=>{if(!r.cutoff_at)return null;const d=new Date(r.cutoff_at);return Number.isFinite(d.getTime())?d:null;},done=r=>r.methods?.find(m=>m.result_status==='checked'&&norm(m.result).length===3),cancelled=r=>Boolean(r.methods?.some(m=>m.result_status==='cancelled')),final=r=>Boolean(cancelled(r)||done(r)),closed=r=>final(r)||r.sales_state==='closed'||Boolean(cut(r)&&cut(r).getTime()<=Date.now()),stateLabel=r=>closed(r)?'締切済み・結果待ち':cut(r)?'管理者閲覧':'締切未取得';
  const oddsValue=(r,b)=>{const k=norm(b);if(k.length!==3||new Set(k).size!==3)return NaN;const raw=r.odds,v=raw?.[k[0]]?.[k[1]]?.[k[2]]??raw?.[k]??raw?.[b];const n=Number(v);return Number.isFinite(n)&&n>0?n:NaN;};
@@ -9392,3 +9392,51 @@ main .highlight,main .important{
 #racecards [id^="raceScoreRateSection-"] table thead th.score-rate-lane-header.l6{background:#4ba892!important;color:#fff!important}
 #racecards [id^="raceScoreRateSection-"] table thead th.score-rate-lane-header :is(span,small){color:inherit!important}
 </style>
+
+<style id="suijin-target-deadline-alert-style">
+@keyframes suijinTargetDeadlinePulse {
+  0%,100% { border-color:#ff3030; box-shadow:0 0 0 1px #ff3030,0 0 13px rgba(255,48,48,.75); }
+  50% { border-color:#8f2020; box-shadow:0 0 0 1px #8f2020,0 0 3px rgba(255,48,48,.22); }
+}
+html.suijin-admin-nav-allowed #suijinDashboard .suijin-menu-tile[data-home-action="targetSale"].suijin-target-deadline-alert {
+  border-color:#ff3030; box-shadow:0 0 0 1px #ff3030,0 0 13px rgba(255,48,48,.75);
+  animation:suijinTargetDeadlinePulse 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion:reduce) {
+  html.suijin-admin-nav-allowed #suijinDashboard .suijin-menu-tile[data-home-action="targetSale"].suijin-target-deadline-alert {animation:none;}
+}
+</style>
+<script id="suijin-target-deadline-alert">
+(()=>{
+  const tile=document.querySelector('#suijinDashboard .suijin-menu-tile[data-home-action="targetSale"]');
+  const home=document.getElementById('home');
+  if(!tile||!home)return;
+  const cls='suijin-target-deadline-alert', fmt=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'});
+  let context='',generation=0,deadlines=[],lastRequest=0,lastSuccess=0,pending=false;
+  const clear=()=>{tile.classList.remove(cls);deadlines=[];lastSuccess=0;};
+  const reset=()=>{generation++;context='';lastRequest=0;pending=false;clear();};
+  const allowed=()=>!document.hidden&&!home.classList.contains('hidden')&&document.body.dataset.suijinGate==='open'&&typeof suijinAdminNavAllowed==='function'&&suijinAdminNavAllowed()&&!!cloudClient&&!!cloudUser?.id;
+  function readDeadlines(rows){
+    return (Array.isArray(rows)?rows:[]).filter(r=>r&&r.cutoff_at&&r.sales_state==='admin'&&Array.isArray(r.methods)&&r.methods.length&&r.methods.every(m=>m&&m.result_status==='pending'&&!m.result)).map(r=>Date.parse(r.cutoff_at)).filter(Number.isFinite);
+  }
+  function paint(now){
+    tile.classList.toggle(cls,lastSuccess>0&&now-lastSuccess<=90000&&deadlines.some(d=>d-now>0&&d-now<600000));
+  }
+  async function tick(){
+    if(!allowed()){if(context)reset();else clear();return;}
+    const now=Date.now(),date=fmt.format(new Date(now)),uid=cloudUser.id,key=uid+'|'+date;
+    if(context!==key){reset();context=key;}
+    paint(now);
+    if(pending||(lastRequest&&now-lastRequest<60000))return;
+    const ticket=generation;pending=true;lastRequest=now;
+    try{
+      const rows=await dashboardFetch('admin-target:'+uid+':'+date,async()=>{const {data,error}=await cloudClient.rpc('suijin_admin_target_catalog_v1',{p_date:date});if(error)throw error;return data;});
+      if(ticket!==generation||!allowed()||cloudUser.id!==uid||fmt.format(new Date())!==date)return;
+      deadlines=readDeadlines(rows);lastSuccess=Date.now();paint(lastSuccess);
+    }catch(e){if(ticket===generation){clear();console.warn('穴予想締切通知の取得失敗',e);}}
+    finally{if(ticket===generation)pending=false;}
+  }
+  const start=()=>{void tick();setInterval(()=>void tick(),1000);document.addEventListener('visibilitychange',()=>void tick());};
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
+})();
+</script>
