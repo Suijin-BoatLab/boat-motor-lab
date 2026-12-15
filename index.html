@@ -1644,8 +1644,31 @@ header nav button[data-tab]:not([data-tab="home"]).active{background:#32164c!imp
 #racerMasterOverlayDetail{padding:8px 8px calc(16px + env(safe-area-inset-bottom,0px));margin:0 auto;max-width:1000px!important}
 #racerMasterOverlayDetail>.panel{margin:0}
 </style>
+<style id="suijin-suspension-style">
+#suijinSuspensionScreen{display:none}
+body[data-suijin-gate]:not([data-suijin-gate="open"]) > :not(#suijinSuspensionScreen):not(script):not(style):not(link){display:none!important}
+body[data-suijin-gate]:not([data-suijin-gate="open"]) #suijinSuspensionScreen{display:flex!important;position:fixed;inset:0;z-index:2147483647;overflow:auto;box-sizing:border-box;background:#0d1117;color:#eef4fc;align-items:center;justify-content:center;padding:24px 16px;font-family:system-ui,sans-serif}
+#suijinSuspensionScreen .suspension-card{box-sizing:border-box;width:100%;max-width:440px;margin:auto;text-align:center;padding:28px 20px;border:1px solid #344454;border-radius:16px;background:#171e28}
+#suijinSuspensionScreen .suspension-brand{font-weight:900;font-size:22px;color:#35d9f5;margin:0 0 24px}
+#suijinSuspensionScreen h1{font-size:25px;color:#ff6868;margin:10px 0}
+#suijinSuspensionScreen p{line-height:1.7}
+#suijinSuspensionScreen .suspension-action{display:block;box-sizing:border-box;width:100%;margin:12px 0 0;border:1px solid #35d9f5;border-radius:10px;background:#0c202b;color:#c5ecf5;text-decoration:none;font:700 16px system-ui;padding:14px;cursor:pointer}
+#suijinSuspensionScreen .suspension-action[hidden]{display:none!important}
+#suijinSuspensionScreen #suijinSuspensionLogout{border-color:#536478;background:#202a37;color:#eaf2f8}
+#suijinSuspensionScreen #suijinSuspensionFeedback{font-size:14px;color:#ffb1a8}
+</style>
 </head>
-<body><div id="suijin-dev-environment-label" style="position:fixed;top:env(safe-area-inset-top,0px);right:8px;z-index:99999;background:#ffcf66;color:#151515;font:700 11px system-ui;padding:3px 8px;border-radius:5px;pointer-events:none">開発用 DEV</div>
+<body data-suijin-gate="checking"><section id="suijinSuspensionScreen" role="region" aria-labelledby="suijinSuspensionTitle">
+<div class="suspension-card">
+<p class="suspension-brand">SUIJIN WORKS</p>
+<h1 id="suijinSuspensionTitle" tabindex="-1">会員状態を確認中</h1>
+<p id="suijinSuspensionMessage" role="status">通信が完了するまでお待ちください。</p>
+<a class="suspension-action" href="./legal.html#contact" target="_blank" rel="noopener">お問い合わせ</a>
+<button type="button" class="suspension-action" id="suijinSuspensionRetry" hidden>再確認</button>
+<button type="button" class="suspension-action" id="suijinSuspensionLogout" hidden>ログアウト</button>
+<p id="suijinSuspensionFeedback" role="status"></p>
+</div></section>
+<div id="suijin-dev-environment-label" style="position:fixed;top:env(safe-area-inset-top,0px);right:8px;z-index:99999;background:#ffcf66;color:#151515;font:700 11px system-ui;padding:3px 8px;border-radius:5px;pointer-events:none">開発用 DEV</div>
 <header><div class="brand">BOAT <span>MOTOR</span> LAB</div><div class="sub">MOTOR PERFORMANCE & RACE HISTORY</div><nav><button class="active" data-tab="home">🚩<br>開催一覧</button><button data-tab="prediction" class="hidden">🎯<br>予想</button><button data-tab="mainPrediction" class="hidden">🎯<br>本線予想</button><button data-tab="todayTest">🧪<br>穴検証</button><button data-tab="revivalTest" class="hidden" style="border:1px solid #a855f7;color:#d8b4fe">◇<br>復活検証</button><button data-tab="shadowCompare">📈<br>方式別検証</button><button data-tab="privatePredictionReview" class="hidden" style="border:1px solid #a855f7;color:#d8b4fe">◇<br>裏予想検証</button><button data-tab="memberOnly">🔒<br>メンバー専用</button><button data-tab="entry">✍️<br>データ入力</button><button data-tab="history">🗂️<br>記録一覧</button><button data-tab="fHistory">🚩<br>F情報</button><button data-tab="backtest">🎯<br>検証</button><button data-tab="suijinAdmin" id="suijinAdminNav" class="hidden">👥<br>会員管理</button><button data-tab="backup">☁️<br>保存・設定</button></nav></header>
 <main>
 <section id="home" class="home-page">
@@ -5473,15 +5496,18 @@ async function cloudUploadRace(r){
  return true;
 }
 async function cloudSync(){
+ if(!suijinGateOpen())return;
  if(!cloudClient||!cloudUser){cloudStatus('先にメールでログインしてください。');return}
  if(cloudBusy)return;
  cloudBusy=true;
  const btn=$('cloudSync');if(btn)btn.disabled=true;
  cloudStatus('クラウドと同期しています…');
  try{
-  for(const r of races)await cloudUploadRace(r);
+  for(const r of races){if(!suijinGateOpen())return;await cloudUploadRace(r);}
+  if(!suijinGateOpen())return;
   const {data:rows,error}=await cloudClient.from('race_records').select('*,race_entries(*)').eq('user_id',cloudUser.id).order('race_date',{ascending:true}).order('race_no',{ascending:true});
   if(error)throw error;
+  if(!suijinGateOpen())return;
   const byKey=new Map(races.map(r=>[raceKey(r),r]));
   for(const row of rows||[]){
    const remote=cloudLegacyFromRow(row),key=raceKey(remote),local=byKey.get(key);
@@ -5502,6 +5528,7 @@ async function cloudSync(){
  }
 }
 function cloudQueueSync(){
+ if(!suijinGateOpen())return;
  if(cloudSyncQueued||!cloudUser||cloudApplyingRemote)return;
  cloudSyncQueued=true;
  setTimeout(()=>{cloudSyncQueued=false;if(cloudUser)cloudSync()},700);
@@ -5527,6 +5554,68 @@ async function legalRefreshConsent(){
  }catch(e){status.textContent='同意履歴を確認できませんでした。再度お試しください。'}
 }
 let cloudAuthResolved=false;
+/* Member suspension screen: live status from the existing self-read RLS policy.
+   No role, membership period, point or purchase changes are made here. */
+let suijinGateUid=null,suijinGateEpoch=0,suijinGatePending=null,suijinGatePollBusy=false;
+function suijinGateOpen(){return document.body.dataset.suijinGate==='open'}
+function suijinSetGate(state){
+ const body=document.body,old=body.dataset.suijinGate;
+ body.dataset.suijinGate=state;
+ const title=$('suijinSuspensionTitle'),message=$('suijinSuspensionMessage');
+ const copy=state==='suspended'?['ご利用停止中','現在、お客様のアカウントは利用停止となっております。詳細につきましては、管理者までお問い合わせください。']:state==='error'?['会員状態を確認できません','通信状況をご確認ください。安全のため、確認できるまでアプリの利用を一時的に制限しています。']:['会員状態を確認中','通信が完了するまでお待ちください。'];
+ title.textContent=copy[0];message.textContent=copy[1];
+ $('suijinSuspensionRetry').hidden=state!=='error';
+ $('suijinSuspensionLogout').hidden=!cloudUser;
+ if(old!==state){$('suijinSuspensionFeedback').textContent='';if(state!=='open')title.focus({preventScroll:true});}
+}
+async function suijinCheckSuspension(){
+ const uid=cloudUser?.id||null;
+ if(suijinGateUid!==uid){suijinGateUid=uid;++suijinGateEpoch;suijinGatePending=null;suijinSetGate('checking');}
+ if(!uid){suijinSetGate(cloudAuthResolved?'open':'error');return cloudAuthResolved;}
+ if(!cloudClient){suijinSetGate('error');return false;}
+ if(suijinGatePending)return suijinGatePending;
+ const epoch=suijinGateEpoch;
+ let timer;
+ const pending=(async()=>{
+  try{
+   const result=await Promise.race([
+    cloudClient.from('suijin_members').select('status').eq('user_id',uid).maybeSingle(),
+    new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('status timeout')),8000);})
+   ]);
+   if(epoch!==suijinGateEpoch||cloudUser?.id!==uid)return false;
+   if(result.error||!['active','suspended'].includes(result.data?.status)){suijinSetGate('error');return false;}
+   suijinSetGate(result.data.status==='active'?'open':'suspended');
+   return result.data.status==='active';
+  }catch(_){if(epoch===suijinGateEpoch&&cloudUser?.id===uid)suijinSetGate('error');return false;}
+  finally{clearTimeout(timer);}
+ })();
+ suijinGatePending=pending;
+ void pending.then(()=>{if(suijinGatePending===pending)suijinGatePending=null;});
+ return pending;
+}
+async function suijinPollSuspension(){
+ if(document.hidden||!cloudAuthResolved||!cloudUser||suijinGatePollBusy)return;
+ suijinGatePollBusy=true;
+ try{
+  const uid=cloudUser.id,wasOpen=suijinGateOpen();
+  const allowed=await suijinCheckSuspension();
+  if(allowed&&!wasOpen&&cloudUser?.id===uid){
+   if(typeof suijinRefreshAccess==='function')suijinRefreshAccess();
+   void legalRefreshConsent();refreshDashboardCards();void cloudSync();void loadOriginalExhibitionVenueStatus();
+  }
+ }finally{suijinGatePollBusy=false;}
+}
+$('suijinSuspensionRetry').onclick=()=>{if(!cloudAuthResolved||!cloudClient){location.reload();return;}void suijinPollSuspension();};
+$('suijinSuspensionLogout').onclick=async()=>{
+ const button=$('suijinSuspensionLogout');button.disabled=true;
+ try{const {error}=await cloudClient.auth.signOut();if(error)throw error;}
+ catch(_){$('suijinSuspensionFeedback').textContent='ログアウトできませんでした。通信を確認して再度お試しください。';}
+ finally{button.disabled=false;}
+};
+setInterval(()=>{void suijinPollSuspension();},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void suijinPollSuspension();});
+window.addEventListener('pageshow',()=>{void suijinPollSuspension();});
+window.addEventListener('online',()=>{void suijinPollSuspension();});
 function cloudSetAuthMode(mode){
  const choice=mode==='choice',signup=mode==='signup',login=mode==='login',legacy=mode==='legacy',reset=mode==='reset';
  $('cloudAuthChoice').classList.toggle('hidden',!choice);$('cloudAuthForm').classList.toggle('hidden',choice);
@@ -5539,7 +5628,7 @@ function cloudSetAuthMode(mode){
  for(const [id,visible] of [['cloudPasswordSignup',signup],['cloudPasswordLogin',login],['cloudLogin',legacy],['cloudPasswordReset',reset],['cloudAuthHelp',login]])$(id).classList.toggle('hidden',!visible);
 }
 for(const [id,mode] of [['cloudChooseSignup','signup'],['cloudChooseLogin','login'],['cloudChooseLegacy','legacy'],['cloudChooseReset','reset'],['cloudAuthBack','choice']])$(id).onclick=()=>cloudSetAuthMode(mode);
-function cloudRenderAuth(){
+async function cloudRenderAuth(){
  const signed=!!cloudUser?.email_confirmed_at;
  if(!signed&&cloudUser)cloudUser=null;
  suijinSyncAdminNav();
@@ -5547,10 +5636,12 @@ function cloudRenderAuth(){
  $('cloudSignedOut').classList.toggle('hidden',signed||!cloudAuthResolved);
  $('cloudSignedIn').classList.toggle('hidden',!signed);
  if(signed)$('cloudUser').textContent='ログイン中：'+(cloudUser.email||'メールアドレス確認済み');
- if(typeof suijinRefreshAccess==='function')suijinRefreshAccess();
+ const allowed=await suijinCheckSuspension();
+ if(allowed&&typeof suijinRefreshAccess==='function')suijinRefreshAccess();
+ return allowed;
 }
 async function cloudInit(){
- if(!window.supabase?.createClient){cloudStatus('クラウド機能を読み込めません。通信環境を確認してください。');return}
+ if(!window.supabase?.createClient){suijinSetGate('error');cloudStatus('クラウド機能を読み込めません。通信環境を確認してください。');return}
  const authStorageKey='sb-'+new URL(SUPABASE_URL).hostname.split('.')[0]+'-auth-token';
  // Keep the SDK's existing project-specific storage key. Never log credential values.
  const authStorage={
@@ -5574,9 +5665,9 @@ async function cloudInit(){
   // Record the event synchronously; never let a stale snapshot overwrite a newer event.
   if(event==='INITIAL_SESSION')return;
   ++authRevision;
-  setTimeout(()=>{
+  setTimeout(async()=>{
   if(event==='TOKEN_REFRESHED'&&cloudAuthResolved&&sessionNow?.user?.id&&sessionNow.user.id===cloudUser?.id)return;
-  cloudAuthResolved=true;cloudUser=sessionNow?.user||null;cloudRenderAuth();if(event==='PASSWORD_RECOVERY'&&cloudUser){$('cloudPasswordSettingsLabel').textContent='新しいパスワードを設定してください';setTimeout(()=>{$('cloudPasswordSettings').scrollIntoView({block:'center'});},0);}if(oddsReviewOwner!==cloudUser?.id){++oddsReviewRequest;oddsReviewData=null;oddsReviewOwner=null;$('oddsReviewTable').replaceChildren();$('oddsReviewStatus').textContent='ログイン後に集計できます。';if(cloudUser&&!$('shadowCompare').classList.contains('hidden'))setTimeout(loadCombinedOddsReview,0);}if(document.getElementById('specialStatsTables')){document.getElementById('specialStatsTables').replaceChildren();if(!document.getElementById('backtest').classList.contains('hidden'))loadSpecialTrainingStats();}
+  cloudAuthResolved=true;cloudUser=sessionNow?.user||null;const eventUser=cloudUser?.id||null;const allowed=await cloudRenderAuth();if((cloudUser?.id||null)!==eventUser||!allowed)return;if(event==='PASSWORD_RECOVERY'&&cloudUser){$('cloudPasswordSettingsLabel').textContent='新しいパスワードを設定してください';setTimeout(()=>{$('cloudPasswordSettings').scrollIntoView({block:'center'});},0);}if(oddsReviewOwner!==cloudUser?.id){++oddsReviewRequest;oddsReviewData=null;oddsReviewOwner=null;$('oddsReviewTable').replaceChildren();$('oddsReviewStatus').textContent='ログイン後に集計できます。';if(cloudUser&&!$('shadowCompare').classList.contains('hidden'))setTimeout(loadCombinedOddsReview,0);}if(document.getElementById('specialStatsTables')){document.getElementById('specialStatsTables').replaceChildren();if(!document.getElementById('backtest').classList.contains('hidden'))loadSpecialTrainingStats();}
   if(cloudUser)setTimeout(()=>{void legalRefreshConsent();refreshDashboardCards();cloudSync();loadOriginalExhibitionVenueStatus();if(!$('analysis').classList.contains('hidden'))loadHistoricalMotorHistory()},0);
   else {refreshDashboardCards();cloudStatus(event==='SIGNED_OUT'?'ログアウトしました。端末内の記録と自動バックアップは残っています。':'ログインが必要です。');}
   },0);
@@ -5591,12 +5682,12 @@ async function cloudInit(){
   }
  }catch(e){authResult={error:e};}
  if(initialRevision===authRevision){
- if(authResult?.error){$('cloudAuthChecking').textContent='ログイン状態を確認中です。通信が回復すると再確認します。';cloudStatus('ログイン状態の確認に失敗しました。');}
+ if(authResult?.error){suijinSetGate('error');$('cloudAuthChecking').textContent='ログイン状態を確認中です。通信が回復すると再確認します。';cloudStatus('ログイン状態の確認に失敗しました。');}
  else{
  const session=authResult?.data?.session;
- cloudAuthResolved=true;cloudUser=session?.user||null;cloudRenderAuth();
+ cloudAuthResolved=true;cloudUser=session?.user||null;const initialUser=cloudUser?.id||null;const allowed=await cloudRenderAuth();
  if(session){const url=new URL(window.location.href);const hash=new URLSearchParams(url.hash.slice(1));if(hash.has('access_token')||hash.has('refresh_token')){url.hash='';history.replaceState(history.state,'',url.pathname+url.search);}}
- if(cloudUser){refreshDashboardCards();void legalRefreshConsent();void cloudSync();void loadOriginalExhibitionVenueStatus();}
+ if(allowed&&cloudUser&&cloudUser.id===initialUser){refreshDashboardCards();void legalRefreshConsent();void cloudSync();void loadOriginalExhibitionVenueStatus();}
  }}
  let resumeBusy=false;
  async function resumeAuth(){
@@ -5609,7 +5700,7 @@ async function cloudInit(){
    if(error){cloudStatus('通信回復後にログイン状態を再確認します。');return;}
    const user=data?.session?.user||null;
    if(user?.id!==cloudUser?.id||!cloudAuthResolved){
-    cloudAuthResolved=true;cloudUser=user;cloudRenderAuth();refreshDashboardCards();
+    cloudAuthResolved=true;cloudUser=user;const allowed=await cloudRenderAuth();if(!allowed||(cloudUser?.id||null)!==(user?.id||null))return;refreshDashboardCards();
     if(user){void legalRefreshConsent();void cloudSync();void loadOriginalExhibitionVenueStatus();}
    }
   }catch(e){cloudStatus('通信回復後にログイン状態を再確認します。');}
