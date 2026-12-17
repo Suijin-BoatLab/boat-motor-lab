@@ -1,0 +1,42 @@
+do $test$
+declare a uuid; u uuid; ref text:='dev-only-rollback-test-'||gen_random_uuid(); j jsonb; j2 jsonb; e timestamptz; k uuid; d date; v integer; n integer; before_balance bigint; after_balance bigint; rejected boolean;
+begin
+ select user_id into a from public.suijin_admins order by created_at limit 1;
+ select m.user_id into u from public.suijin_members m where m.status='active' and not exists(select 1 from public.suijin_admins a where a.user_id=m.user_id) and not exists(select 1 from public.suijin_special_members s where s.user_id=m.user_id) limit 1;
+ if a is null or u is null then raise exception 'test fixture unavailable'; end if;
+ begin
+  perform set_config('request.jwt.claim.sub',a::text,true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',a,'role','authenticated')::text,true);
+  rejected:=false;begin perform private.suijin_special_main_confirm_v1(u,'銀行振込',ref);exception when others then rejected:=true;end;
+  if not rejected then raise exception 'non-special accepted';end if;
+  insert into public.suijin_special_members(user_id,granted_by) values(u,a);
+  select coalesce((select balance from public.point_accounts where user_id=u),0) into before_balance;
+  j:=public.suijin_special_main_confirm_v1(u,'銀行振込',ref);e:=(j->>'expires_at')::timestamptz;
+  if e<>now()+interval '720 hours' or not private.suijin_has_unlimited(u,'main') or private.suijin_has_unlimited(u,'target') then raise exception 'duration or main-only check failed';end if;
+  j2:=public.suijin_special_main_confirm_v1(u,'銀行振込',ref);
+  if not (j2->>'duplicate')::boolean or (j2->>'expires_at')::timestamptz<>e then raise exception 'idempotency failed';end if;
+  if not exists(select 1 from private.suijin_admin_payment_history(u) where kind='special_main' and amount=4800 and reference=ref) then raise exception 'payment history missing';end if;
+  if not exists(select 1 from private.suijin_payment_list_v1((now() at time zone 'Asia/Tokyo')::date,0,100) where kind='special_main' and reference=ref) then raise exception 'payment list missing';end if;
+  perform set_config('request.jwt.claim.sub',u::text,true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  if not (public.suijin_special_main_status_v1()->>'active')::boolean then raise exception 'member status missing';end if;
+  j2:=public.suijin_daily_purchase((now() at time zone 'Asia/Tokyo')::date,true);
+  if not (j2->>'purchased')::boolean or (j2->>'price_points')::int<>0 then raise exception 'daily zero price failed';end if;
+  select race_date,venue_code,race_no into d,v,n from public.race_prediction_trials where user_id=a and engine_version in ('standard_pre_exhibition_v1','standard_v1','standard_post_exhibition_v1') and cardinality(bet_combinations)>0 and not exists(select 1 from public.suijin_prediction_purchases p where p.user_id=u and p.race_date=race_prediction_trials.race_date and p.venue_code=race_prediction_trials.venue_code and p.race_no=race_prediction_trials.race_no) order by race_date desc limit 1;
+  if d is not null then j2:=public.suijin_open_prediction_purchase(d,v,n,true); if not (j2->>'purchased')::boolean or (j2->>'price_points')::int<>0 then raise exception 'individual zero price failed';end if;end if;
+  select balance into after_balance from public.point_accounts where user_id=u;
+  if after_balance<>before_balance then raise exception 'point balance changed';end if;
+  rejected:=false;begin perform public.suijin_special_main_confirm_v1(u,'銀行振込',ref||'x');exception when others then rejected:=true;end;if not rejected then raise exception 'non-admin grant accepted';end if;
+  perform set_config('request.jwt.claim.sub',a::text,true);perform set_config('request.jwt.claims',jsonb_build_object('sub',a,'role','authenticated')::text,true);
+  j2:=public.suijin_special_main_confirm_v1(u,'銀行振込',ref||'-renew');
+  if (j2->>'expires_at')::timestamptz<>e+interval '720 hours' then raise exception 'renewal failed';end if;
+  select id into k from private.suijin_special_main_payments_v1 where payment_ref=ref||'-renew';
+  perform public.suijin_payment_adjust_v1('special_main',k::text,'cancel','test rollback',null,null);
+  if (public.suijin_special_main_status_v1(u)->>'expires_at')::timestamptz<>e then raise exception 'cancel renewal failed';end if;
+  select id into k from private.suijin_special_main_payments_v1 where payment_ref=ref;
+  perform public.suijin_payment_adjust_v1('special_main',k::text,'cancel','test rollback',null,null);
+  if private.suijin_has_unlimited(u,'main') then raise exception 'cancel access failed';end if;
+  raise exception 'rollback test fixture' using errcode='ZX001';
+ exception when sqlstate 'ZX001' then null;
+ end;
+end $test$;
