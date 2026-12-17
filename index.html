@@ -2734,13 +2734,13 @@ async function loadSuijinTodayHighPayoutTop3(){
  const owner=cloudUser.id;
  const render=rows=>{const top=rows.map(x=>({...x,tags:new Set((x.tags||[]).map(tag=>tag==='パターン'?'穴予想':tag))}));
   if(!top.length){box.innerHTML='<p class="small muted">本日の的中結果はまだありません。結果確定後に自動表示します。</p>';return;}
-  box.innerHTML='<div class="suijin-top-hit-list">'+top.map((x,i)=>'<article class="suijin-top-hit-row"><div class="suijin-top-hit-rank">'+['🥇','🥈','🥉'][i]+'</div><div class="suijin-top-hit-info"><div class="suijin-top-hit-title"><strong>'+escapeHtml(x.venue_name)+' '+Number(x.race_no)+'R</strong><span>'+escapeHtml(x.combo.split('').join('-'))+'</span></div><div class="suijin-top-hit-tags">'+[...x.tags].map(tag=>'<span>'+tag+'</span>').join('')+'</div></div><b class="suijin-top-hit-amount">'+x.amount.toLocaleString('ja-JP')+'円</b></article>').join('')+'</div>';
+  box.innerHTML='<div class="suijin-top-hit-list">'+top.map((x,i)=>'<article class="suijin-top-hit-row"><div class="suijin-top-hit-rank">'+['🥇','🥈','🥉'][i]+'</div><div class="suijin-top-hit-info"><div class="suijin-top-hit-title"><strong>'+escapeHtml(x.venue_name)+' '+Number(x.race_no)+'R</strong><span>'+escapeHtml(x.combo.split('').join('-'))+'</span></div><div class="suijin-top-hit-tags">'+[...x.tags].map(tag=>'<span'+(tag==='穴予想'?' class="suijin-top-hit-hole"':'')+'>'+escapeHtml(tag)+'</span>').join('')+'</div></div><b class="suijin-top-hit-amount">'+x.amount.toLocaleString('ja-JP')+'円</b></article>').join('')+'</div>';
  };
- const cached=dashboardRead('top',owner,date);if(cached)render(cached);
+ const cached=dashboardRead('top-live-v2',owner,date);if(cached)render(cached);
  try{
- const rows=await dashboardFetch('top:'+owner+':'+date,async()=>{const {data,error}=await cloudClient.rpc('suijin_common_top_hits',{p_date:date});if(error)throw error;return Array.isArray(data)?data:[];});
+ const rows=await dashboardFetch('top-live-v2:'+owner+':'+date,async()=>{const {data,error}=await cloudClient.rpc('suijin_common_top_hits',{p_date:date});if(error)throw error;return Array.isArray(data)?data:[];});
  if(cloudUser?.id!==owner||localDate()!==date)return;
- dashboardWrite('top',owner,date,rows);render(rows);
+ dashboardWrite('top-live-v2',owner,date,rows);render(rows);
  }catch(e){console.warn('ランキング取得失敗',e);if(!cached&&cloudUser?.id===owner)box.textContent='本日の的中ランキングを取得できませんでした。';}
 }
 async function loadSuijinUpcomingRaces(){
@@ -9133,6 +9133,7 @@ main .highlight,main .important{
 .suijin-top-hit-title span{color:#a8c3d1;font-weight:800}
 .suijin-top-hit-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
 .suijin-top-hit-tags span{padding:3px 9px;border:1px solid #24758a;border-radius:20px;color:#59e6fa;font-size:11px;font-weight:900}
+.suijin-top-hit-tags span.suijin-top-hit-hole{border-color:#9254d6;color:#c084fc;background:rgba(146,84,214,.14)}
 .suijin-top-hit-amount{color:#35e5fa;font-size:clamp(16px,4.2vw,22px);font-weight:1000;white-space:nowrap}
 @media(max-width:420px){.suijin-top-hit-row{grid-template-columns:34px minmax(0,1fr) auto;padding:11px 8px;gap:7px}.suijin-top-hit-rank{font-size:22px}.suijin-top-hit-title{font-size:13px}.suijin-top-hit-amount{font-size:16px}}
 
