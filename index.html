@@ -2196,6 +2196,7 @@ body[data-suijin-gate]:not([data-suijin-gate="open"]) #suijinSuspensionScreen{di
         <p class="auth-choice-caption">アカウント登録・ログイン</p>
         <button class="btn auth-choice-card" type="button" id="cloudChooseSignup"><strong>新規会員登録（無料）</strong><span>新規登録特典 1,000ポイント</span><small>有効期限：付与日から30日間</small></button>
         <button class="btn auth-choice-card" type="button" id="cloudChooseLogin"><strong>登録済みの方はこちら</strong><span>ログイン</span></button>
+        <button class="btn secondary hidden" type="button" id="cloudChoosePwaOtp">メールの認証番号でログイン</button>
       </div>
       <div id="cloudAuthForm" class="hidden">
         <button class="btn secondary" type="button" id="cloudAuthBack">‹ 戻る</button>
@@ -2204,11 +2205,11 @@ body[data-suijin-gate]:not([data-suijin-gate="open"]) #suijinSuspensionScreen{di
         <div class="field" id="cloudPasswordField"><label for="cloudPassword">パスワード</label><input id="cloudPassword" type="password" autocomplete="current-password" placeholder="パスワードを入力"></div>
         <label id="cloudAuthConsent" class="small hidden" style="display:flex;align-items:flex-start;gap:9px;margin:12px 0"><input id="cloudSignupConsent" type="checkbox" style="width:auto;margin-top:3px"><span><a href="./legal.html#terms" target="_blank" rel="noopener">利用規約</a>および<a href="./legal.html#privacy" target="_blank" rel="noopener">プライバシーポリシー</a>を確認し、同意します。</span></label>
         <div class="actions"><button class="btn primary hidden" type="button" id="cloudPasswordLogin">ログイン</button><button class="btn primary hidden" type="button" id="cloudPasswordSignup">フリー会員登録</button><button class="btn primary hidden" type="button" id="cloudLogin">認証メールを送信</button><button class="btn primary hidden" type="button" id="cloudPasswordReset">再設定メールを送信</button></div>
-        <div id="cloudEmailOtp" class="hidden"><p class="small muted">メールの認証リンクが開けない場合は、メールに記載された認証番号を入力してください。</p><div class="field"><label for="cloudEmailOtpCode">認証番号</label><input id="cloudEmailOtpCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8"></div><button class="btn primary" type="button" id="cloudEmailOtpVerify">認証番号でログイン</button></div><div id="cloudAuthHelp" class="hidden"><button class="btn secondary" type="button" id="cloudChooseReset">パスワードを忘れた方</button><details><summary>メールリンクで登録済みの方</summary><p class="small muted">パスワード未設定の会員はメールでログインできます。</p><button class="btn secondary" type="button" id="cloudChooseLegacy">メールリンクでログイン</button></details></div>
+        <div id="cloudEmailOtp" class="hidden"><p class="small muted" id="cloudEmailOtpHint">メールの認証番号を入力してください。ホーム画面から起動した場合は、メール内のリンクを押さずにこのアプリへ戻ってください。</p><div class="field"><label for="cloudEmailOtpCode">認証番号</label><input id="cloudEmailOtpCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8"></div><button class="btn primary" type="button" id="cloudEmailOtpVerify">認証番号でログイン</button></div><div id="cloudAuthHelp" class="hidden"><button class="btn secondary" type="button" id="cloudChooseReset">パスワードを忘れた方</button><details><summary>メールの認証番号・リンクでログイン</summary><p class="small muted">パスワード未設定の会員はメールでログインできます。</p><button class="btn secondary" type="button" id="cloudChooseLegacy">認証番号・メールリンクでログイン</button></details></div>
       </div>
     </div>
     <div id="cloudSignedIn" class="hidden">
-      <p class="small" id="cloudUser"></p><div class="panel" id="cloudPasswordSettings"><p class="small" id="cloudPasswordSettingsLabel">パスワードの設定・変更</p><div class="field"><label for="cloudNewPassword">新しいパスワード（12文字以上）</label><input id="cloudNewPassword" type="password" autocomplete="new-password" minlength="12"></div><div class="field"><label for="cloudNewPasswordConfirm">新しいパスワード（確認）</label><input id="cloudNewPasswordConfirm" type="password" autocomplete="new-password" minlength="12"></div><button class="btn secondary" type="button" id="cloudPasswordSave">パスワードを保存</button></div><div id="legalConsentPanel" class="panel"><p class="small">規約同意履歴（開発版 v1.2）</p><label class="small"><input type="checkbox" id="legalConsentConfirm" style="width:auto"> <a href="./legal.html#terms" target="_blank" rel="noopener">利用規約</a>・<a href="./legal.html#privacy" target="_blank" rel="noopener">プライバシーポリシー</a>に同意します。</label><button class="btn secondary" id="legalConsentSave" type="button">同意を保存</button><p class="small" id="legalConsentStatus" aria-live="polite"></p></div>
+      <p class="small" id="cloudUser"></p><div class="panel" id="cloudPasswordSettings"><p class="small" id="cloudPasswordSettingsLabel">パスワードの設定・変更</p><div class="field"><label for="cloudNewPassword">新しいパスワード（12文字以上）</label><input id="cloudNewPassword" type="password" autocomplete="new-password" minlength="12"></div><div class="field"><label for="cloudNewPasswordConfirm">新しいパスワード（確認）</label><input id="cloudNewPasswordConfirm" type="password" autocomplete="new-password" minlength="12"></div><button class="btn secondary" type="button" id="cloudPasswordSave">パスワードを保存</button><p class="small" id="cloudPasswordSaveStatus" role="status"></p></div><div id="legalConsentPanel" class="panel"><p class="small">規約同意履歴（開発版 v1.2）</p><label class="small"><input type="checkbox" id="legalConsentConfirm" style="width:auto"> <a href="./legal.html#terms" target="_blank" rel="noopener">利用規約</a>・<a href="./legal.html#privacy" target="_blank" rel="noopener">プライバシーポリシー</a>に同意します。</label><button class="btn secondary" id="legalConsentSave" type="button">同意を保存</button><p class="small" id="legalConsentStatus" aria-live="polite"></p></div>
       <div class="actions"><button class="btn primary" id="cloudSync">今すぐ同期</button><button class="btn secondary" id="cloudBackfill">既存記録の不足項目を補完</button><button class="btn secondary" id="cloudLogout">ログアウト</button></div>
     </div>
     <p class="small"><a href="./legal.html#terms" target="_blank" rel="noopener">利用規約</a> ／ <a href="./legal.html#privacy" target="_blank" rel="noopener">プライバシーポリシー</a> ／ <a href="./legal.html#commerce" target="_blank" rel="noopener">特定商取引法に基づく表記</a> ／ <a href="./legal.html#contact" target="_blank" rel="noopener">お問い合わせ</a></p><p class="small muted" id="cloudStatus" aria-live="polite">クラウド未接続。端末内の記録と自動バックアップはこれまで通り維持されます。</p>
@@ -5735,20 +5736,25 @@ setInterval(()=>{void suijinPollSuspension();},30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void suijinPollSuspension();});
 window.addEventListener('pageshow',()=>{void suijinPollSuspension();});
 window.addEventListener('online',()=>{void suijinPollSuspension();});
+const cloudOtpResumeKey='suijin-dev-pwa-otp-resume-v1';
+function cloudIsStandalone(){return !!(navigator.standalone||matchMedia('(display-mode: standalone)').matches);}
 function cloudSetAuthMode(mode){
  const choice=mode==='choice',signup=mode==='signup',login=mode==='login',legacy=mode==='legacy',reset=mode==='reset';
  $('cloudAuthChoice').classList.toggle('hidden',!choice);$('cloudAuthForm').classList.toggle('hidden',choice);
- $('cloudAuthTitle').textContent=signup?'新規会員登録':login?'ログイン':legacy?'メールリンクでログイン':'パスワード再設定';
- $('cloudPassword').value='';$('cloudSignupConsent').checked=false;$('cloudEmailOtp').classList.add('hidden');$('cloudEmailOtpCode').value='';
+ $('cloudAuthTitle').textContent=signup?'新規会員登録':login?'ログイン':legacy?'認証番号・メールでログイン':'パスワード再設定';
+ $('cloudPassword').value='';$('cloudSignupConsent').checked=false;$('cloudEmailOtp').classList.toggle('hidden',!legacy);$('cloudEmailOtpCode').value='';
  $('cloudPasswordField').classList.toggle('hidden',!(signup||login));
  $('cloudPassword').autocomplete=signup?'new-password':'current-password';
  $('cloudPassword').placeholder=signup?'12文字以上':'パスワードを入力';
  $('cloudAuthConsent').classList.toggle('hidden',!(signup||legacy));
  for(const [id,visible] of [['cloudPasswordSignup',signup],['cloudPasswordLogin',login],['cloudLogin',legacy],['cloudPasswordReset',reset],['cloudAuthHelp',login]])$(id).classList.toggle('hidden',!visible);
 }
-for(const [id,mode] of [['cloudChooseSignup','signup'],['cloudChooseLogin','login'],['cloudChooseLegacy','legacy'],['cloudChooseReset','reset'],['cloudAuthBack','choice']])$(id).onclick=()=>cloudSetAuthMode(mode);
+for(const [id,mode] of [['cloudChooseSignup','signup'],['cloudChooseLogin','login'],['cloudChooseLegacy','legacy'],['cloudChoosePwaOtp','legacy'],['cloudChooseReset','reset'],['cloudAuthBack','choice']])$(id).onclick=()=>cloudSetAuthMode(mode);
 async function cloudRenderAuth(){
  const signed=!!cloudUser?.email_confirmed_at;
+ $('cloudChoosePwaOtp').classList.toggle('hidden',!cloudIsStandalone());
+ if(signed){try{localStorage.removeItem(cloudOtpResumeKey)}catch{}}
+ else if(cloudIsStandalone()){try{const p=JSON.parse(localStorage.getItem(cloudOtpResumeKey)||'null');if(p?.email&&Date.now()-p.at<15*60*1000&&$('cloudAuthForm').classList.contains('hidden')){cloudSetAuthMode('legacy');$('cloudEmail').value=p.email;cloudStatus('メールの認証番号を入力してください。メール内のリンクは押さず、この画面に戻ってください。');}}catch{}}
  if(!signed&&cloudUser)cloudUser=null;
  suijinSyncAdminNav();
  $('cloudAuthChecking').classList.toggle('hidden',cloudAuthResolved);
@@ -6013,12 +6019,12 @@ $('cloudLogin').onclick=async()=>{
  const email=$('cloudEmail').value.trim();
  if(!$('cloudSignupConsent')?.checked){cloudStatus('利用規約およびプライバシーポリシーへの同意が必要です。');return}
  if(!email||! /^\S+@\S+\.\S+$/.test(email)){cloudStatus('有効なメールアドレスを入力してください。');return}
- $('cloudLogin').disabled=true;cloudStatus('認証リンクを送信しています…');
+ $('cloudLogin').disabled=true;cloudStatus('認証メールを送信しています…');
  try{
   try{localStorage.setItem(legalPendingKey,JSON.stringify({email:email.toLowerCase(),at:Date.now()}))}catch{}
   const {error}=await cloudClient.auth.signInWithOtp({email,options:{emailRedirectTo:window.location.origin+window.location.pathname,shouldCreateUser:false}});
   if(error)throw error;
-  $('cloudEmailOtp').classList.remove('hidden');cloudStatus('登録済みの場合、認証メールが届きます。リンクまたは認証番号をご利用ください。');
+  $('cloudEmailOtp').classList.remove('hidden');if(cloudIsStandalone()){try{localStorage.setItem(cloudOtpResumeKey,JSON.stringify({email,at:Date.now()}))}catch{}}cloudStatus(cloudIsStandalone()?'メールの認証番号を確認してホーム画面のアプリへ戻ってください。リンクは押さないでください。':'登録済みの場合、認証メールが届きます。リンクまたは認証番号をご利用ください。');
  }catch(err){try{localStorage.removeItem(legalPendingKey)}catch{}cloudStatus('送信できませんでした：'+err.message)}
  finally{$('cloudLogin').disabled=false}
 };
@@ -6029,9 +6035,9 @@ $('cloudEmailOtpVerify').onclick=async()=>{const btn=$('cloudEmailOtpVerify'),to
 function cloudPasswordEmail(){const email=$('cloudEmail').value.trim();if(!/^\S+@\S+\.\S+$/.test(email))throw new Error('有効なメールアドレスを入力してください。');return email}
 function cloudPasswordReady(){if(!cloudClient)throw new Error('クラウド接続を確認してください。')}
 function cloudPasswordRedirect(){return window.location.origin+window.location.pathname}
-function cloudPasswordError(e){if(e?.code==='over_email_send_rate_limit'||e?.status===429)return '認証メールの送信制限に達しています。時間を置いて再試行してください。';if(e?.code==='email_not_confirmed')return 'メールの本人確認を済ませてください。';return '操作を完了できませんでした。入力内容・通信状態を確認してください。'}
+function cloudPasswordError(e){if(e?.code==='invalid_credentials')return 'メールアドレスまたはパスワードが一致しません。認証番号でログインするか、パスワードを再設定してください。';if(e?.code==='weak_password')return 'パスワードが安全性の条件を満たしていません。12文字以上の別のパスワードを設定してください。';if(e?.code==='same_password')return '現在と同じパスワードです。別のパスワードを設定してください。';if(e?.code==='over_email_send_rate_limit'||e?.status===429)return '認証メールの送信制限に達しています。時間を置いて再試行してください。';if(e?.code==='email_not_confirmed')return 'メールの本人確認を済ませてください。';return '操作を完了できませんでした。入力内容・通信状態を確認してください。'}
 let cloudPasswordBusy=false;
-async function cloudPasswordAction(btn,work){if(cloudPasswordBusy)return;cloudPasswordBusy=true;btn.disabled=true;try{cloudPasswordReady();await work()}catch(e){cloudStatus(cloudPasswordError(e))}finally{btn.disabled=false;cloudPasswordBusy=false}}
+async function cloudPasswordAction(btn,work){if(cloudPasswordBusy)return;cloudPasswordBusy=true;btn.disabled=true;const save=btn.id==='cloudPasswordSave';if(save)$('cloudPasswordSaveStatus').textContent='保存中…';try{cloudPasswordReady();await work()}catch(e){const message=cloudPasswordError(e);cloudStatus(message);if(save)$('cloudPasswordSaveStatus').textContent=message;}finally{btn.disabled=false;cloudPasswordBusy=false}}
 $('cloudPasswordLogin').onclick=()=>cloudPasswordAction($('cloudPasswordLogin'),async()=>{
  const email=cloudPasswordEmail(),password=$('cloudPassword').value;
  if(!password){cloudStatus('パスワードを入力してください。');return}
@@ -6055,12 +6061,12 @@ $('cloudPasswordReset').onclick=()=>cloudPasswordAction($('cloudPasswordReset'),
 });
 $('cloudPasswordSave').onclick=()=>cloudPasswordAction($('cloudPasswordSave'),async()=>{
  const password=$('cloudNewPassword').value;
- if(password.length<12||password!==$('cloudNewPasswordConfirm').value){cloudStatus('12文字以上の同じパスワードを2回入力してください。');return}
+ if(password.length<12||password!==$('cloudNewPasswordConfirm').value){const msg='12文字以上の同じパスワードを2回入力してください。';cloudStatus(msg);$('cloudPasswordSaveStatus').textContent=msg;return}
  const {data:current,error:currentError}=await cloudClient.auth.getUser();if(currentError)throw currentError;
- if(!current?.user?.email_confirmed_at||current.user.id!==cloudUser?.id){cloudStatus('本人確認済みのログインが必要です。');return}
+ if(!current?.user?.email_confirmed_at||current.user.id!==cloudUser?.id){const msg='本人確認済みのログインが必要です。';cloudStatus(msg);$('cloudPasswordSaveStatus').textContent=msg;return}
  const {data,error}=await cloudClient.auth.updateUser({password});if(error)throw error;
  if(data?.user?.id!==current.user.id)throw new Error('Account mismatch');
- $('cloudNewPassword').value='';$('cloudNewPasswordConfirm').value='';$('cloudPasswordSettingsLabel').textContent='パスワードの設定・変更';cloudStatus('パスワードを保存しました。次回はメール送信なしでログインできます。');
+ $('cloudNewPassword').value='';$('cloudNewPasswordConfirm').value='';$('cloudPasswordSettingsLabel').textContent='パスワードの設定・変更';$('cloudPasswordSaveStatus').textContent='パスワードを保存しました。';cloudStatus('パスワードを保存しました。次回はメール送信なしでログインできます。');
 });
 
 
