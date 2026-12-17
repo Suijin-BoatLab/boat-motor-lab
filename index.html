@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#090d14">
+<link rel="manifest" href="./shobushi-push.webmanifest">
 <meta name="description" content="BOAT MOTOR LAB｜ボートレースの開催情報、レース記録、選手・モーター履歴、F管理をまとめる分析ツール。">
 <title>【開発用】BOAT MOTOR LAB｜レース別機力分析</title>
 <style>
@@ -1672,7 +1673,7 @@ body[data-suijin-gate]:not([data-suijin-gate="open"]) #suijinSuspensionScreen{di
 <div id="suijin-dev-environment-label" style="position:fixed;top:env(safe-area-inset-top,0px);right:8px;z-index:99999;background:#ffcf66;color:#151515;font:700 11px system-ui;padding:3px 8px;border-radius:5px;pointer-events:none">開発用 DEV</div>
 <header><div class="brand">BOAT <span>MOTOR</span> LAB</div><div class="sub">MOTOR PERFORMANCE & RACE HISTORY</div><nav><button class="active" data-tab="home">🚩<br>開催一覧</button><button type="button" data-tab="shobushiRoom">⚔️<br>勝負師の部屋</button><button data-tab="prediction" class="hidden">🎯<br>予想</button><button data-tab="mainPrediction" class="hidden">🎯<br>本線予想</button><button data-tab="todayTest">🧪<br>穴検証</button><button data-tab="revivalTest" class="hidden" style="border:1px solid #a855f7;color:#d8b4fe">◇<br>復活検証</button><button data-tab="shadowCompare">📈<br>方式別検証</button><button data-tab="privatePredictionReview" class="hidden" style="border:1px solid #a855f7;color:#d8b4fe">◇<br>裏予想検証</button><button data-tab="memberOnly">🔒<br>メンバー専用</button><button data-tab="entry">✍️<br>データ入力</button><button data-tab="history">🗂️<br>記録一覧</button><button data-tab="fHistory">🚩<br>F情報</button><button data-tab="backtest">🎯<br>検証</button><button data-tab="suijinAdmin" id="suijinAdminNav" class="hidden">👥<br>会員管理</button><button data-tab="backup">☁️<br>保存・設定</button></nav></header>
 <main>
-<section id="shobushiRoom" class="hidden"><div class="panel" style="border-color:#9254d6"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><h2 style="margin:0;color:#d8b4fe">勝負師の部屋</h2><button type="button" class="btn secondary" id="shobushiRoomRefresh">更新</button></div><p class="small muted">締切5分以内｜本線 事前・展示後｜個別オッズ80倍以上</p><p id="shobushiRoomStatus" class="small muted" role="status">準備中</p><div id="shobushiRoomRows"></div></div><div class="panel" id="shobushiFixedActivePanel" hidden><h3 style="margin:0 0 8px;color:#d8b4fe;font-size:14px">仮想購入固定済み</h3><p class="small muted">集計対象は初回固定時の買い目・オッズ。上の最新オッズとは別集計です。</p><div id="shobushiFixedActive"></div></div><button class="btn secondary" type="button" onclick="showTab('home')">← ダッシュボードへ戻る</button>
+<section id="shobushiRoom" class="hidden"><div class="panel" style="border-color:#9254d6"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><h2 style="margin:0;color:#d8b4fe">勝負師の部屋</h2><button type="button" class="btn secondary" id="shobushiRoomRefresh">更新</button></div><p class="small muted">締切5分以内｜本線 事前・展示後｜個別オッズ80倍以上</p><div style="border:1px solid #7650a3;padding:10px;border-radius:10px;margin:8px 0"><strong style="color:#d8b4fe">🔔 200倍以上の通知（開発用）</strong><p id="shobushiPushStatus" class="small muted" role="status">準備中</p><div style="display:flex;flex-wrap:wrap;gap:6px"><button type="button" id="shobushiPushOn" class="btn" disabled>通知ON</button><button type="button" id="shobushiPushOff" class="btn secondary" disabled>OFF</button><button type="button" id="shobushiPushTest" class="btn secondary" disabled>テスト通知</button></div></div><p id="shobushiRoomStatus" class="small muted" role="status">準備中</p><div id="shobushiRoomRows"></div></div><div class="panel" id="shobushiFixedActivePanel" hidden><h3 style="margin:0 0 8px;color:#d8b4fe;font-size:14px">仮想購入固定済み</h3><p class="small muted">集計対象は初回固定時の買い目・オッズ。上の最新オッズとは別集計です。</p><div id="shobushiFixedActive"></div></div><button class="btn secondary" type="button" onclick="showTab('home')">← ダッシュボードへ戻る</button>
 <div id="shobushiRoomScore"><div class="shobushi-score-head"><strong>勝負師の部屋｜仮想購入</strong><div class="shobushi-score-switch"><button type="button" id="shobushiScoreToday" class="btn" aria-pressed="true">本日</button><button type="button" id="shobushiScoreTotal" class="btn" aria-pressed="false">通算</button></div></div><div id="shobushiScoreMetrics" class="shobushi-score-grid" aria-label="累計成績"></div><div id="shobushiScoreNote" class="small muted">集計を取得中…</div></div>
 </section>
 <section id="home" class="home-page">
@@ -4140,10 +4141,67 @@ let privateReviewRequest=0;
 async function loadPrivateReview(){if(!cloudUser||cloudUser.id!==suijinTestOwner||suijinEffectiveTestMode()!=='admin')return;void loadPrivateReviewConfig();void loadPrivateReviewDetails();void loadPrivateReviewOdds();void loadPrivateReviewCoverage();const id=++privateReviewRequest;const el=k=>document.getElementById(k);const status=el('privateReviewStatus');status.textContent='集計中…';try{const {data,error}=await cloudClient.rpc('suijin_private_review_summary',{p_from:el('privateReviewFrom').value,p_to:el('privateReviewTo').value,p_venue:el('privateReviewVenue').selectedIndex,p_stage:el('privateReviewStage').selectedIndex?'post':'initial'});if(id!==privateReviewRequest||!cloudUser||cloudUser.id!==suijinTestOwner||suijinEffectiveTestMode()!=='admin')return;if(error)throw error;const keys=['current','A','B','C','D','E','fusion','independent','venue_optimized'];const names=['現行','A型','B型','C型','D型','E型','融合型','履歴独立型','場別最適化型'];const rows=Array.isArray(data)?data:[];const pct=v=>v==null?'―':Number(v).toFixed(2)+'%';el('privateReviewRows').replaceChildren(...keys.map((k,i)=>{const x=rows.find(r=>r.variant===k);const tr=document.createElement('tr');for(const v of [names[i],x?String(x.settled)+'/'+String(x.generated):'―',pct(x?.hit_rate),pct(x?.roi)]){const td=document.createElement('td');td.textContent=v;tr.append(td);}return tr;}));const top=el('privateReviewTop'),table=document.createElement('table');const addTop=(vals,head=false)=>{const tr=document.createElement('tr');for(const v of vals){const td=document.createElement(head?'th':'td');td.textContent=v;tr.append(td);}table.append(tr);};addTop(['方式','通常','最高配当除外'],true);keys.forEach((k,i)=>{const x=rows.find(r=>r.variant===k);addTop([names[i],pct(x?.roi),pct(x?.roi_without_top_payout)]);});top.replaceChildren(table);const note=document.createElement('p');note.textContent='最高払戻1件を除外。購入額は維持。';top.append(note);el('privateReviewCounts').textContent=rows.length?'確定／生成：'+keys.map((k,i)=>{const x=rows.find(r=>r.variant===k);return names[i]+' '+(x?x.settled+'/'+x.generated:'―');}).join(' ／ '):'生成データなし';status.textContent=el('privateReviewTo').value==='2026-12-12'?'12/12事後検証（8方式・場別最適化型は元データ未取得のため対象外）。正式成績には含めません。':(rows.length?'対象Rは確定／生成。1点100円の仮想集計。':'正式検証データはまだありません。')+(el('privateReviewFrom').value==='2026-12-12'?'（12/12事後検証は除外）':'');}catch(e){if(id===privateReviewRequest)status.textContent='集計取得失敗：'+String(e.message||e);}}
 document.addEventListener('change',e=>{if(['privateReviewFrom','privateReviewTo','privateReviewVenue','privateReviewStage'].includes(e.target.id))loadPrivateReview();});document.addEventListener('click',e=>{if(e.target.id==='privateReviewReload')loadPrivateReview();});
 function suijinAdminNavAllowed(){return !!cloudUser&&cloudUser.id===suijinTestOwner&&suijinEffectiveTestMode()==='admin';}
-function suijinSyncAdminNav(){const allowed=suijinAdminNavAllowed();if(!allowed){stopShobushiRoom();clearDev45Shadow();if($('targetSaleStatus'))$('targetSaleStatus').textContent='準備中';}else if($('targetSale')&&!$('targetSale').classList.contains('hidden')){ $('targetSaleStatus').textContent='開発用・検証表示';void renderDev45Shadow();}document.documentElement.classList.toggle('suijin-admin-nav-allowed',allowed);const b=document.querySelector('header nav button[data-tab="backup"]');if(b)b.innerHTML=allowed?'☁️<br>保存・設定':'👤<br>アカウント';const current=document.querySelector('main section:not(.hidden)');if(!allowed&&current&&['prediction','mainPrediction','todayTest','revivalTest','shadowCompare','privatePredictionReview','memberOnly','entry','history','fHistory','suijinAdmin','racePredictionWorkspace','shobushiRoom'].includes(current.id))showTabUnchecked('home');}
+function suijinSyncAdminNav(){const allowed=suijinAdminNavAllowed();if(!allowed){stopShobushiRoom();clearDev45Shadow();if($('targetSaleStatus'))$('targetSaleStatus').textContent='準備中';}else if($('targetSale')&&!$('targetSale').classList.contains('hidden')){ $('targetSaleStatus').textContent='開発用・検証表示';void renderDev45Shadow();}document.documentElement.classList.toggle('suijin-admin-nav-allowed',allowed);if(allowed)shobushiPushOpen();const b=document.querySelector('header nav button[data-tab="backup"]');if(b)b.innerHTML=allowed?'☁️<br>保存・設定':'👤<br>アカウント';const current=document.querySelector('main section:not(.hidden)');if(!allowed&&current&&['prediction','mainPrediction','todayTest','revivalTest','shadowCompare','privatePredictionReview','memberOnly','entry','history','fHistory','suijinAdmin','racePredictionWorkspace','shobushiRoom'].includes(current.id))showTabUnchecked('home');}
 function showTabUnchecked(tab){if(!suijinAdminNavAllowed()&&['prediction','mainPrediction','todayTest','revivalTest','shadowCompare','privatePredictionReview','memberOnly','entry','history','fHistory','suijinAdmin','racePredictionWorkspace','shobushiRoom'].includes(tab))tab='home';if(tab==='fHistory'&&(!cloudUser||cloudUser.id!==suijinTestOwner||suijinEffectiveTestMode()!=='admin'))tab='dailyFInfo';if(tab==='privatePredictionReview'&&(!cloudUser||cloudUser.id!==suijinTestOwner||suijinEffectiveTestMode()!=='admin'))tab='home';if(tab==='privatePredictionReview')void loadPrivateReview();if(tab==='targets')tab='prediction';if(['prediction','mainPrediction'].includes(tab)&&(!cloudUser||cloudUser.id!==suijinTestOwner||suijinEffectiveTestMode()!=='admin'))tab='home';document.querySelectorAll('main section').forEach(s=>s.classList.toggle('hidden',s.id!==tab));if(tab==='shobushiRoom')startShobushiRoom();else stopShobushiRoom();const navTab=(tab==='racecards'||tab==='analysis'||tab==='fHistory'||tab==='dailyFInfo'||tab==='dailyPredictionResults'?'home':tab==='racePredictionWorkspace'?'prediction':tab);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===navTab));const nav=document.querySelector('header nav'),activeNav=nav?.querySelector('button[data-tab="'+navTab+'"]');if(nav&&activeNav){const targetLeft=Math.max(0,activeNav.offsetLeft-(nav.clientWidth-activeNav.offsetWidth)/2);nav.scrollTo({left:targetLeft,behavior:'smooth'});}if(tab==='history'){renderHistory();loadAutoPredictionHistory();}if(tab==='fHistory'){renderFHistory();renderAllRacerFInfo();}if(tab==='dailyFInfo')renderDailyFInfo();if(tab==='dailyPredictionResults')renderDailyPredictionResults();if(tab==='shobugake')renderShobugake();if(tab==='backtest'){loadSpecialTrainingStats();loadBacktestRuns();if(typeof renderTargetRaces==='function')renderTargetRaces();}if(tab==='shadowCompare'){loadCombinedOddsReview();loadShadowComparison();const dailyDate=$('dailyVenueRecoveryDate');if(dailyDate&&!dailyDate.value)dailyDate.value=localDate();loadDailyVenueRecovery();}if(tab==='todayTest'){loadRacePatternTrials();}if(tab==='mainPrediction'){loadMainPredictionCumulative();loadAutoPredictionQueue();loadMainPredictionRaceCards();}if(tab==='backup')loadRacerMaster();if(tab==='prediction'){renderTargetRaces();if($('methodTrialDate')&&!$('methodTrialDate').value)$('methodTrialDate').value=$('homeDate')?.value||localDate();loadPredictionMethodTrials();}if(tab==='analysis'){renderAnalysis();loadHistoricalMotorHistory();}if(tab==='backup'){$('backupCount').textContent=races.length+'レース';updateBackupStatus();const notice=$('storageRecoveryNotice');if(notice)notice.classList.toggle('hidden',!startupStorageIssue);}saveAppViewState({tab,venue:homeVenue,race:homeRace,date:$('homeDate')?.value||localDate()});window.scrollTo(0,0)}
 
 // Admin-only, no persistent cache and no external odds collection.
+
+var shobushiPushRegistration,shobushiPushKey;
+function shobushiPushText(t){$('shobushiPushStatus').textContent=t;}
+function shobushiPushButtons(on,ready){$('shobushiPushOn').disabled=on||!ready;$('shobushiPushOff').disabled=!on;$('shobushiPushTest').disabled=!on;}
+async function shobushiPushRpc(action,sub){
+ if(!suijinAdminNavAllowed())throw Error('管理者のみ利用できます');
+ const j=sub?.toJSON(),keys=j?.keys||{};
+ const {data,error}=await cloudClient.rpc('suijin_push_dev_admin_v1',{p_action:action,p_endpoint:j?.endpoint||null,p_p256dh:keys.p256dh?.replace(/=+$/,'')||null,p_auth:keys.auth?.replace(/=+$/,'')||null});
+ if(error)throw error;return data;
+}
+async function shobushiPushSetup(){
+ if(!suijinAdminNavAllowed()||!shobushiRoomActive())return;
+ shobushiPushButtons(false,false);
+ const apple=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ if(!apple||!(navigator.standalone||matchMedia('(display-mode: standalone)').matches)){shobushiPushText('iPhone/iPadのSafariで開き、ホーム画面に追加して起動してください。');return;}
+ if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){shobushiPushText('この端末は通知に対応していません。');return;}
+ try{
+  if(Notification.permission==='denied'){shobushiPushText('通知が拒否されています。iPhoneの設定から許可してください。');return;}
+  await navigator.serviceWorker.register('./shobushi-push-sw.js',{scope:'./'});
+  shobushiPushRegistration=await navigator.serviceWorker.ready;
+  const key=await shobushiPushRpc('key');shobushiPushKey=key.public_key;
+  const sub=await shobushiPushRegistration.pushManager.getSubscription();
+  const current=sub?await shobushiPushRpc('status',sub):null;
+  const on=!!current?.enabled&&Notification.permission==='granted';
+  shobushiPushButtons(on,!!shobushiPushKey);
+  shobushiPushText(on?'通知ON｜締切5分以内・200倍以上':shobushiPushKey?'通知OFF｜必要な場合だけ有効にしてください。':'通知準備中。再度タブを開いてください。');
+ }catch(e){shobushiPushText('通知設定を取得できません。再度タブを開いてください。');}
+}
+function shobushiPushBytes(s){const b=atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4));return Uint8Array.from(b,c=>c.charCodeAt(0));}
+$('shobushiPushOn').onclick=async()=>{
+ if(!shobushiRoomActive()||!shobushiPushKey||!shobushiPushRegistration)return;
+ shobushiPushButtons(false,false);
+ try{
+  if(await Notification.requestPermission()!=='granted')throw Error('通知が許可されませんでした');
+  let sub=await shobushiPushRegistration.pushManager.getSubscription();
+  if(!sub)sub=await shobushiPushRegistration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:shobushiPushBytes(shobushiPushKey)});
+  await shobushiPushRpc('enable',sub);
+  shobushiPushButtons(true,true);shobushiPushText('通知ON｜締切5分以内・200倍以上');
+ }catch(e){shobushiPushText('ONにできませんでした。通知許可を確認し、再度お試しください。');shobushiPushButtons(false,true);}
+};
+$('shobushiPushOff').onclick=async()=>{
+ if(!shobushiRoomActive()||!shobushiPushRegistration)return;
+ try{const sub=await shobushiPushRegistration.pushManager.getSubscription();if(sub){await shobushiPushRpc('disable',sub);await sub.unsubscribe();}shobushiPushButtons(false,true);shobushiPushText('通知OFF');}
+ catch(e){shobushiPushText('OFF処理に失敗しました。もう一度お試しください。');}
+};
+$('shobushiPushTest').onclick=async()=>{
+ if(!shobushiRoomActive()||!shobushiPushRegistration)return;
+ try{const sub=await shobushiPushRegistration.pushManager.getSubscription();if(!sub)throw Error();await shobushiPushRpc('test',sub);shobushiPushText('テスト通知を予約しました。約20秒後から受信を確認してください。');}
+ catch(e){shobushiPushText('送信予約できませんでした。1分後に再試行してください。');}
+};
+function shobushiPushOpen(){
+ if(!suijinAdminNavAllowed())return;
+ const u=new URL(location.href);if(u.searchParams.get('room')!=='shobushi')return;
+ u.searchParams.delete('room');history.replaceState(history.state,'',u.href);
+ setTimeout(()=>{if(suijinAdminNavAllowed())showTab('shobushiRoom');},300);
+}
+
 var shobushiRoomState;
 function shobushiState(){return shobushiRoomState||(shobushiRoomState={generation:0,timer:null,tick:null,busy:false,data:null,base:0,scope:'today'});}
 function shobushiRoomActive(){return suijinAdminNavAllowed()&&!!cloudClient&&!document.hidden&&!$('shobushiRoom')?.classList.contains('hidden');}
@@ -4189,7 +4247,7 @@ async function loadShobushiRoom(){
  }catch(e){if(valid()){s.data=null;renderShobushiScore();$('shobushiRoomRows')?.replaceChildren();$('shobushiFixedActive')?.replaceChildren();$('shobushiFixedActivePanel').hidden=true;status.textContent='取得できません。次回更新を待つか、更新ボタンを押してください。';console.warn('勝負師の部屋取得失敗',e);}}
  finally{if(generation===s.generation)s.busy=false;}
 }
-function startShobushiRoom(){stopShobushiRoom();if(!shobushiRoomActive())return;const s=shobushiState();void loadShobushiRoom();s.timer=setInterval(()=>{if(shobushiRoomActive())void loadShobushiRoom();else stopShobushiRoom();},20000);s.tick=setInterval(()=>{if(shobushiRoomActive()){renderShobushiRoom();renderShobushiFixedActive();}else stopShobushiRoom();},1000);}
+function startShobushiRoom(){stopShobushiRoom();if(!shobushiRoomActive())return;void shobushiPushSetup();const s=shobushiState();void loadShobushiRoom();s.timer=setInterval(()=>{if(shobushiRoomActive())void loadShobushiRoom();else stopShobushiRoom();},20000);s.tick=setInterval(()=>{if(shobushiRoomActive()){renderShobushiRoom();renderShobushiFixedActive();}else stopShobushiRoom();},1000);}
 $('shobushiRoomRefresh').onclick=()=>void loadShobushiRoom();
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopShobushiRoom();else if(shobushiRoomActive())startShobushiRoom();});
 
