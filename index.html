@@ -4262,12 +4262,14 @@ async function shobushiPushSetup(){
  const owner=cloudUser.id;
  shobushiPushButtons(false,false);
  const apple=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
- if(!apple||!(navigator.standalone||matchMedia('(display-mode: standalone)').matches)){shobushiPushBadge('unavailable');shobushiPushText('iPhone/iPadのSafariで開き、ホーム画面に追加して起動してください。');return;}
+ const android=/Android/i.test(navigator.userAgent)&&/Chrome\//i.test(navigator.userAgent)&&!(/; wv\)/i.test(navigator.userAgent));
+ if(!apple&&!android){shobushiPushBadge('unavailable');shobushiPushText('iPhone/iPadはSafari、AndroidはChromeで開いてください。');return;}
+ if(apple&&!(navigator.standalone||matchMedia('(display-mode: standalone)').matches)){shobushiPushBadge('unavailable');shobushiPushText('iPhone/iPadのSafariで開き、ホーム画面に追加して起動してください。');return;}
  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){shobushiPushBadge('unavailable');shobushiPushText('この端末は通知に対応していません。');return;}
  try{
-  if(Notification.permission==='denied'){shobushiPushBadge('off');shobushiPushText('通知が拒否されています。iPhoneの設定から許可してください。');return;}
-  await navigator.serviceWorker.register('./shobushi-push-sw.js',{scope:'./'});
-  const registration=await navigator.serviceWorker.ready;if(cloudUser?.id!==owner||!shobushiRoomActive())return;
+  if(Notification.permission==='denied'){shobushiPushBadge('off');shobushiPushText(android?'通知が拒否されています。Androidのアプリ通知とChromeのサイト通知設定から許可してください。':'通知が拒否されています。iPhoneの設定から許可してください。');return;}
+  const ownRegistration=await navigator.serviceWorker.register('./shobushi-push-sw.js',{scope:'./'});
+  const registration=ownRegistration.active?ownRegistration:await navigator.serviceWorker.ready;if(registration.scope!==ownRegistration.scope)throw Error('notification scope mismatch');if(cloudUser?.id!==owner||!shobushiRoomActive())return;
   const key=await shobushiPushRpc('key',null,owner);shobushiPushRegistration=registration;shobushiPushKey=key.public_key;
   const sub=await shobushiPushRegistration.pushManager.getSubscription();
   const current=sub?await shobushiPushRpc('status',sub,owner):null;
