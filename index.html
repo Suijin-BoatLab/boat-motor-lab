@@ -1641,6 +1641,7 @@ header nav button[data-tab]:not([data-tab="home"]).active{background:#32164c!imp
 @media(max-width:360px){#shobushiRoomRows .shobushi-compact-race{padding:8px}.shobushi-bet-line{grid-template-columns:minmax(54px,1fr) minmax(74px,1.2fr) minmax(75px,1fr);gap:3px;min-height:32px}.shobushi-bet-line .combo,.shobushi-bet-line .odds{font-size:15px}.shobushi-bet-line .stage{font-size:10px}}
 </style>
 <style id="shobushi-score-style">#shobushiRoom{padding-bottom:235px}#shobushiRoomScore{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,1100px);z-index:4;border:1px solid #9254d6;border-radius:14px 14px 0 0;background:#141020;box-shadow:0 -4px 20px #070610ad;padding:9px 12px calc(9px + env(safe-area-inset-bottom,0px))}.shobushi-score-head{display:flex;justify-content:space-between;align-items:center;gap:6px;color:#d8b4fe}.shobushi-score-head>strong{font-size:13px}.shobushi-score-switch{display:flex;gap:4px}.shobushi-score-switch .btn{padding:4px 10px;font-size:12px}.shobushi-score-switch .btn[aria-pressed="true"]{background:#49236d;border-color:#c084fc}.shobushi-score-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:7px 0}.shobushi-score-cell{padding:5px 3px;text-align:center;background:#21182f;border:1px solid #413357;border-radius:7px;min-width:0}.shobushi-score-cell span{font-size:10px;display:block;color:#b2a9c6}.shobushi-score-cell b{font-size:clamp(14px,4vw,18px);display:block;overflow-wrap:anywhere;line-height:1.3}.shobushi-score-profit{display:flex;gap:8px;justify-content:space-between;align-items:center;font-size:12px}.shobushi-score-profit b{font-size:15px}#shobushiScoreNote{font-size:10px;line-height:1.35}@media(max-width:360px){#shobushiRoomScore{padding-inline:6px}.shobushi-score-head>strong{font-size:11px}.shobushi-score-cell b{font-size:13px}#shobushiRoom{padding-bottom:250px}}</style>
+<style id="shobushi-member-view">html:not(.suijin-admin-nav-allowed) #shobushiRoomScore,html:not(.suijin-admin-nav-allowed) #shobushiFixedActivePanel{display:none!important}html:not(.suijin-admin-nav-allowed) #shobushiRoom{padding-bottom:0!important}</style>
 <style id="suijin-admin-nav-gate">html:not(.suijin-shobushi-allowed) #shobushiRoom,html:not(.suijin-shobushi-allowed) header nav button[data-tab="shobushiRoom"]{display:none!important}html:not(.suijin-admin-nav-allowed) #dev45ShadowPanel{display:none!important}html:not(.suijin-admin-nav-allowed) header nav button:not([data-tab="home"]):not([data-tab="backup"]):not([data-tab="shobushiRoom"]){display:none!important}html:not(.suijin-admin-nav-allowed) header nav button[data-tab="backup"]{border-color:#16839a!important;color:#b9edf5!important;box-shadow:none!important;background:#081b28!important}</style>
 <style id="suijin-racer-master-detail-responsive">
 /* Keep nested detail cards inside the viewport; scroll only wide data tables. */
@@ -4314,6 +4315,7 @@ function shobushiState(){return shobushiRoomState||(shobushiRoomState={generatio
 function shobushiRoomActive(){return suijinShobushiAllowed()&&!!cloudClient&&!document.hidden&&!$('shobushiRoom')?.classList.contains('hidden');}
 function stopShobushiRoom(){const s=shobushiState();s.generation++;clearInterval(s.timer);clearInterval(s.tick);s.timer=s.tick=null;s.busy=false;s.data=null;$('shobushiRoomRows')?.replaceChildren();$('shobushiScoreMetrics')?.replaceChildren();$('shobushiFixedActive')?.replaceChildren();if($('shobushiFixedActivePanel'))$('shobushiFixedActivePanel').hidden=true;if($('shobushiScoreNote'))$('shobushiScoreNote').textContent='集計を取得中…';if($('shobushiScoreCompact'))$('shobushiScoreCompact').textContent='集計を取得中…';const status=$('shobushiRoomStatus');if(status)status.textContent='準備中';}
 function renderShobushiScore(){
+ if(!suijinAdminNavAllowed())return;
  const s=shobushiState(),data=s.data?.summary?.[s.scope],box=$('shobushiScoreMetrics'),note=$('shobushiScoreNote');
  if(!box||!note)return;
  $('shobushiScoreToday').setAttribute('aria-pressed',String(s.scope==='today'));$('shobushiScoreTotal').setAttribute('aria-pressed',String(s.scope==='total'));
@@ -4325,6 +4327,7 @@ function renderShobushiScore(){
  note.innerHTML='<div class="shobushi-score-profit"><span>確定 '+number(data.settled_races)+'R ／ 結果待ち '+number(data.pending_races)+'R・'+number(data.pending_points)+'点</span><b style="color:'+(Number(data.profit)>=0?'#43d19e':'#ff7373')+'">収支 '+(data.settled_races?signed(data.profit):'—')+'</b></div>回収率・収支は結果確定分のみ｜1点100円｜初回固定時のオッズ';
 }
 function renderShobushiFixedActive(){
+ if(!suijinAdminNavAllowed())return;
  const s=shobushiState(),panel=$('shobushiFixedActivePanel'),box=$('shobushiFixedActive');if(!panel||!box||!s.data||!shobushiRoomActive())return;
  const now=Date.parse(s.data.server_at)+Math.max(0,performance.now()-s.base),esc=v=>escapeHtml(String(v??''));
  const rows=(s.data.fixed_active||[]).filter(r=>Date.parse(r.deadline_at)>now);
@@ -4332,11 +4335,12 @@ function renderShobushiFixedActive(){
  box.innerHTML=rows.map(r=>'<div style="border-top:1px solid #413357;padding:7px 0"><strong>'+esc(r.venue_name)+' '+Number(r.race_no)+'R ／ '+Number(r.points)+'点</strong><span class="small muted">　固定 '+esc(shobushiClock(r.fixed_at))+'</span><div style="font-size:12px;color:#d8b4fe;display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">'+(r.bets||[]).map(b=>'<span style="background:#21182f;border-radius:6px;padding:4px 6px">'+esc(String(b.combo).split('').join('-'))+'　'+Number(b.odds).toFixed(1)+'倍</span>').join('')+'</div></div>').join('');
 }
 $('shobushiScoreToggle').onclick=()=>{
+ if(!suijinAdminNavAllowed())return;
  const score=$('shobushiRoomScore'),room=$('shobushiRoom'),btn=$('shobushiScoreToggle'),collapsed=score.classList.toggle('shobushi-score-collapsed');
  room.classList.toggle('shobushi-score-collapsed',collapsed);btn.textContent=collapsed?'集計を表示':'折りたたむ';btn.setAttribute('aria-expanded',String(!collapsed));
 };
-$('shobushiScoreToday').onclick=()=>{shobushiState().scope='today';renderShobushiScore();};
-$('shobushiScoreTotal').onclick=()=>{shobushiState().scope='total';renderShobushiScore();};
+$('shobushiScoreToday').onclick=()=>{if(!suijinAdminNavAllowed())return;shobushiState().scope='today';renderShobushiScore();};
+$('shobushiScoreTotal').onclick=()=>{if(!suijinAdminNavAllowed())return;shobushiState().scope='total';renderShobushiScore();};
 function shobushiClock(t){return new Date(t).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit',second:'2-digit'});}
 function renderShobushiRoom(){
  const s=shobushiState(),box=$('shobushiRoomRows');if(!box||!shobushiRoomActive()||!s.data)return;
