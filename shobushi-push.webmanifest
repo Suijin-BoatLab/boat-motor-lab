@@ -1,0 +1,10 @@
+{
+  "id": "./",
+  "name": "SUIJIN WORKS",
+  "short_name": "SUIJIN WORKS",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#090d14",
+  "theme_color": "#090d14"
+}
