@@ -1,0 +1,3 @@
+create function public.suijin_shobushi_prod_admin_check_v1() returns boolean language sql stable security invoker set search_path='' as $$ select auth.uid() is not null and private.is_suijin_admin() $$;
+revoke all on function public.suijin_shobushi_prod_admin_check_v1() from public,anon,authenticated,service_role;
+grant execute on function public.suijin_shobushi_prod_admin_check_v1() to authenticated;
