@@ -34,6 +34,21 @@ jobs:
           ref: development
           path: site/development
 
+      - name: Stamp development app release
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, re, subprocess
+          root = pathlib.Path("site/development")
+          revision = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
+          html = root / "index.html"
+          text = html.read_text(encoding="utf-8")
+          text, count = re.subn(r'(<meta name="suijin-app-release" content=")[^"]+(">)', lambda m: m[1] + revision + m[2], text)
+          if count != 1:
+              raise SystemExit("Expected one development release marker")
+          html.write_text(text, encoding="utf-8")
+          (root / "app-version.json").write_text(json.dumps({"environment": "development", "revision": revision}) + "\n", encoding="utf-8")
+          PY
+
       - name: Configure Pages
         uses: actions/configure-pages@v5
 
