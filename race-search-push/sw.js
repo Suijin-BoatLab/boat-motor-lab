@@ -1,0 +1,5 @@
+const target=new URL('../?room=raceSearch',self.registration.scope).href;
+self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));
+self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
+self.addEventListener('push',e=>{e.waitUntil((async()=>{let d;try{d=e.data.json()}catch{d={}}const expired=Date.parse(d.expires_at)<=Date.now();await self.registration.showNotification(expired?'SUIJIN WORKS｜通知期限切れ':(d.title||'SUIJIN WORKS｜レース検索'),{body:expired?'対象レースの締切が過ぎています。':(d.body||'レース検索を確認してください。'),tag:String(d.tag||'race-search-prod'),data:{url:target}});})());});
+self.addEventListener('notificationclick',e=>{e.notification.close();e.waitUntil((async()=>{const base=new URL('../',self.registration.scope).href;const all=await self.clients.matchAll({type:'window',includeUncontrolled:true});for(const c of all){if(new URL(c.url).origin===new URL(base).origin&&[new URL(base).pathname,new URL('index.html',base).pathname].includes(new URL(c.url).pathname)){await c.navigate(target);return c.focus();}}return self.clients.openWindow(target);})());});
