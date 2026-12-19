@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#090d14">
+<meta name="suijin-app-release" content="20261219-pwa-production-v1">
 <meta name="description" content="BOAT MOTOR LAB｜ボートレースの開催情報、レース記録、選手・モーター履歴、F管理をまとめる分析ツール。">
 <title>BOAT MOTOR LAB｜レース別機力分析</title>
 <style>
@@ -1693,6 +1694,14 @@ body[data-suijin-gate]:not([data-suijin-gate="open"]) #suijinSuspensionScreen{di
 #suijinSuspensionScreen #suijinSuspensionFeedback{font-size:14px;color:#ffb1a8}
 </style>
 <link rel="manifest" href="./shobushi-push.webmanifest">
+<style id="suijin-app-update-style">
+#suijinAppUpdateRow{display:flex;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap}
+#suijinAppUpdateRow .sub{flex:1;min-width:0}
+#suijinAppUpdate{font-size:12px;min-height:35px;padding:6px 10px!important;border:1px solid #16839a!important;border-radius:9px!important;background:#0b2633!important;color:#b9edf5!important;white-space:nowrap;cursor:pointer}
+#suijinAppUpdate.suijin-update-available{border-color:#c084fc!important;background:#32164c!important;color:#e9d5ff!important}
+#suijinAppUpdateStatus{font-size:12px;color:#d8b4fe;margin:4px 0 0;line-height:1.4}
+#suijinAppUpdateStatus:empty{display:none}
+</style>
 </head>
 <body data-suijin-gate="checking"><section id="suijinSuspensionScreen" role="region" aria-labelledby="suijinSuspensionTitle">
 <div class="suspension-card">
@@ -1704,7 +1713,7 @@ body[data-suijin-gate]:not([data-suijin-gate="open"]) #suijinSuspensionScreen{di
 <button type="button" class="suspension-action" id="suijinSuspensionLogout" hidden>ログアウト</button>
 <p id="suijinSuspensionFeedback" role="status"></p>
 </div></section>
-<header><div class="brand">BOAT <span>MOTOR</span> LAB</div><div class="sub">MOTOR PERFORMANCE & RACE HISTORY</div><nav><button class="active" data-tab="home">🚩<br>開催一覧</button><button type="button" data-tab="shobushiRoom">⚔️<br>勝負師の部屋</button><button data-tab="prediction" class="hidden">🎯<br>予想</button><button data-tab="mainPrediction" class="hidden">🎯<br>本線予想</button><button data-tab="todayTest">🧪<br>穴検証</button><button data-tab="revivalTest" class="hidden" style="border:1px solid #a855f7;color:#d8b4fe">◇<br>復活検証</button><button data-tab="shadowCompare">📈<br>方式別検証</button><button data-tab="privatePredictionReview" class="hidden" style="border:1px solid #a855f7;color:#d8b4fe">◇<br>裏予想検証</button><button data-tab="memberOnly">🔒<br>メンバー専用</button><button data-tab="entry">✍️<br>データ入力</button><button data-tab="history">🗂️<br>記録一覧</button><button data-tab="fHistory">🚩<br>F情報</button><button data-tab="backtest">🎯<br>検証</button><button data-tab="suijinAdmin" id="suijinAdminNav" class="hidden">👥<br>会員管理</button><button data-tab="backup">☁️<br>保存・設定</button></nav></header>
+<header><div class="brand">BOAT <span>MOTOR</span> LAB</div><div id="suijinAppUpdateRow"><div class="sub">MOTOR PERFORMANCE & RACE HISTORY</div><button type="button" id="suijinAppUpdate">↻ アプリ更新</button></div><p id="suijinAppUpdateStatus" role="status" aria-live="polite"></p><nav><button class="active" data-tab="home">🚩<br>開催一覧</button><button type="button" data-tab="shobushiRoom">⚔️<br>勝負師の部屋</button><button data-tab="prediction" class="hidden">🎯<br>予想</button><button data-tab="mainPrediction" class="hidden">🎯<br>本線予想</button><button data-tab="todayTest">🧪<br>穴検証</button><button data-tab="revivalTest" class="hidden" style="border:1px solid #a855f7;color:#d8b4fe">◇<br>復活検証</button><button data-tab="shadowCompare">📈<br>方式別検証</button><button data-tab="privatePredictionReview" class="hidden" style="border:1px solid #a855f7;color:#d8b4fe">◇<br>裏予想検証</button><button data-tab="memberOnly">🔒<br>メンバー専用</button><button data-tab="entry">✍️<br>データ入力</button><button data-tab="history">🗂️<br>記録一覧</button><button data-tab="fHistory">🚩<br>F情報</button><button data-tab="backtest">🎯<br>検証</button><button data-tab="suijinAdmin" id="suijinAdminNav" class="hidden">👥<br>会員管理</button><button data-tab="backup">☁️<br>保存・設定</button></nav></header>
 <main>
 <section id="shobushiRoom" class="hidden"><div class="panel" style="border-color:#9254d6"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><h2 style="margin:0;color:#d8b4fe">勝負師の部屋</h2><button type="button" class="btn secondary" id="shobushiRoomRefresh">更新</button></div><p class="small muted">締切5分以内｜本線 事前・展示後｜個別オッズ80倍以上</p><div style="border:1px solid #7650a3;padding:10px;border-radius:10px;margin:8px 0"><div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px"><strong style="color:#d8b4fe">🔔 通知設定</strong><span id="shobushiPushBadge" data-state="unknown" role="status">通知確認中</span></div><div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px"><label for="shobushiPushThreshold">基準オッズ</label><input id="shobushiPushThreshold" type="number" inputmode="numeric" min="1" max="99999" step="1" value="200" disabled style="width:100px;min-width:0"><span>倍以上</span><button type="button" id="shobushiPushSave" class="btn secondary" disabled>保存</button></div><p id="shobushiPushThresholdStatus" class="small muted" role="status">設定を取得中…</p><p id="shobushiPushStatus" class="small muted" role="status">準備中</p><div style="display:flex;flex-wrap:wrap;gap:6px"><button type="button" id="shobushiPushOn" class="btn" disabled>通知ON</button><button type="button" id="shobushiPushOff" class="btn secondary" disabled>OFF</button><button type="button" id="shobushiPushTest" class="btn secondary" disabled>テスト通知</button></div></div><p id="shobushiRoomStatus" class="small muted" role="status">準備中</p><div id="shobushiRoomRows"></div></div><div class="panel" id="shobushiFixedActivePanel" hidden><h3 style="margin:0 0 8px;color:#d8b4fe;font-size:14px">仮想購入固定済み</h3><p class="small muted">集計対象は初回固定時の買い目・オッズ。上の最新オッズとは別集計です。</p><div id="shobushiFixedActive"></div></div><button class="btn secondary" type="button" onclick="showTab('home')">← ダッシュボードへ戻る</button>
 <div id="shobushiRoomScore"><div class="shobushi-score-head"><strong>勝負師の部屋｜仮想購入</strong><div class="shobushi-score-controls"><div class="shobushi-score-switch"><button type="button" id="shobushiScoreToday" class="btn" aria-pressed="true">本日</button><button type="button" id="shobushiScoreTotal" class="btn" aria-pressed="false">通算</button></div><button type="button" id="shobushiScoreToggle" class="btn secondary" aria-expanded="true" aria-controls="shobushiScoreMetrics shobushiScoreNote">折りたたむ</button></div></div><div id="shobushiScoreCompact"></div><div id="shobushiVirtualSettingsPanel" hidden><div class="shobushi-virtual-controls"><label for="shobushiVirtualThreshold">最低オッズ</label><input id="shobushiVirtualThreshold" type="number" inputmode="decimal" min="1" max="99999.9" step="0.1" value="80" disabled><span>倍以上</span><button type="button" class="btn secondary" id="shobushiVirtualSave" disabled>保存・再集計</button></div><div class="shobushi-virtual-mode"><span id="shobushiVirtualStatus" class="small muted" role="status">設定を取得中…</span><div class="shobushi-score-switch"><button type="button" class="btn" id="shobushiCompareMode" aria-pressed="true">条件別</button><button type="button" class="btn" id="shobushiActualMode" aria-pressed="false">固定実績</button></div></div></div><div id="shobushiScoreMetrics" class="shobushi-score-grid" aria-label="累計成績"></div><div id="shobushiScoreNote" class="small muted">集計を取得中…</div></div>
@@ -2293,7 +2302,63 @@ body[data-suijin-gate]:not([data-suijin-gate="open"]) #suijinSuspensionScreen{di
 </div>
 </section>
 </main>
-<footer>BOAT MOTOR LAB v20 · レース別機力分析 / データは入力者の確認を前提とした分析用記録です</footer>
+<footer>BOAT MOTOR LAB v20 · レース別機力分析 / データは入力者の確認を前提とした分析用記録です<br>アプリ版 <span id="suijinAppVersion"></span></footer>
+<script id="suijin-app-update">(function(){
+'use strict';
+const meta=document.querySelector('meta[name="suijin-app-release"]');
+const button=document.getElementById('suijinAppUpdate');
+const status=document.getElementById('suijinAppUpdateStatus');
+const version=document.getElementById('suijinAppVersion');
+if(!meta||!button||!status||!version)return;
+const current=meta.content;
+const valid=v=>typeof v==='string'&&/^[A-Za-z0-9._-]{1,100}$/.test(v);
+const manifestURL=new URL('./app-version.json',location.href);
+let next=null,lastCheck=0,inflight=null;
+version.textContent=current.length===40?current.slice(0,8):current;
+function render(state){
+ const available=state==='available';
+ button.classList.toggle('suijin-update-available',available);
+ button.textContent=available?'↻ 新版に更新':'↻ アプリ更新';
+ button.title=available?'新しいバージョンがあります':'アプリを再読み込み';
+ status.textContent=available?'新しいバージョンがあります。入力を保存してから更新してください。':'';
+}
+async function check(force=false){
+ if(document.hidden&&!force)return;
+ if(inflight)return inflight;
+ if(!force&&Date.now()-lastCheck<15000)return;
+ lastCheck=Date.now();
+ inflight=(async()=>{
+  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),8000);
+  try{
+   const url=new URL(manifestURL);url.searchParams.set('_check',String(Date.now()));
+   const response=await fetch(url.href,{cache:'no-store',credentials:'same-origin',signal:ctl.signal});
+   if(!response.ok)throw Error('version HTTP '+response.status);
+   const data=await response.json();
+   if(data.environment!=='production'||!valid(data.revision)||!valid(current))throw Error('invalid version');
+   next=data.revision===current?null:data.revision;
+   render(next?'available':'current');
+  }catch(_){/* Network failures must not force a reload or hide a known update. */}
+  finally{clearTimeout(timer);inflight=null;}
+ })();
+ return inflight;
+}
+button.addEventListener('click',()=>{
+ const message=next?'新しいバージョンに更新します。保存していない入力や編集中の内容は失われる場合があります。更新しますか？':'アプリを再読み込みします。保存していない入力がある場合は先に保存してください。更新しますか？';
+ if(!window.confirm(message))return;
+ try{if(typeof persistCurrentAppView==='function')persistCurrentAppView();}catch(_){}
+ const url=new URL(location.href);
+ url.searchParams.set('_suijin_reload',(next||current)+'-'+Date.now());
+ // Keep the same origin, install scope, existing query parameters and hash.
+ // Never clear authentication, local storage, cache storage or push subscriptions.
+ location.replace(url.href);
+});
+window.addEventListener('pageshow',()=>void check());
+window.addEventListener('focus',()=>void check());
+window.addEventListener('online',()=>void check(true));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void check();});
+setInterval(()=>{if(!document.hidden)void check();},300000);
+void check(true);
+})();</script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 /* Capture the first startup failure before the large application script executes. */
