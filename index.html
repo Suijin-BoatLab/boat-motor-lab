@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#090d14">
-<meta name="suijin-app-release" content="20261220-target-member-release-v1">
+<meta name="suijin-app-release" content="20261220-exhibition-notice-v1">
 <meta name="description" content="BOAT MOTOR LAB｜ボートレースの開催情報、レース記録、選手・モーター履歴、F管理をまとめる分析ツール。">
 <title>BOAT MOTOR LAB｜レース別機力分析</title>
 <style>
@@ -3087,7 +3087,7 @@ async function loadMainPredictionRaceCards(){
    const compact=date.replaceAll('-','');
    const response=await fetch('https://boatraceopenapi.github.io/api/v1/'+date.slice(0,4)+'/'+compact+'.json',{cache:'no-store'});
    if(!response.ok)throw new Error('開催時刻データを取得できません（'+response.status+'）');
-   schedulePayload=await response.json();
+   schedulePayload=await response.json();suijinCacheExhibitionNoticeProgram(date,schedulePayload);
   }catch(scheduleError){scheduleNote='／締切時刻を取得できないレースは後方に表示';}
   const withdrawalMap=await suijinLoadPostWithdrawalMap(date).catch(e=>{console.warn('欠場情報取得失敗',e);return new Map();});
   const resultSyncMessage='／サーバー側で結果照合';
@@ -5545,6 +5545,62 @@ async function suijinLoadPostWithdrawalMap(date){
  const map=new Map();for(const row of data||[]){const lane=Number(row.lane);if(!Number.isInteger(lane)||lane<1||lane>6)continue;const key=Number(row.venue_code)+'-'+Number(row.race_no);if(!map.has(key))map.set(key,[]);map.get(key).push(lane);}
  for(const [key,lanes] of map)map.set(key,[...new Set(lanes)].sort((a,b)=>a-b));return map;
 }
+// 展示後予想の注意表示（表示のみ、買い目やDBには書き込まない）。
+const suijinExhibitionNoticeCache=new Map();
+const suijinExhibitionNoticePending=new Map();
+function suijinCacheExhibitionNoticeProgram(date,payload){
+ if(!payload?.programs?.stadiums)return;
+ suijinExhibitionNoticeCache.set(date,{payload,at:Date.now()});
+ while(suijinExhibitionNoticeCache.size>4)suijinExhibitionNoticeCache.delete(suijinExhibitionNoticeCache.keys().next().value);
+}
+function suijinExhibitionNoticeFacts(preview){
+ const racers=preview?.racers;
+ if(!racers||typeof racers!=='object')return {entry:null,tilts:[]};
+ const strictNumber=value=>{
+  if(typeof value==='number')return Number.isFinite(value)?value:null;
+  if(typeof value!=='string')return null;
+  const text=value.normalize('NFKC').trim().replace(/−/g,'-').replace(/\s*(?:度|°)$/,'');
+  return /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(text)&&Number.isFinite(Number(text))?Number(text):null;
+ };
+ const courses=[],tilts=[];
+ for(let lane=1;lane<=6;lane++){
+  const row=racers[String(lane)];
+  const c=strictNumber(row?.exhibition_course??row?.course_number??row?.course??row?.entry_course);
+  if(Number.isInteger(c)&&c>=1&&c<=6)courses.push({lane,course:c});
+  const tilt=strictNumber(row?.tilt_adjustment??row?.tilt_adjustment_source??row?.tilt);
+  if(tilt!==null&&tilt>=0.5)tilts.push({lane,tilt});
+ }
+ const valid=courses.length===6&&new Set(courses.map(r=>r.course)).size===6;
+ const order=valid?courses.sort((a,b)=>a.course-b.course).map(r=>r.lane).join(''):null;
+ return {entry:order&&order!=='123456'?order:null,tilts};
+}
+function suijinExhibitionNoticeHtml(preview){
+ const {entry,tilts}=suijinExhibitionNoticeFacts(preview);
+ if(!entry&&!tilts.length)return '';
+ const notice=(title,body,color,bg)=>'<section role="status" class="suijin-exhibition-notice" style="margin:8px 0;padding:10px;border:1px solid '+color+';border-radius:9px;background:'+bg+';color:'+color+'"><strong>⚠ '+title+'</strong><div style="margin-top:5px;line-height:1.6;font-size:13px">'+body+'</div></section>';
+ return (entry?notice('進入変更に注意','展示進入：'+entry+'<br>本番でも進入が入れ替わる可能性があります。','#fbbf24','#352917'):'')+
+ (tilts.length?notice('チルトに注意',tilts.map(r=>r.lane+'号艇：＋'+r.tilt.toFixed(1)+'度').join('<br>')+'<br>展示気配も含めて慎重にご判断ください。','#fda4af','#392024'):'');
+}
+async function suijinExhibitionNoticePreview(date,venueCode,raceNo){
+ const find=payload=>payload?.programs?.stadiums?.[String(venueCode)]?.races?.[String(raceNo)]?.preview??null;
+ const cached=suijinExhibitionNoticeCache.get(date);
+ if(cached&&Date.now()-cached.at<45000)return find(cached.payload);
+ if(!suijinExhibitionNoticePending.has(date)){
+  const promise=(async()=>{
+   try{
+    const compact=date.replaceAll('-','');
+    const response=await fetch('https://boatraceopenapi.github.io/api/v1/'+date.slice(0,4)+'/'+compact+'.json',{cache:'no-store',signal:AbortSignal.timeout(3500)});
+    if(!response.ok)return null;
+    const payload=await response.json();suijinCacheExhibitionNoticeProgram(date,payload);return payload;
+   }catch(e){console.warn('展示注意情報取得失敗',e);return null;}
+   finally{suijinExhibitionNoticePending.delete(date);}
+  })();
+  suijinExhibitionNoticePending.set(date,promise);
+ }
+ const payload=await suijinExhibitionNoticePending.get(date);
+ return find(payload);
+}
+
 function suijinWithdrawalNotice(lanes,alreadyPublished=false){
  if(!lanes?.length)return '';
  const text=lanes.map(n=>n+'号艇').join('・')+'が欠場のため、'+(alreadyPublished?'新たな展示後予想は公開しません。既に公開された予想は履歴として表示します。':'本レースの展示後予想は公開いたしません。');
@@ -5612,6 +5668,7 @@ async function renderRacePredictionPurchasePanel({date,venue,raceNo,panel}){
    panel.dataset.loaded='true';
    return;
   }
+  let exhibitionNoticeHtml='';
   const esc=v=>escapeHtml(String(v??''));
   const renderStage=(x,label)=>{
   if(!x)return '<section class="panel"><h3>'+label+'</h3><p class="small muted">'+(label==='展示後予想'?'展示後再評価待ち':'事前予想未保存')+'</p></section>';
@@ -5631,6 +5688,7 @@ async function renderRacePredictionPurchasePanel({date,venue,raceNo,panel}){
    '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><h3 style="margin:0;color:#ffe7a0">'+esc(x.venue_name||venue)+' '+raceNo+'R｜'+label+'</h3><span class="small" style="font-weight:850;color:'+(x.result_status==='checked'?'#86efac':'#bae6fd')+'">'+status+'</span></div>'+
    '<p class="small muted" style="margin:6px 0">'+(access.admin_preview?'管理者プレビュー｜無料':Number(access.price_points)===0?'見放題対象｜0 pt':'購入済み｜'+Number(access.price_points??300).toLocaleString('ja-JP')+' pt')+' ／ '+(x.engine_version==='standard_post_exhibition_v1'?'展示後再評価':esc(suijinPreRevisionLabel(x)||'本線予想'))+'</p>'+
    (scoreHtml?'<h4 style="margin:10px 0 5px;color:#67e8f9">6艇評価</h4>'+scoreHtml:'')+
+   (x.engine_version==='standard_post_exhibition_v1'?exhibitionNoticeHtml:'')+
    '<h4 style="margin:12px 0 5px;color:#67e8f9">本線予想の買い目（'+bets.length+'点）</h4><div style="line-height:2">'+betHtml+'</div>'+
    '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:12px;font-size:12px"><div><span class="muted">購入点数</span><br><b>'+bets.length+'点</b></div><div><span class="muted">投資金額</span><br><b>'+investment.toLocaleString('ja-JP')+'円</b></div><div><span class="muted">払戻金額</span><br><b>'+Number(x.returned_yen||0).toLocaleString('ja-JP')+'円</b></div></div>'+
    '</section>';
@@ -5638,6 +5696,7 @@ async function renderRacePredictionPurchasePanel({date,venue,raceNo,panel}){
   const fallback=access.prediction||null;
   const pre=access.pre_prediction||(fallback&&fallback.engine_version!=='standard_post_exhibition_v1'?fallback:null);
   const post=access.post_prediction||(fallback?.engine_version==='standard_post_exhibition_v1'?fallback:null);
+  if(post&&!withdrawnLanes.length){try{exhibitionNoticeHtml=suijinExhibitionNoticeHtml(await suijinExhibitionNoticePreview(date,venueCode,Number(raceNo)));}catch(e){console.warn('展示注意表示失敗',e);}}
   let sharedOdds=null;
   if(post){try{const {data,error}=await cloudClient.rpc('suijin_shared_race_odds',{p_date:date,p_venue:venueCode,p_race:Number(raceNo)});if(!error&&data?.odds&&data.status==='near_deadline_unconfirmed')sharedOdds=data;}catch(e){console.warn('共通オッズ参照失敗:',e);}}
   const preferShared=sharedOdds?.confidence==='high'||(sharedOdds?.confidence==='normal'&&!access.post_odds?.closing);
