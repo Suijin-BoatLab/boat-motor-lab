@@ -1695,7 +1695,7 @@ body[data-suijin-gate]:not([data-suijin-gate="open"]) #suijinSuspensionScreen{di
 <div id="suijin-dev-environment-label" style="position:fixed;top:env(safe-area-inset-top,0px);right:8px;z-index:99999;background:#ffcf66;color:#151515;font:700 11px system-ui;padding:3px 8px;border-radius:5px;pointer-events:none">開発用 DEV</div>
 <header><div class="brand">BOAT <span>MOTOR</span> LAB</div><div class="sub">MOTOR PERFORMANCE & RACE HISTORY</div><nav><button class="active" data-tab="home">🚩<br>開催一覧</button><button type="button" data-tab="shobushiRoom">⚔️<br>勝負師の部屋</button><button data-tab="prediction" class="hidden">🎯<br>予想</button><button data-tab="mainPrediction" class="hidden">🎯<br>本線予想</button><button data-tab="todayTest">🧪<br>穴検証</button><button data-tab="revivalTest" class="hidden" style="border:1px solid #a855f7;color:#d8b4fe">◇<br>復活検証</button><button data-tab="shadowCompare">📈<br>方式別検証</button><button data-tab="privatePredictionReview" class="hidden" style="border:1px solid #a855f7;color:#d8b4fe">◇<br>裏予想検証</button><button data-tab="memberOnly">🔒<br>メンバー専用</button><button data-tab="entry">✍️<br>データ入力</button><button data-tab="history">🗂️<br>記録一覧</button><button data-tab="fHistory">🚩<br>F情報</button><button data-tab="backtest">🎯<br>検証</button><button data-tab="suijinAdmin" id="suijinAdminNav" class="hidden">👥<br>会員管理</button><button data-tab="backup">☁️<br>保存・設定</button></nav></header>
 <main>
-<section id="shobushiRoom" class="hidden"><div class="panel" style="border-color:#9254d6"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><h2 style="margin:0;color:#d8b4fe">勝負師の部屋</h2><button type="button" class="btn secondary" id="shobushiRoomRefresh">更新</button></div><p class="small muted">締切5分以内｜本線 事前・展示後｜個別オッズ80倍以上</p><div style="border:1px solid #7650a3;padding:10px;border-radius:10px;margin:8px 0"><div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px"><strong style="color:#d8b4fe">🔔 通知設定（開発用）</strong><span id="shobushiPushBadge" data-state="unknown" role="status">通知確認中</span></div><div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px"><label for="shobushiPushThreshold">基準オッズ</label><input id="shobushiPushThreshold" type="number" inputmode="numeric" min="1" max="99999" step="1" value="200" disabled style="width:100px;min-width:0"><span>倍以上</span><button type="button" id="shobushiPushSave" class="btn secondary" disabled>保存</button></div><p id="shobushiPushThresholdStatus" class="small muted" role="status">設定を取得中…</p><p id="shobushiPushStatus" class="small muted" role="status">準備中</p><div style="display:flex;flex-wrap:wrap;gap:6px"><button type="button" id="shobushiPushOn" class="btn" disabled>通知ON</button><button type="button" id="shobushiPushOff" class="btn secondary" disabled>OFF</button><button type="button" id="shobushiPushTest" class="btn secondary" disabled>テスト通知</button></div></div><p id="shobushiRoomStatus" class="small muted" role="status">準備中</p><div id="shobushiRoomRows"></div></div><div class="panel" id="shobushiFixedActivePanel" hidden><h3 style="margin:0 0 8px;color:#d8b4fe;font-size:14px">仮想購入固定済み</h3><p class="small muted">集計対象は初回固定時の買い目・オッズ。上の最新オッズとは別集計です。</p><div id="shobushiFixedActive"></div></div><button class="btn secondary" type="button" onclick="showTab('home')">← ダッシュボードへ戻る</button>
+<section id="shobushiRoom" class="hidden"><div class="panel" style="border-color:#9254d6"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><h2 style="margin:0;color:#d8b4fe">勝負師の部屋</h2><button type="button" class="btn secondary" id="shobushiRoomRefresh">更新</button></div><p class="small muted">締切5分以内｜本線 事前・展示後｜個別オッズ80倍以上</p><div style="border:1px solid #7650a3;padding:10px;border-radius:10px;margin:8px 0"><div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px"><strong style="color:#d8b4fe">🔔 通知設定（開発用）</strong><span id="shobushiPushBadge" data-state="unknown" role="status">通知確認中</span></div><div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px"><label for="shobushiPushThreshold">基準オッズ</label><input id="shobushiPushThreshold" type="number" inputmode="numeric" min="1" max="99999" step="1" value="200" disabled style="width:100px;min-width:0"><span>倍以上</span><button type="button" id="shobushiPushSave" class="btn secondary" disabled>保存</button></div><p id="shobushiPushThresholdStatus" class="small muted" role="status">設定を取得中…</p><p id="shobushiPushStatus" class="small muted" role="status">準備中</p><div style="display:flex;flex-wrap:wrap;gap:6px"><button type="button" id="shobushiPushOn" class="btn" disabled>通知ON</button><button type="button" id="shobushiPushOff" class="btn secondary" disabled>OFF</button><button type="button" id="shobushiPushTest" class="btn secondary" disabled>テスト通知</button></div></div><p id="shobushiRoomStatus" class="small muted" role="status">準備中</p><div id="shobushiRoomRows"></div></div><div class="panel" id="shobushiVirtualSettingsPanel" hidden style="border-color:#9254d6"><h3 style="margin:0 0 8px;color:#d8b4fe;font-size:14px">仮想購入設定</h3><div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px"><label for="shobushiVirtualThreshold">最低購入オッズ</label><input id="shobushiVirtualThreshold" type="number" inputmode="decimal" min="1" max="99999.9" step="0.1" value="80" disabled style="width:100px;min-width:0"><span>倍以上</span><button type="button" class="btn secondary" id="shobushiVirtualSave" disabled>保存</button></div><p id="shobushiVirtualStatus" class="small muted" role="status">設定を取得中…</p><p class="small muted">変更後の新規固定から適用。固定済みの買い目は変更しません。</p></div><div class="panel" id="shobushiFixedActivePanel" hidden><h3 style="margin:0 0 8px;color:#d8b4fe;font-size:14px">仮想購入固定済み</h3><p class="small muted">集計対象は初回固定時の買い目・オッズ。上の最新オッズとは別集計です。</p><div id="shobushiFixedActive"></div></div><button class="btn secondary" type="button" onclick="showTab('home')">← ダッシュボードへ戻る</button>
 <div id="shobushiRoomScore"><div class="shobushi-score-head"><strong>勝負師の部屋｜仮想購入</strong><div class="shobushi-score-controls"><div class="shobushi-score-switch"><button type="button" id="shobushiScoreToday" class="btn" aria-pressed="true">本日</button><button type="button" id="shobushiScoreTotal" class="btn" aria-pressed="false">通算</button></div><button type="button" id="shobushiScoreToggle" class="btn secondary" aria-expanded="true" aria-controls="shobushiScoreMetrics shobushiScoreNote">折りたたむ</button></div></div><div id="shobushiScoreCompact"></div><div id="shobushiScoreMetrics" class="shobushi-score-grid" aria-label="累計成績"></div><div id="shobushiScoreNote" class="small muted">集計を取得中…</div></div>
 </section>
 <section id="home" class="home-page">
@@ -4313,9 +4313,43 @@ function shobushiPushOpen(){
 }
 
 var shobushiRoomState;
+var shobushiVirtualPref={owner:null,minimum:null,dirty:false,busy:false,sequence:0};
+function resetShobushiVirtual(){
+ const p=shobushiVirtualPref;p.owner=null;p.minimum=null;p.dirty=false;p.busy=false;++p.sequence;
+ $('shobushiVirtualSettingsPanel').hidden=true;
+ $('shobushiVirtualThreshold').value='80';$('shobushiVirtualThreshold').disabled=true;
+ $('shobushiVirtualSave').disabled=true;$('shobushiVirtualStatus').textContent='設定を取得中…';
+}
+function shobushiVirtualValid(value){return /^\d+(?:\.\d)?$/.test(String(value))&&Number(value)>=1&&Number(value)<=99999.9;}
+function renderShobushiVirtual(data,sequence){
+ const p=shobushiVirtualPref,panel=$('shobushiVirtualSettingsPanel');
+ if(!suijinAdminNavAllowed()||!shobushiRoomActive()||!shobushiVirtualValid(data?.virtual_minimum_odds)){panel.hidden=true;return;}
+ if(sequence!==p.sequence||p.busy)return;
+ panel.hidden=false;
+ if(p.owner!==cloudUser.id){p.owner=cloudUser.id;p.dirty=false;}
+ p.minimum=Number(data.virtual_minimum_odds);
+ if(!p.dirty){$('shobushiVirtualThreshold').value=String(p.minimum);$('shobushiVirtualStatus').textContent='現在の設定：'+p.minimum+'倍以上';}
+ $('shobushiVirtualThreshold').disabled=false;$('shobushiVirtualSave').disabled=false;
+}
+$('shobushiVirtualThreshold').oninput=()=>{shobushiVirtualPref.dirty=true;};
+$('shobushiVirtualSave').onclick=async()=>{
+ const p=shobushiVirtualPref,input=$('shobushiVirtualThreshold'),save=$('shobushiVirtualSave'),status=$('shobushiVirtualStatus');
+ if(!suijinAdminNavAllowed()||!shobushiRoomActive()||p.busy||p.owner!==cloudUser.id)return;
+ if(!shobushiVirtualValid(input.value)){status.textContent='1〜99999.9の数値（小数第1位まで）を入力してください。';return;}
+ const value=Number(input.value),owner=cloudUser.id,seq=++p.sequence;
+ const valid=()=>seq===p.sequence&&cloudUser?.id===owner&&suijinAdminNavAllowed()&&shobushiRoomActive();
+ p.busy=true;input.disabled=save.disabled=true;status.textContent='保存中…';
+ try{
+  const {data,error}=await cloudClient.rpc('suijin_shobushi_virtual_dev_set_v2',{p_min_odds:value});
+  if(!valid())return;
+  if(error||Number(data?.minimum_odds)!==value)throw error||Error('invalid response');
+  p.minimum=value;p.dirty=false;input.value=String(value);status.textContent='保存済み｜'+value+'倍以上';
+ }catch(e){if(valid()){p.dirty=true;status.textContent='保存結果を確認できません。再読み込みで現在の設定を確認してください。';}}
+ finally{if(valid()){p.busy=false;input.disabled=save.disabled=false;}}
+};
 function shobushiState(){return shobushiRoomState||(shobushiRoomState={generation:0,timer:null,tick:null,busy:false,data:null,base:0,scope:'today'});}
 function shobushiRoomActive(){return suijinShobushiAllowed()&&!!cloudClient&&!document.hidden&&!$('shobushiRoom')?.classList.contains('hidden');}
-function stopShobushiRoom(){const s=shobushiState();s.generation++;clearInterval(s.timer);clearInterval(s.tick);s.timer=s.tick=null;s.busy=false;s.data=null;$('shobushiRoomRows')?.replaceChildren();$('shobushiScoreMetrics')?.replaceChildren();$('shobushiFixedActive')?.replaceChildren();if($('shobushiFixedActivePanel'))$('shobushiFixedActivePanel').hidden=true;if($('shobushiScoreNote'))$('shobushiScoreNote').textContent='集計を取得中…';if($('shobushiScoreCompact'))$('shobushiScoreCompact').textContent='集計を取得中…';const status=$('shobushiRoomStatus');if(status)status.textContent='準備中';}
+function stopShobushiRoom(){resetShobushiVirtual();const s=shobushiState();s.generation++;clearInterval(s.timer);clearInterval(s.tick);s.timer=s.tick=null;s.busy=false;s.data=null;$('shobushiRoomRows')?.replaceChildren();$('shobushiScoreMetrics')?.replaceChildren();$('shobushiFixedActive')?.replaceChildren();if($('shobushiFixedActivePanel'))$('shobushiFixedActivePanel').hidden=true;if($('shobushiScoreNote'))$('shobushiScoreNote').textContent='集計を取得中…';if($('shobushiScoreCompact'))$('shobushiScoreCompact').textContent='集計を取得中…';const status=$('shobushiRoomStatus');if(status)status.textContent='準備中';}
 function renderShobushiScore(){
  if(!suijinAdminNavAllowed())return;
  const s=shobushiState(),data=s.data?.summary?.[s.scope],box=$('shobushiScoreMetrics'),note=$('shobushiScoreNote');
@@ -4334,7 +4368,7 @@ function renderShobushiFixedActive(){
  const now=Date.parse(s.data.server_at)+Math.max(0,performance.now()-s.base),esc=v=>escapeHtml(String(v??''));
  const rows=(s.data.fixed_active||[]).filter(r=>Date.parse(r.deadline_at)>now);
  panel.hidden=!rows.length;
- box.innerHTML=rows.map(r=>'<div style="border-top:1px solid #413357;padding:7px 0"><strong>'+esc(r.venue_name)+' '+Number(r.race_no)+'R ／ '+Number(r.points)+'点</strong><span class="small muted">　固定 '+esc(shobushiClock(r.fixed_at))+'</span><div style="font-size:12px;color:#d8b4fe;display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">'+(r.bets||[]).map(b=>'<span style="background:#21182f;border-radius:6px;padding:4px 6px">'+esc(String(b.combo).split('').join('-'))+'　'+Number(b.odds).toFixed(1)+'倍</span>').join('')+'</div></div>').join('');
+ box.innerHTML=rows.map(r=>'<div style="border-top:1px solid #413357;padding:7px 0"><strong>'+esc(r.venue_name)+' '+Number(r.race_no)+'R ／ '+Number(r.points)+'点</strong><span class="small muted">　固定 '+esc(shobushiClock(r.fixed_at))+' ／ 基準 '+Number(r.minimum_odds??80)+'倍以上</span><div style="font-size:12px;color:#d8b4fe;display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">'+(r.bets||[]).map(b=>'<span style="background:#21182f;border-radius:6px;padding:4px 6px">'+esc(String(b.combo).split('').join('-'))+'　'+Number(b.odds).toFixed(1)+'倍</span>').join('')+'</div></div>').join('');
 }
 $('shobushiScoreToggle').onclick=()=>{
  if(!suijinAdminNavAllowed())return;
@@ -4357,15 +4391,15 @@ function renderShobushiRoom(){
 }
 async function loadShobushiRoom(){
  const s=shobushiState();if(!shobushiRoomActive()||s.busy)return;
- s.busy=true;const generation=s.generation,owner=cloudUser.id,base=performance.now(),status=$('shobushiRoomStatus');
+ s.busy=true;const generation=s.generation,owner=cloudUser.id,base=performance.now(),virtualSequence=shobushiVirtualPref.sequence,status=$('shobushiRoomStatus');
  const valid=()=>generation===s.generation&&cloudUser?.id===owner&&shobushiRoomActive();
  if(!s.data)status.textContent='読み込み中…';
  try{
-  const {data,error}=await cloudClient.rpc('suijin_shobushi_room_v1');
+  const {data,error}=await cloudClient.rpc('suijin_shobushi_room_dev_v2');
   if(!valid())return;
   if(error||!data||!Array.isArray(data.races)||!Number.isFinite(Date.parse(data.server_at)))throw error||new Error('invalid response');
   s.data=data;s.base=base;status.textContent='最終確認 '+shobushiClock(data.server_at)+' ／ 20秒ごと自動更新';
-  renderShobushiRoom();renderShobushiScore();renderShobushiFixedActive();
+  renderShobushiRoom();renderShobushiScore();renderShobushiFixedActive();renderShobushiVirtual(data,virtualSequence);
  }catch(e){if(valid()&&e?.code==='42501'&&!suijinAdminNavAllowed()){shobushiAccessExpiry=0;suijinApplyShobushiAccess();return;}if(valid()){s.data=null;renderShobushiScore();$('shobushiRoomRows')?.replaceChildren();$('shobushiFixedActive')?.replaceChildren();$('shobushiFixedActivePanel').hidden=true;status.textContent='取得できません。次回更新を待つか、更新ボタンを押してください。';console.warn('勝負師の部屋取得失敗',e);}}
  finally{if(generation===s.generation)s.busy=false;}
 }
