@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#090d14">
-<meta name="suijin-app-release" content="20261220-dev-exhibition-notice-v1">
+<meta name="suijin-app-release" content="20261220-dev-combined-push-v1">
 <link rel="manifest" href="./shobushi-push.webmanifest">
 <meta name="description" content="BOAT MOTOR LAB｜ボートレースの開催情報、レース記録、選手・モーター履歴、F管理をまとめる分析ツール。">
 <title>【開発用】BOAT MOTOR LAB｜レース別機力分析</title>
@@ -1710,7 +1710,7 @@ body[data-suijin-gate]:not([data-suijin-gate="open"]) #suijinSuspensionScreen{di
 <div id="rsEditor" hidden><h3 id="rsEditorTitle">検索条件の作成</h3><label for="rsName">条件名</label><input id="rsName" maxlength="60" placeholder="例：4コースまくり狙い"><label>注目する艇番</label><div id="rsBoats" class="rs-boats"></div><label for="rsLogic">条件の組み合わせ</label><select id="rsLogic"><option value="and">すべて一致（AND）</option><option value="or">いずれか一致（OR）</option></select><div id="rsConditions"></div><button type="button" class="btn secondary" id="rsAdd">＋ 条件追加</button><div class="rs-checks"><label><input type="checkbox" id="rsEnabled" checked> 検索を有効にする</label><label><input type="checkbox" id="rsNotify"> この条件で通知する</label></div><div class="rs-top"><button type="button" class="btn" id="rsSave">条件を保存</button><button type="button" class="btn secondary" id="rsCancel">閉じる</button></div><p class="small muted">決まり手率は過去6か月の展示進入コース別出走数に対する割合。欠損条件は一致しません。</p></div>
 <div class="rs-box"><h3>この端末の通知</h3><div class="rs-top"><button type="button" class="btn" id="rsPushOn" disabled>通知ON</button><button type="button" class="btn secondary" id="rsPushOff" disabled>通知OFF</button></div><p class="small muted" id="rsPushStatus" role="status">通知設定を確認中…</p><p class="small muted">レース検索専用。勝負師の部屋とは独立しています。</p></div>
 <h3>締切前の該当レース</h3><p id="rsScan" class="small muted"></p><div id="rsMatches"></div></div></div><button class="btn secondary" type="button" onclick="showTab('home')">← ダッシュボードへ戻る</button></section>
-<section id="shobushiRoom" class="hidden"><div class="panel" style="border-color:#9254d6"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><h2 style="margin:0;color:#d8b4fe">勝負師の部屋</h2><button type="button" class="btn secondary" id="shobushiRoomRefresh">更新</button></div><p class="small muted">締切5分以内｜本線 事前・展示後｜個別オッズ80倍以上</p><div style="border:1px solid #7650a3;padding:10px;border-radius:10px;margin:8px 0"><div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px"><strong style="color:#d8b4fe">🔔 通知設定（開発用）</strong><span id="shobushiPushBadge" data-state="unknown" role="status">通知確認中</span></div><div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px"><label for="shobushiPushThreshold">基準オッズ</label><input id="shobushiPushThreshold" type="number" inputmode="numeric" min="1" max="99999" step="1" value="200" disabled style="width:100px;min-width:0"><span>倍以上</span><button type="button" id="shobushiPushSave" class="btn secondary" disabled>保存</button></div><p id="shobushiPushThresholdStatus" class="small muted" role="status">設定を取得中…</p><p id="shobushiPushStatus" class="small muted" role="status">準備中</p><div style="display:flex;flex-wrap:wrap;gap:6px"><button type="button" id="shobushiPushOn" class="btn" disabled>通知ON</button><button type="button" id="shobushiPushOff" class="btn secondary" disabled>OFF</button><button type="button" id="shobushiPushTest" class="btn secondary" disabled>テスト通知</button></div></div><p id="shobushiRoomStatus" class="small muted" role="status">準備中</p><div id="shobushiRoomRows"></div></div><div class="panel" id="shobushiFixedActivePanel" hidden><h3 style="margin:0 0 8px;color:#d8b4fe;font-size:14px">仮想購入固定済み</h3><p class="small muted">集計対象は初回固定時の買い目・オッズ。上の最新オッズとは別集計です。</p><div id="shobushiFixedActive"></div></div><button class="btn secondary" type="button" onclick="showTab('home')">← ダッシュボードへ戻る</button>
+<section id="shobushiRoom" class="hidden"><div class="panel" style="border-color:#9254d6"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><h2 style="margin:0;color:#d8b4fe">勝負師の部屋</h2><button type="button" class="btn secondary" id="shobushiRoomRefresh">更新</button></div><p class="small muted">締切5分以内｜本線 事前・展示後｜個別オッズ80倍以上</p><div style="border:1px solid #7650a3;padding:10px;border-radius:10px;margin:8px 0"><div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px"><strong style="color:#d8b4fe">🔔 通知設定（開発用）</strong><span id="shobushiPushBadge" data-state="unknown" role="status">通知確認中</span></div><div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px"><strong style="color:#d8b4fe">個別オッズ通知</strong><label><input type="checkbox" id="shobushiPushIndividualEnabled" checked disabled> ON</label><label for="shobushiPushThreshold">基準</label><input id="shobushiPushThreshold" type="number" inputmode="numeric" min="1" max="99999" step="1" value="200" disabled style="width:100px;min-width:0"><span>倍以上</span><button type="button" id="shobushiPushSave" class="btn secondary" disabled>保存</button></div><p id="shobushiPushThresholdStatus" class="small muted" role="status">設定を取得中…</p><div style="border-top:1px solid #46566e;margin-top:10px;padding-top:10px"><div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px"><strong style="color:#67e8f9">合成オッズ通知</strong><label><input type="checkbox" id="shobushiPushCombinedEnabled" disabled> ON</label><label for="shobushiPushCombinedThreshold">基準</label><input id="shobushiPushCombinedThreshold" type="number" inputmode="numeric" min="1" max="99999" step="1" value="30" disabled style="width:100px;min-width:0"><span>倍以上</span><button type="button" class="btn secondary" id="shobushiPushCombinedSave" disabled>保存</button></div><p id="shobushiPushCombinedStatus" class="small muted" role="status">設定を取得中…</p><p class="small muted">本線の全買い目から事前・展示後を別々に判定</p></div><p id="shobushiPushStatus" class="small muted" role="status">準備中</p><div style="display:flex;flex-wrap:wrap;gap:6px"><button type="button" id="shobushiPushOn" class="btn" disabled>端末通知ON</button><button type="button" id="shobushiPushOff" class="btn secondary" disabled>端末通知OFF</button><button type="button" id="shobushiPushTest" class="btn secondary" disabled>テスト通知</button></div></div><p id="shobushiRoomStatus" class="small muted" role="status">準備中</p><div id="shobushiRoomRows"></div></div><div class="panel" id="shobushiFixedActivePanel" hidden><h3 style="margin:0 0 8px;color:#d8b4fe;font-size:14px">仮想購入固定済み</h3><p class="small muted">集計対象は初回固定時の買い目・オッズ。上の最新オッズとは別集計です。</p><div id="shobushiFixedActive"></div></div><button class="btn secondary" type="button" onclick="showTab('home')">← ダッシュボードへ戻る</button>
 <div id="shobushiRoomScore"><div class="shobushi-score-head"><strong>勝負師の部屋｜仮想購入</strong><div class="shobushi-score-controls"><div class="shobushi-score-switch"><button type="button" id="shobushiScoreToday" class="btn" aria-pressed="true">本日</button><button type="button" id="shobushiScoreTotal" class="btn" aria-pressed="false">通算</button></div><button type="button" id="shobushiScoreToggle" class="btn secondary" aria-expanded="true" aria-controls="shobushiScoreMetrics shobushiScoreNote">折りたたむ</button></div></div><div id="shobushiScoreCompact"></div><div id="shobushiVirtualSettingsPanel" hidden><div class="shobushi-virtual-controls"><label for="shobushiVirtualThreshold">最低オッズ</label><input id="shobushiVirtualThreshold" type="number" inputmode="decimal" min="1" max="99999.9" step="0.1" value="80" disabled><span>倍以上</span><button type="button" class="btn secondary" id="shobushiVirtualSave" disabled>保存・再集計</button></div><div class="shobushi-virtual-mode"><span id="shobushiVirtualStatus" class="small muted" role="status">設定を取得中…</span><div class="shobushi-score-switch"><button type="button" class="btn" id="shobushiCompareMode" aria-pressed="true">条件別</button><button type="button" class="btn" id="shobushiActualMode" aria-pressed="false">固定実績</button></div></div></div><div id="shobushiScoreMetrics" class="shobushi-score-grid" aria-label="累計成績"></div><div id="shobushiScoreNote" class="small muted">集計を取得中…</div></div>
 </section>
 <section id="home" class="home-page">
@@ -4341,7 +4341,7 @@ function suijinRefreshShobushiAccess(){
  const uid=cloudUser?.id||null;
  if(shobushiAccessOwner!==uid){
   shobushiAccessOwner=uid;shobushiAccessExpiry=0;++shobushiAccessSeq;shobushiAccessPending=null;
-  stopShobushiRoom();shobushiPushKey=null;shobushiPushRegistration=null;shobushiPushPrefOwner=null;++shobushiPushPrefSeq;shobushiPushMinOdds=200;shobushiPushPrefBusy=false;
+  stopShobushiRoom();shobushiPushKey=null;shobushiPushRegistration=null;shobushiPushPrefOwner=null;++shobushiPushPrefSeq;shobushiPushMinOdds=200;shobushiPushIndividualEnabled=true;shobushiPushCombinedEnabled=false;shobushiPushCombinedMinOdds=30;shobushiPushPrefBusy=false;shobushiPushResetCombined();
   $('shobushiPushThreshold').value='200';$('shobushiPushThreshold').disabled=true;$('shobushiPushSave').disabled=true;shobushiPushButtons(false,false);shobushiPushThresholdText('設定確認中');shobushiPushText('通知確認中');
  }
  suijinApplyShobushiAccess();
@@ -4366,44 +4366,64 @@ setInterval(()=>{if(!document.hidden&&cloudUser)void suijinRefreshShobushiAccess
 var shobushiPushRegistration,shobushiPushKey,shobushiPushMinOdds=200,shobushiPushPrefSeq=0,shobushiPushPrefOwner=null,shobushiPushPrefBusy=false;
 function shobushiPushThresholdText(t){$('shobushiPushThresholdStatus').textContent=t;}
 function shobushiPushThresholdValid(v){return /^\d+$/.test(v)&&Number(v)>=1&&Number(v)<=99999;}
+var shobushiPushIndividualEnabled=true,shobushiPushCombinedEnabled=false,shobushiPushCombinedMinOdds=30;
+function shobushiPushResetCombined(){
+ $('shobushiPushIndividualEnabled').checked=true;$('shobushiPushCombinedEnabled').checked=false;$('shobushiPushCombinedThreshold').value='30';
+ for(const id of ['shobushiPushIndividualEnabled','shobushiPushCombinedEnabled','shobushiPushCombinedThreshold','shobushiPushCombinedSave'])$(id).disabled=true;
+ $('shobushiPushCombinedStatus').textContent='設定確認中';
+}
 var shobushiPushState='unknown';
 function shobushiPushBadge(state=shobushiPushState){
  shobushiPushState=state;const badge=$('shobushiPushBadge');if(!badge)return;
  badge.dataset.state=state;
  const known=cloudUser?.id&&shobushiPushPrefOwner===cloudUser.id;
- badge.textContent=state==='on'?'🟢 通知ON｜'+(known?shobushiPushMinOdds+'倍以上':'基準確認中'):state==='off'?'通知OFF':state==='unavailable'?'この端末では通知不可':'通知確認中';
+ badge.textContent=state==='on'?'🟢 通知ON｜'+(known?('個別 '+(shobushiPushIndividualEnabled?shobushiPushMinOdds+'倍':'OFF')+'｜合成 '+(shobushiPushCombinedEnabled?shobushiPushCombinedMinOdds+'倍':'OFF')):'基準確認中'):state==='off'?'通知OFF':state==='unavailable'?'この端末では通知不可':'通知確認中';
 }
 function shobushiPushThresholdLabel(){return '締切5分以内｜設定した基準オッズで通知します。';}
+function shobushiPushPrefControls(disabled){
+ for(const id of ['shobushiPushThreshold','shobushiPushSave','shobushiPushIndividualEnabled','shobushiPushCombinedEnabled','shobushiPushCombinedThreshold','shobushiPushCombinedSave'])$(id).disabled=disabled;
+}
+function shobushiPushPrefDirty(){
+ return $('shobushiPushThreshold').value!==String(shobushiPushMinOdds)||$('shobushiPushIndividualEnabled').checked!==shobushiPushIndividualEnabled||$('shobushiPushCombinedThreshold').value!==String(shobushiPushCombinedMinOdds)||$('shobushiPushCombinedEnabled').checked!==shobushiPushCombinedEnabled;
+}
+function shobushiPushPrefValid(data){
+ return shobushiPushThresholdValid(String(data?.min_odds))&&shobushiPushThresholdValid(String(data?.combined_min_odds))&&typeof data?.individual_enabled==='boolean'&&typeof data?.combined_enabled==='boolean';
+}
+function shobushiPushPrefRender(kind,data,saved=false){
+ const combined=kind==='combined',v=Number(combined?data.combined_min_odds:data.min_odds),on=combined?data.combined_enabled:data.individual_enabled;
+ if(combined){shobushiPushCombinedMinOdds=v;shobushiPushCombinedEnabled=on;}else{shobushiPushMinOdds=v;shobushiPushIndividualEnabled=on;}
+ $(combined?'shobushiPushCombinedThreshold':'shobushiPushThreshold').value=String(v);
+ $(combined?'shobushiPushCombinedEnabled':'shobushiPushIndividualEnabled').checked=on;
+ $(combined?'shobushiPushCombinedStatus':'shobushiPushThresholdStatus').textContent=(saved?'保存済み｜':'現在の設定｜')+(on?v+'倍以上で通知':'通知OFF');
+}
 async function shobushiPushLoadThreshold(){
  if(!shobushiRoomActive()||shobushiPushPrefBusy)return;
- const owner=cloudUser.id,seq=++shobushiPushPrefSeq,input=$('shobushiPushThreshold'),save=$('shobushiPushSave');
- if(shobushiPushPrefOwner!==owner){input.disabled=true;save.disabled=true;shobushiPushThresholdText('設定を取得中…');}
- // Preserve an unsaved edit when the app resumes after backgrounding.
- if(shobushiPushPrefOwner===owner&&input.value!==String(shobushiPushMinOdds))return;
+ const owner=cloudUser.id,seq=++shobushiPushPrefSeq;
+ if(shobushiPushPrefOwner!==owner)shobushiPushPrefControls(true);
+ if(shobushiPushPrefOwner===owner&&shobushiPushPrefDirty())return;
  try{
-  const {data,error}=await cloudClient.rpc('suijin_push_dev_threshold_v1');
+  const {data,error}=await cloudClient.rpc('suijin_push_dev_preferences_v2');
   if(seq!==shobushiPushPrefSeq||!suijinShobushiAllowed()||cloudUser?.id!==owner||shobushiPushPrefBusy)return;
-  if(error||!shobushiPushThresholdValid(String(data?.min_odds)))throw error||Error('invalid threshold');
-  if(shobushiPushPrefOwner===owner&&input.value!==String(shobushiPushMinOdds))return;
-  shobushiPushMinOdds=Number(data.min_odds);shobushiPushPrefOwner=owner;input.value=String(shobushiPushMinOdds);input.disabled=false;save.disabled=false;
-  shobushiPushThresholdText('現在の通知基準：'+shobushiPushMinOdds+'倍以上');
-  shobushiPushBadge();
- }catch(e){if(seq===shobushiPushPrefSeq&&suijinShobushiAllowed()&&cloudUser?.id===owner)shobushiPushThresholdText('設定を取得できません。タブを開き直してください。');}
+  if(error||!shobushiPushPrefValid(data))throw error||Error('invalid preferences');
+  if(shobushiPushPrefOwner===owner&&shobushiPushPrefDirty())return;
+  shobushiPushPrefOwner=owner;shobushiPushPrefRender('individual',data);shobushiPushPrefRender('combined',data);shobushiPushPrefControls(false);shobushiPushBadge();
+ }catch(e){if(seq===shobushiPushPrefSeq&&suijinShobushiAllowed()&&cloudUser?.id===owner){shobushiPushThresholdText('設定を取得できません。タブを開き直してください。');$('shobushiPushCombinedStatus').textContent='設定を取得できません。';}}
 }
-$('shobushiPushSave').onclick=async()=>{
+async function shobushiPushPrefSave(kind){
  if(!shobushiRoomActive()||shobushiPushPrefBusy||shobushiPushPrefOwner!==cloudUser.id)return;
- const input=$('shobushiPushThreshold'),save=$('shobushiPushSave'),owner=cloudUser.id;
- if(!shobushiPushThresholdValid(input.value)){shobushiPushThresholdText('1〜99999の整数を入力してください。');return;}
- const value=Number(input.value);shobushiPushPrefBusy=true;++shobushiPushPrefSeq;input.disabled=true;save.disabled=true;
+ const combined=kind==='combined',owner=cloudUser.id,input=$(combined?'shobushiPushCombinedThreshold':'shobushiPushThreshold'),on=$(combined?'shobushiPushCombinedEnabled':'shobushiPushIndividualEnabled').checked,status=$(combined?'shobushiPushCombinedStatus':'shobushiPushThresholdStatus');
+ if(!shobushiPushThresholdValid(input.value)){status.textContent='1〜99999の整数を入力してください。';return;}
+ const value=Number(input.value);shobushiPushPrefBusy=true;const seq=++shobushiPushPrefSeq;shobushiPushPrefControls(true);
  try{
-  const {data,error}=await cloudClient.rpc('suijin_push_dev_threshold_v1',{p_min_odds:value});
-  if(!suijinShobushiAllowed()||cloudUser?.id!==owner)return;
-  if(error||Number(data?.min_odds)!==value)throw error||Error('save failed');
-  shobushiPushMinOdds=value;input.value=String(value);shobushiPushThresholdText('保存済み｜'+value+'倍以上で通知');
-  shobushiPushBadge();
- }catch(e){if(suijinShobushiAllowed()&&cloudUser?.id===owner)shobushiPushThresholdText('保存できませんでした。現在の通知基準：'+shobushiPushMinOdds+'倍以上');}
- finally{shobushiPushPrefBusy=false;if(suijinShobushiAllowed()&&cloudUser?.id===owner){input.disabled=false;save.disabled=false;}}
-};
+  const {data,error}=await cloudClient.rpc('suijin_push_dev_preferences_v2',{p_kind:kind,p_enabled:on,p_min_odds:value});
+  if(seq!==shobushiPushPrefSeq||!suijinShobushiAllowed()||cloudUser?.id!==owner)return;
+  if(error||!shobushiPushPrefValid(data)||Number(combined?data.combined_min_odds:data.min_odds)!==value||(combined?data.combined_enabled:data.individual_enabled)!==on)throw error||Error('save failed');
+  shobushiPushPrefRender(kind,data,true);shobushiPushBadge();
+ }catch(e){if(seq===shobushiPushPrefSeq&&suijinShobushiAllowed()&&cloudUser?.id===owner)status.textContent='保存できませんでした。再試行してください。';}
+ finally{if(seq===shobushiPushPrefSeq){shobushiPushPrefBusy=false;if(suijinShobushiAllowed()&&cloudUser?.id===owner)shobushiPushPrefControls(false);}}
+}
+$('shobushiPushSave').onclick=()=>shobushiPushPrefSave('individual');
+$('shobushiPushCombinedSave').onclick=()=>shobushiPushPrefSave('combined');
 function shobushiPushText(t){$('shobushiPushStatus').textContent=t;}
 function shobushiPushButtons(on,ready){$('shobushiPushOn').disabled=on||!ready;$('shobushiPushOff').disabled=!on;$('shobushiPushTest').disabled=!on;shobushiPushBadge(on?'on':ready?'off':'unknown');}
 async function shobushiPushRpc(action,sub,owner=cloudUser?.id){
