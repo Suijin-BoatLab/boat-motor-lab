@@ -4200,7 +4200,24 @@ let targetSaleRequest=0,targetSaleOwner=null,targetSaleMode=null;
 const suijinTargetCaution="穴予想は高配当を重視しているため、本線予想に比べて的中率が低くなる傾向があります。実際の展示気配や直前情報をご確認のうえ、舟券の購入は慎重にご判断ください。的中・利益を保証するものではありません。";
 function resetTargetSale(){targetSaleRequest++;targetSaleOwner=null;targetSaleMode=null;$('targetSaleRows')?.replaceChildren();if($('targetSaleStatus'))$('targetSaleStatus').textContent=cloudUser?'更新を押してください。':'ログインが必要です。';}
 function suijinHoleDisplayName(key,name){const labels={pattern_45_reverse_20261209_v2:'穴予想A（抽出少）',pattern_45_linked_20261206:'穴予想B（抽出多）',pattern_35_branch_20261209_v2:'穴予想C（抽出多）',pattern_3course_attack_20261216_v2:'穴予想D（抽出少）'};if(Object.prototype.hasOwnProperty.call(labels,key))return labels[key];const s=String(name??'');if(/45.*逆転/.test(s))return labels.pattern_45_reverse_20261209_v2;if(/45連動型/.test(s))return labels.pattern_45_linked_20261206;if(/35.*分岐型/.test(s))return labels.pattern_35_branch_20261209_v2;if(/3コース攻撃型・厳選/.test(s))return labels.pattern_3course_attack_20261216_v2;return s;}
+let holePushPending=new URL(location.href).searchParams.get('room')==='targetSale',holePushOpening=false;
+function holePushOpen(){if(new URL(location.href).searchParams.get('room')==='targetSale')holePushPending=true;if(!holePushPending||holePushOpening||!!!cloudUser?.id)return;holePushOpening=true;setTimeout(()=>{holePushOpening=false;if(!!!cloudUser?.id)return;showTab('targetSale');if(!$('targetSale').classList.contains('hidden')){holePushPending=false;const u=new URL(location.href);u.searchParams.delete('room');history.replaceState(history.state,'',u.href);}},700);}
+navigator.serviceWorker?.addEventListener('message',e=>{if(e.data?.type==='SUIJIN_HOLE_OPEN'){holePushPending=true;holePushOpen();}});
+window.addEventListener('pageshow',holePushOpen);window.addEventListener('focus',holePushOpen);document.addEventListener('visibilitychange',()=>{if(!document.hidden)holePushOpen();});setInterval(holePushOpen,1000);
+async function holePushSetup(){
+const uid=cloudUser?.id,on=$('holePushOn'),off=$('holePushOff'),status=$('holePushStatus');if(!on||!off||!status)return;on.disabled=off.disabled=true;if(!uid||!cloudClient){status.textContent='ログインが必要です';return;}
+const same=()=>cloudUser?.id===uid;const rpc=async(name,args)=>{if(!same())throw Error('session changed');const {data,error}=await cloudClient.rpc(name,args);if(error)throw error;return data;};
+const pref=v=>rpc('suijin_hole_push_preference_v1',{p_enabled:v});
+const subRpc=(action,sub)=>{const j=sub?.toJSON();return rpc('suijin_hole_push_sub_v1',{action,p_endpoint:sub?.endpoint||null,p_p256dh:j?.keys?.p256dh||null,p_auth:j?.keys?.auth||null});};
+try{if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))throw Error('unsupported');
+const reg=await navigator.serviceWorker.register('./hole-push/sw.js',{scope:'./hole-push/'});if(!reg.active)await new Promise((resolve,reject)=>{const w=reg.installing||reg.waiting;if(!w)return reject(Error());const tick=()=>{if(w.state==='activated')resolve();else if(w.state==='redundant')reject(Error());};w.addEventListener('statechange',tick);tick();setTimeout(()=>reject(Error()),8000);});
+const key=(await subRpc('key')).public_key;const sub=await reg.pushManager.getSubscription();const st=sub?await subRpc('status',sub):null;const enabled=await pref(null);if(!same())return;const show=v=>{status.textContent=v?'穴狙い通知ON':'穴狙い通知OFF';on.disabled=v||!key;off.disabled=!v;};show(!!enabled&&!!st?.enabled&&Notification.permission==='granted');off.disabled=!enabled;
+on.onclick=async()=>{on.disabled=true;try{if(!same()||await Notification.requestPermission()!=='granted')throw Error();let s=await reg.pushManager.getSubscription();if(!s)s=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:shobushiPushBytes(key)});await subRpc('enable',s);await pref(true);if(same()){show(true);}}catch{if(same()){status.textContent='通知を有効にできませんでした';on.disabled=false;}}};
+off.onclick=async()=>{off.disabled=true;try{await pref(false);const s=await reg.pushManager.getSubscription();if(s)await subRpc('disable',s);if(same()){show(false);}}catch{if(same()){status.textContent='通知OFFを確認できませんでした';off.disabled=false;}}};
+}catch{if(same())status.textContent='通知設定を取得できません。ホーム画面から起動してください。';}
+}
 async function renderTargetSale(){
+ void holePushSetup();
  const status=$('targetSaleStatus'),box=$('targetSaleRows'),uid=cloudUser?.id,seq=++targetSaleRequest,mode=suijinEffectiveTestMode(),admin=suijinAdminNavAllowed();
  box.replaceChildren();if(!uid||!cloudClient){resetTargetSale();return;}
  targetSaleOwner=uid;targetSaleMode=mode;
