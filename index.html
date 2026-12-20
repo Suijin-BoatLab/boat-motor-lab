@@ -5614,6 +5614,10 @@ async function renderRacePredictionPurchasePanel({date,venue,raceNo,panel}){
   panel.innerHTML='<div class="empty">予想を購入・閲覧するにはログインしてください。</div>';
   return;
  }
+ const owner=cloudUser.id,quoteRevision=String((Number(panel.dataset.quoteRevision)||0)+1);
+ panel.dataset.quoteRevision=quoteRevision;
+ panel.dataset.quoteDate=date;panel.dataset.quoteVenue=venue;panel.dataset.quoteRace=String(raceNo);
+ const current=()=>cloudUser?.id===owner&&panel.dataset.quoteRevision===quoteRevision;
  try{
   const venueCode=Number(venueCodes?.[venue]);
   if(!Number.isInteger(venueCode)||!date)throw new Error('開催日または競艇場を特定できません。');
@@ -5622,6 +5626,7 @@ async function renderRacePredictionPurchasePanel({date,venue,raceNo,panel}){
    const params={p_race_date:date,p_venue_code:venueCode,p_race_no:Number(raceNo),p_confirm_purchase:false};
   const refreshWallet=async()=>{const out=document.getElementById('suijinWalletBalance');if(!out)return;const {data,error}=await cloudClient.from('point_accounts').select('balance').eq('user_id',cloudUser.id).maybeSingle();if(!error)out.textContent=Number(data?.balance||0).toLocaleString('ja-JP')+' pt';};
   const {data:access,error}=await cloudClient.rpc('suijin_open_prediction_purchase',params);
+  if(!current())return;
   if(error)throw error;
   if(!access)throw new Error('購入状態を確認できませんでした。');
   if(!access.available){
@@ -5642,9 +5647,15 @@ async function renderRacePredictionPurchasePanel({date,venue,raceNo,panel}){
    panel.insertAdjacentHTML('afterbegin',suijinWithdrawalNotice(withdrawnLanes));
     const buyButton=panel.querySelector('#buyRacePrediction-'+Number(raceNo));
    if(buyButton)buyButton.onclick=async()=>{
+    if(!current())return;
     buyButton.disabled=true;buyButton.textContent='購入処理中…';
     try{
+     const {data:fresh,error:quoteError}=await cloudClient.rpc('suijin_open_prediction_purchase',params);
+     if(!current())return;
+     if(quoteError)throw quoteError;
+     if(!fresh?.available||fresh.purchased||Number(fresh.price_points)!==price){await renderRacePredictionPurchasePanel({date,venue,raceNo,panel});return;}
      const {data:result,error:buyError}=await cloudClient.rpc('suijin_open_prediction_purchase',{...params,p_confirm_purchase:true});
+     if(!current())return;
      if(buyError)throw buyError;
      if(!result?.purchased){
       if(result?.insufficient_points){
@@ -5658,6 +5669,7 @@ async function renderRacePredictionPurchasePanel({date,venue,raceNo,panel}){
      await refreshWallet();
      await renderRacePredictionPurchasePanel({date,venue,raceNo,panel});
     }catch(buyError){
+     if(!current())return;
      buyButton.disabled=false;buyButton.textContent='購入を再試行';
      const message=escapeHtml(buyError?.message||String(buyError));
      let errorBox=panel.querySelector('[data-purchase-error]');
@@ -5704,6 +5716,7 @@ async function renderRacePredictionPurchasePanel({date,venue,raceNo,panel}){
   const oddsLabel=preferShared?'共通・締切付近参考オッズ（最終未確認／信頼度：'+(sharedOdds.confidence==='high'?'高':'通常')+'）':access.post_odds?.closing?'締切時保存オッズ':'保存済みオッズ';
   const norm=v=>String(v??'').replace(/[^1-6]/g,'');
   const oddsHtml=(stage,label)=>stage?(()=>{const bets=Array.isArray(stage.bet_combinations)?stage.bet_combinations:[];const matched=bets.map(b=>{const k=norm(b);const row=Array.isArray(raw)?raw.find(v=>norm(v?.combination??v?.bet??v?.key??v?.betting_number??v?.bet_no)===k):null;const n=Number(Array.isArray(raw)?row?.odds??row?.odds_value??row?.value??row?.payout_odds:raw?.[k[0]]?.[k[1]]?.[k[2]]??raw?.[k]);return {k,n:Number.isFinite(n)&&n>0?n:null};});const available=matched.filter(x=>x.n);const sum=matched.length&&available.length===matched.length?available.reduce((a,x)=>a+1/x.n,0):0;return '<section class="panel"><h4>'+label+'｜買い目別オッズ・合成オッズ</h4><p class="small muted">'+(raw?oddsLabel:'オッズ未取得')+'</p><div>'+matched.map(x=>'<span style="display:inline-block;margin:4px">'+esc(x.k.split('').join('-'))+'｜'+(x.n?x.n.toFixed(1)+'倍':'未取得')+'</span>').join('')+'</div><p style="color:#67e8f9;font-weight:900">合成オッズ：'+(sum?(1/sum).toFixed(2)+'倍':'算出保留（'+available.length+'/'+matched.length+'点取得）')+'</p></section>';})():'';
+  if(!current())return;
   panel.innerHTML=renderStage(pre,'事前予想')+oddsHtml(pre,'事前予想')+suijinWithdrawalNotice(withdrawnLanes,!!post)+(withdrawnLanes.length&&!post?'':renderStage(post,'展示後予想'))+oddsHtml(post,'展示後予想');
   if(access.admin_preview===true){
    const original=panel.innerHTML;
@@ -5726,9 +5739,20 @@ async function renderRacePredictionPurchasePanel({date,venue,raceNo,panel}){
   }
   panel.dataset.loaded='true';
  }catch(e){
+  if(!current())return;
   panel.innerHTML='<div class="empty">本線予想を読み込めませんでした：'+escapeHtml(e?.message||String(e))+'</div>';
  }
 }
+// An already open purchase panel must not keep yesterday's membership quote after returning to the app.
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden||!cloudUser)return;
+ for(const panel of document.querySelectorAll('[data-quote-date][data-quote-venue][data-quote-race]')){
+  if(panel.dataset.loaded!=='true'||!panel.getClientRects().length)continue;
+  const bounds=panel.getBoundingClientRect();if(bounds.bottom<=0||bounds.top>=window.innerHeight)continue;
+  if(panel.querySelector('button[id^="buyRacePrediction-"]:disabled')?.textContent==='購入処理中…')continue;
+  void renderRacePredictionPurchasePanel({date:panel.dataset.quoteDate,venue:panel.dataset.quoteVenue,raceNo:Number(panel.dataset.quoteRace),panel});
+ }
+});
 function loadUserPredictionForCurrentRace(){
  const key=predictionRaceKey($('predictionDate').value,$('predictionVenue').value,$('predictionRaceNo').value),saved=readPredictionStore(USER_PREDICTIONS_KEY)[key]||{};
  $('userPickFirst').value=saved.first||'';$('userPickSecond').value=saved.second||'';$('userPickThird').value=saved.third||'';$('userPredictionNote').value=saved.note||'';renderUserPredictionComparison();
@@ -8104,7 +8128,8 @@ async function renderVenueRaceCards(){
   panel.classList.toggle('hidden',!opening);
   b.setAttribute('aria-expanded',String(opening));
   b.classList.toggle('active',opening);
-  if(opening&&panel.dataset.loaded!=='true'){
+  if(opening){
+   // Recheck the server's current entitlement on every open; membership may change while the app stays open.
    await renderRacePredictionPurchasePanel({date,venue,raceNo:n,panel});
   }
  });
