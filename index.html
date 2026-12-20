@@ -4211,7 +4211,7 @@ async function renderTargetSale(){
  void holePushSetup();
  const status=$('targetSaleStatus'),box=$('targetSaleRows'),uid=cloudUser?.id,mode=suijinEffectiveTestMode();box.replaceChildren();status.textContent='読み込み中…';if(!cloudClient||!uid){status.textContent='ログインが必要です。';return;}
  const date=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
- try{const {data,error}=await cloudClient.rpc('suijin_target_catalog',{p_date:date});if(error)throw error;
+ try{if(!suijinAdminNavAllowed()){status.textContent='開発版の配信確認は管理者専用です。';return;}const {data,error}=await cloudClient.rpc('suijin_dev_confirmed_target_catalog_v1',{p_date:date});if(error)throw error;
  if(cloudUser?.id!==uid||suijinEffectiveTestMode()!==mode)return;
  const esc=v=>escapeHtml(String(v??'')),norm=v=>String(v??'').replace(/[^1-6]/g,''),preview=uid===suijinTestOwner&&mode!=='admin',rows=data||[];
  const cut=r=>{if(!r.cutoff_at)return null;const d=new Date(r.cutoff_at);return Number.isFinite(d.getTime())?d:null;},done=r=>r.methods?.find(m=>m.result_status==='checked'&&norm(m.result).length===3),cancelled=r=>Boolean(r.methods?.some(m=>m.result_status==='cancelled')),final=r=>Boolean(cancelled(r)||done(r)),closed=r=>r.sales_state==='closed'||Boolean(cut(r)&&cut(r).getTime()<=Date.now()),available=r=>r.sales_available===true&&!closed(r)&&Boolean(cut(r)),stateLabel=r=>closed(r)?'締切済み・結果待ち':r.sales_state==='waiting'?'投票受付前':r.sales_state==='disabled'?'決済準備中':available(r)?'投票受付中':'締切確認待ち';
