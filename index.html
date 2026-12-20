@@ -2925,10 +2925,17 @@ setInterval(()=>{if(!$('dailyPredictionResults')?.classList.contains('hidden'))r
 // 開発管理者限定・2026/12/20 朝の原本を維持した事前予想改訂。
 async function suijinDevBalanceMap(date){
  if(date!=='2026-12-20')return new Map();
- const {data,error}=await cloudClient.rpc('suijin_dev_balance_initial_v1',{p_date:date});
- if(error)throw new Error('開発版事前予想の取得に失敗しました: '+error.message);
- if(!Array.isArray(data)||data.length!==35)throw new Error('開発版事前予想の保存件数が一致しません');
- return new Map(data.map(v=>[Number(v.venue_code)+'-'+Number(v.race_no),v]));
+ // The development overlay is optional; the current common DB rows remain authoritative.
+ // After the common DB revision replaces the old six-point bets, the guarded RPC may return zero rows.
+ // Never block the current predictions or their summaries, or mix in a partial old overlay.
+ try{
+  const {data,error}=await cloudClient.rpc('suijin_dev_balance_initial_v1',{p_date:date});
+  if(error||!Array.isArray(data)||data.length!==35){
+   console.warn('開発専用の旧改訂は適用せず、共通DBの保存済み予想を表示します。',error?.message||('照合件数 '+(Array.isArray(data)?data.length:'不明')));
+   return new Map();
+  }
+  return new Map(data.map(v=>[Number(v.venue_code)+'-'+Number(v.race_no),v]));
+ }catch(e){console.warn('開発専用の旧改訂を取得できないため、共通DBの保存済み予想を表示します。',e);return new Map();}
 }
 function suijinDevBalanceOverlay(row,map,summary=false){
  if(!row||row.engine_version!=='standard_v1')return row;
