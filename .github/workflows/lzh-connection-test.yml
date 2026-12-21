@@ -1,0 +1,25 @@
+name: LZH connection test
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/lzh-connection-test.yml']
+permissions: {}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read-only connection check
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DEV_DB_URL }}
+          PGCONNECT_TIMEOUT: '15'
+        shell: bash
+        run: |
+          set -eu
+          test -n "$DB_URL"
+          case "$DB_URL" in
+            postgresql://suijin_lzh_worker.czvszhezzeksfftlorbz:*@aws-0-ap-northeast-1.pooler.supabase.com:5432/postgres?sslmode=require) ;;
+            *) echo 'Unexpected connection target'; exit 1;;
+          esac
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c "BEGIN READ ONLY; SELECT current_user = 'suijin_lzh_worker' AS correct_role; SELECT count(*) AS cached_files FROM private.suijin_lzh_fetch_cache_v1 WHERE race_date BETWEEN '2026-12-17' AND '2026-12-21'; ROLLBACK;" 
