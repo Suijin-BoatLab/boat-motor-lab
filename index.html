@@ -1896,7 +1896,7 @@ body[data-suijin-gate]:not([data-suijin-gate="open"]) #suijinSuspensionScreen{di
  <div class="notice">出典：<a href="https://www.kyoteibiyori.com/" target="_blank" rel="noopener">ボートレース日和</a>。コメントに記載された表現を原文のまま保存し、独自の勝負がけ判定や予想評価は行いません。</div>
 </section>
 
-<section id="targetSale" class="hidden"><div class="racecard-toolbar"><button type="button" class="btn secondary" onclick="showTab('home');window.scrollTo({top:0,behavior:'instant'})">← ダッシュボードへ戻る</button></div><div class="panel"><h2>穴狙いレース</h2><p class="small muted">ロジック・パターンの抽出レース｜1レース 500pt（プレミアム・管理者は見放題）</p><button class="btn" type="button" onclick="renderTargetSale()">更新</button><div class="panel" id="holePushPanel"><b>穴狙い配信通知</b><p id="holePushStatus" class="small muted" role="status">確認中</p><div class="grid"><button type="button" class="btn" id="holePushOn" disabled>通知ON</button><button type="button" class="btn secondary" id="holePushOff" disabled>通知OFF</button></div><button type="button" class="btn secondary" id="holePushTest" hidden disabled>テスト送信</button></div><p id="targetSaleStatus" role="status"></p><div id="targetSaleRows"></div><details id="dev45ShadowPanel" hidden style="margin-top:14px"><summary style="font-weight:800;cursor:pointer">開発検証｜45系穴予想</summary><p class="small muted">旧買い目の7日間固定検証と、12/16変更後の本番買い目を別表示。購入・ポイント消費なし。</p><div class="grid"><label>対象日<input type="date" id="dev45ShadowDate" min="2026-12-09" max="2026-12-21"></label><button type="button" class="btn secondary" id="dev45ShadowReload">更新</button></div><p id="dev45ShadowStatus" role="status" class="small muted"></p><div id="dev45ShadowRows"></div></details><button class="btn" type="button" onclick="showTab('home')">戻る</button></div></section>
+<section id="targetSale" class="hidden"><div class="racecard-toolbar"><button type="button" class="btn secondary" onclick="showTab('home');window.scrollTo({top:0,behavior:'instant'})">← ダッシュボードへ戻る</button></div><div class="panel"><h2>穴狙いレース</h2><p class="small muted">ロジック・パターンの抽出レース｜1レース 500pt（プレミアム・管理者は見放題）</p><button class="btn" type="button" onclick="renderTargetSale()">更新</button><div class="panel" id="holePushPanel"><b>穴狙い配信通知</b><p id="holePushStatus" class="small muted" role="status">確認中</p><div class="grid"><button type="button" class="btn" id="holePushOn" disabled>通知ON</button><button type="button" class="btn secondary" id="holePushOff" disabled>通知OFF</button></div><button type="button" class="btn secondary" id="holePushTest" hidden disabled>テスト送信</button><details id="holePushVenueDetails" style="margin-top:12px"><summary id="holePushVenueSummary" style="font-weight:800;cursor:pointer">通知対象場：確認中</summary><div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0"><button type="button" class="btn secondary" id="holePushVenueAll" disabled>全場選択</button><button type="button" class="btn secondary" id="holePushVenueNone" disabled>全解除</button></div><div id="holePushVenueGrid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px"></div><button type="button" class="btn" id="holePushVenueSave" style="margin-top:12px;width:100%" disabled>通知対象場を保存</button><p id="holePushVenueStatus" class="small muted" role="status" aria-live="polite">通知だけに適用されます。</p></details></div><p id="targetSaleStatus" role="status"></p><div id="targetSaleRows"></div><details id="dev45ShadowPanel" hidden style="margin-top:14px"><summary style="font-weight:800;cursor:pointer">開発検証｜45系穴予想</summary><p class="small muted">旧買い目の7日間固定検証と、12/16変更後の本番買い目を別表示。購入・ポイント消費なし。</p><div class="grid"><label>対象日<input type="date" id="dev45ShadowDate" min="2026-12-09" max="2026-12-21"></label><button type="button" class="btn secondary" id="dev45ShadowReload">更新</button></div><p id="dev45ShadowStatus" role="status" class="small muted"></p><div id="dev45ShadowRows"></div></details><button class="btn" type="button" onclick="showTab('home')">戻る</button></div></section>
 <section id="prediction" class="hidden">
  <div class="notice">率は対象日の前日までの過去6か月間を対象に、選手本人の実際の進入コース別に算出しています。対象日当日の結果は含みません。抽出時は枠なりを前提とし、直前情報の展示進入6艇分が揃い、1〜6コースの有効な組み合わせで枠なり以外と確認できたレースは除外します。展示進入は本番進入と異なる場合があります。展示進入未取得のレースは枠なり未確認として暫定判定します。履歴がない選手・コースは判定対象外です。表示率の横に分子／出走数を表示します。</div>
  <div class="panel" id="predictionMethodTrialCumulativePanel">
@@ -4211,6 +4211,31 @@ let holePushPending=new URL(location.href).searchParams.get('room')==='targetSal
 function holePushOpen(){if(new URL(location.href).searchParams.get('room')==='targetSale')holePushPending=true;if(!holePushPending||holePushOpening||!suijinAdminNavAllowed())return;holePushOpening=true;setTimeout(()=>{holePushOpening=false;if(!suijinAdminNavAllowed())return;showTab('targetSale');if(!$('targetSale').classList.contains('hidden')){holePushPending=false;const u=new URL(location.href);u.searchParams.delete('room');history.replaceState(history.state,'',u.href);}},700);}
 navigator.serviceWorker?.addEventListener('message',e=>{if(e.data?.type==='SUIJIN_HOLE_OPEN'){holePushPending=true;holePushOpen();}});
 window.addEventListener('pageshow',holePushOpen);window.addEventListener('focus',holePushOpen);document.addEventListener('visibilitychange',()=>{if(!document.hidden)holePushOpen();});setInterval(holePushOpen,1000);
+let holePushVenueSession=null;
+async function holePushVenueSetup(){
+ const uid=cloudUser?.id, grid=$('holePushVenueGrid'), summary=$('holePushVenueSummary'), all=$('holePushVenueAll'), none=$('holePushVenueNone'), save=$('holePushVenueSave'), status=$('holePushVenueStatus');
+ if(!grid||!summary||!all||!none||!save||!status)return;
+ const previous=holePushVenueSession;
+ if(uid&&previous?.uid===uid&&(previous.busy||previous.dirty))return;
+ const s={uid,busy:true,dirty:false,saved:[],selected:new Set(),ready:false};
+ holePushVenueSession=s;
+ const same=()=>holePushVenueSession===s&&cloudUser?.id===uid;
+ const controls=()=>{all.disabled=none.disabled=!s.ready||s.busy;save.disabled=!s.ready||s.busy||!s.dirty;for(const el of grid.querySelectorAll('input'))el.disabled=!s.ready||s.busy;};
+ const describe=a=>a.length===24?'全24場':a.length===0?'なし（通知なし）':a.length+'場（'+a.map(n=>venues[n-1]).join('・')+'）';
+ const refresh=()=>{s.dirty=s.saved.length!==s.selected.size||s.saved.some(n=>!s.selected.has(n));summary.textContent='通知対象場：'+describe(s.saved)+(s.dirty?' ／未保存':'');for(const el of grid.querySelectorAll('input'))el.checked=s.selected.has(Number(el.value));controls();};
+ const rpc=async codes=>{if(!same())throw Error('session changed');const {data,error}=await cloudClient.rpc('suijin_hole_push_venues_dev_v1',{p_venue_codes:codes});if(error)throw error;if(!Array.isArray(data)||data.some(n=>!Number.isInteger(n)||n<1||n>24)||new Set(data).size!==data.length)throw Error('invalid venues');return data;};
+ grid.replaceChildren();controls();summary.textContent='通知対象場：確認中';status.textContent='通知だけに適用されます。';
+ all.onclick=none.onclick=save.onclick=null;
+ if(!uid||!cloudClient){s.busy=false;summary.textContent='通知対象場：ログインが必要です';return;}
+ try{
+  const data=await rpc(null);if(!same())return;s.saved=data;s.selected=new Set(data);
+  venues.forEach((name,i)=>{const label=document.createElement('label'),input=document.createElement('input'),span=document.createElement('span');label.style.cssText='display:flex;align-items:center;gap:5px;padding:9px 5px;border:1px solid rgba(95,170,190,.32);border-radius:8px;min-width:0;font-size:14px;cursor:pointer';input.type='checkbox';input.value=String(i+1);input.style.cssText='width:18px;height:18px;flex:none;margin:0;accent-color:#23bfcf';span.textContent=name;label.append(input,span);grid.append(label);input.onchange=()=>{if(!same()||s.busy)return;if(input.checked)s.selected.add(i+1);else s.selected.delete(i+1);status.textContent='保存すると通知に反映されます。';refresh();};});
+  s.ready=true;s.busy=false;refresh();
+  all.onclick=()=>{if(!same()||s.busy)return;s.selected=new Set(venues.map((_,i)=>i+1));status.textContent='保存すると通知に反映されます。';refresh();};
+  none.onclick=()=>{if(!same()||s.busy)return;s.selected.clear();status.textContent='全解除を保存すると穴狙い通知は届きません。';refresh();};
+  save.onclick=async()=>{if(!same()||s.busy||!s.dirty)return;s.busy=true;controls();status.textContent='保存中…';try{const data=await rpc([...s.selected].sort((a,b)=>a-b));if(!same())return;s.saved=data;s.selected=new Set(data);status.textContent='保存しました。'+(data.length?'選択した場だけ通知されます。':'通知対象場はありません。');}catch{if(same())status.textContent='保存できませんでした。再度お試しください。';}finally{if(same()){s.busy=false;refresh();}}};
+ }catch{if(same()){s.busy=false;summary.textContent='通知対象場：取得失敗';status.textContent='更新して再度お試しください。';controls();}}
+}
 async function holePushSetup(){
 const uid=cloudUser?.id,on=$('holePushOn'),off=$('holePushOff'),status=$('holePushStatus');if(!on||!off||!status)return;on.disabled=off.disabled=true;if(!uid||!cloudClient){status.textContent='ログインが必要です';return;}
 const same=()=>cloudUser?.id===uid;const rpc=async(name,args)=>{if(!same())throw Error('session changed');const {data,error}=await cloudClient.rpc(name,args);if(error)throw error;return data;};
@@ -4226,6 +4251,7 @@ off.onclick=async()=>{off.disabled=true;try{await pref(false);const s=await reg.
 }
 async function renderTargetSale(){
  void holePushSetup();
+ void holePushVenueSetup();
  const status=$('targetSaleStatus'),box=$('targetSaleRows'),uid=cloudUser?.id,mode=suijinEffectiveTestMode();box.replaceChildren();status.textContent='読み込み中…';if(!cloudClient||!uid){status.textContent='ログインが必要です。';return;}
  const date=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
  try{if(!suijinAdminNavAllowed()){status.textContent='開発版の配信確認は管理者専用です。';return;}const {data,error}=await cloudClient.rpc('suijin_dev_confirmed_target_catalog_v1',{p_date:date});if(error)throw error;
