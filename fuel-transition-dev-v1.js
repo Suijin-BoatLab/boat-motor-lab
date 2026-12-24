@@ -38,10 +38,10 @@ function fuelAt(venue,date){
  if(rule.switch)kind=date>=rule.switch?'new':'old';
  else if(rule.knownNew&&date>=rule.knownNew)kind='new';
  else if(rule.oldFrom&&date>=rule.oldFrom&&date<=rule.oldTo)kind='old';
- return {...unknown,kind,label:kind==='new'?'新燃料':kind==='old'?'旧燃料':'燃料未確認'};
+ return {...unknown,kind,label:kind==='new'?'新燃料':kind==='old'?'旧燃料':'燃料未確認',note:kind==='unknown'?unknown.note:(rule.note||'')};
 }
 function transition(previous,current){
- if(previous.kind==='unknown'||current.kind==='unknown')return {label:'燃料未確認',changed:false};
+ if(previous.kind==='unknown'||current.kind==='unknown')return {label:previous.kind==='unknown'&&current.kind!=='unknown'?'前節未確認 → '+current.label:previous.kind!=='unknown'&&current.kind==='unknown'?previous.label+' → 今回未確認':'燃料未確認',changed:false};
  return {label:previous.kind===current.kind?current.label+'継続':previous.label+' → '+current.label,changed:previous.kind!==current.kind};
 }
 // Return true only for an actual start, false for withdrawal, null for incomplete data.

@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const f=require('../fuel-transition-dev-v1.js');let checks=0;
 const eq=(a,b)=>{assert.deepEqual(a,b);checks++;};
-eq(f.fuelAt(1,'2026-12-20').kind,'old');eq(f.fuelAt(1,'2026-12-21').kind,'new');
+eq(f.fuelAt(1,'2026-12-21').note,'');eq(f.transition({kind:'unknown'},{kind:'new',label:'新燃料'}).label,'前節未確認 → 新燃料');eq(f.fuelAt(1,'2026-12-20').kind,'old');eq(f.fuelAt(1,'2026-12-21').kind,'new');
 eq(f.fuelAt(9,'2026-12-09').kind,'old');eq(f.fuelAt(9,'2026-12-10').kind,'new');
 eq(f.fuelAt(10,'2027-03-15').kind,'unknown');eq(f.fuelAt(14,'2027-04-15').kind,'unknown');
 eq(f.fuelAt(21,'2026-12-24').kind,'unknown');eq(f.fuelAt(19,'2026-12-24').kind,'unknown');
