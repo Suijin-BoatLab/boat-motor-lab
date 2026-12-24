@@ -1718,7 +1718,10 @@ html.suijin-admin-nav-allowed #backup #suijinFuelSwitch{display:block!important}
 <style id="suijin-fuel-transition-dev-style">
 #racecards .racecard-fuel-transition{display:block;white-space:normal;margin-top:7px;padding-top:6px;border-top:1px solid #435267;line-height:1.4;font-size:11px!important;max-width:100%;text-align:left}
 #racecards .racecard-fuel-transition .fuel-transition-label,#racecards .racecard-fuel-transition .fuel-transition-order{display:block;font-size:11px!important;line-height:1.4!important;color:#b9c8d5!important;white-space:normal}
-#racecards .racecard-fuel-transition .fuel-transition-changed{color:#f4c45e!important;font-weight:800}
+/* Keep player names readable on the dark racecard background. */
+#racecards .racecard-wide-table .racecard-racer button.racecard-racer-profile{color:#f8fafc!important;text-decoration-color:#b8c8d8!important}
+#racecards .racecard-fuel-transition .fuel-transition-label.fuel-transition-changed{display:block;background:#ffbf69!important;color:#271500!important;border:2px solid #ff921f;border-radius:6px;padding:5px 6px;margin:2px 0 5px;font-weight:900;line-height:1.5!important;box-shadow:0 0 0 1px rgba(255,146,31,.2)}
+#racecards .racecard-fuel-transition:has(>.fuel-transition-changed){border-top-color:#ffbf69}
 #racecards .fuel-transition-detail{font-size:11px;white-space:normal;color:#b9c8d5}
 #racecards .fuel-transition-detail summary{cursor:pointer;padding:6px 0;min-height:30px;font-size:10px}
 #racecards .fuel-transition-detail div{white-space:normal;overflow-wrap:anywhere;font-size:11px!important;line-height:1.5}
