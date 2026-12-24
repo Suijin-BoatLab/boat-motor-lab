@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#090d14">
-<meta name="suijin-app-release" content="20261224-fuel-table-v1-development">
+<meta name="suijin-app-release" content="20261224-racer-fuel-transition-dev-v1">
 <link rel="manifest" href="./shobushi-push.webmanifest">
 <meta name="description" content="BOAT MOTOR LAB｜ボートレースの開催情報、レース記録、選手・モーター履歴、F管理をまとめる分析ツール。">
 <title>【開発用】BOAT MOTOR LAB｜レース別機力分析</title>
@@ -1714,6 +1714,17 @@ html.suijin-admin-nav-allowed #backup #suijinFuelSwitch{display:block!important}
 #suijinFuelSwitch a{color:var(--blue);text-decoration:underline;display:inline-block;padding:5px 0}
 #suijinFuelSwitch summary{padding:10px 0;min-height:44px}
 </style>
+
+<style id="suijin-fuel-transition-dev-style">
+#racecards .racecard-fuel-transition{display:block;white-space:normal;margin-top:7px;padding-top:6px;border-top:1px solid #435267;line-height:1.4;font-size:11px!important;max-width:100%;text-align:left}
+#racecards .racecard-fuel-transition .fuel-transition-label,#racecards .racecard-fuel-transition .fuel-transition-order{display:block;font-size:11px!important;line-height:1.4!important;color:#b9c8d5!important;white-space:normal}
+#racecards .racecard-fuel-transition .fuel-transition-changed{color:#f4c45e!important;font-weight:800}
+#racecards .fuel-transition-detail{font-size:11px;white-space:normal;color:#b9c8d5}
+#racecards .fuel-transition-detail summary{cursor:pointer;padding:6px 0;min-height:30px;font-size:10px}
+#racecards .fuel-transition-detail div{white-space:normal;overflow-wrap:anywhere;font-size:11px!important;line-height:1.5}
+#racecards .fuel-transition-detail a{color:#80cfff;text-decoration:underline;display:inline-block;padding:6px 0}
+#racecards .fuel-transition-help{margin:8px 0;line-height:1.6}
+</style>
 </head>
 <body data-suijin-gate="checking"><section id="suijinSuspensionScreen" role="region" aria-labelledby="suijinSuspensionTitle">
 <div class="suspension-card">
@@ -2413,6 +2424,7 @@ setInterval(()=>{if(!document.hidden)void check();},300000);
 void check(true);
 })();</script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script defer src="./fuel-transition-dev-v1.js"></script>
 <script>
 /* Capture the first startup failure before the large application script executes. */
 window.__bmlBootError=null;
@@ -7484,7 +7496,7 @@ async function renderVenueRaceCards(){
    const branch=placeVal(p.branch_name,p.branch_number,p.branch),birth=placeVal(p.birthplace,p.home_town,p.home,profileByReg[reg]);
    return '<tr>'+
     '<td class="racecard-sticky-lane"><span class="racecard-lane l'+lane+'">'+lane+'</span></td>'+
-    '<td class="racecard-racer"><button type="button" class="racecard-racer-profile" data-racer-profile-reg="'+escapeRaceText(reg)+'" data-racer-profile-lane="'+lane+'" data-racer-profile-course="'+lane+'">'+val(p.name)+'</button><small>'+val(p.number)+'</small><strong>'+val(rank)+'</strong></td>'+
+    '<td class="racecard-racer"><button type="button" class="racecard-racer-profile" data-racer-profile-reg="'+escapeRaceText(reg)+'" data-racer-profile-lane="'+lane+'" data-racer-profile-course="'+lane+'">'+val(p.name)+'</button><small>'+val(p.number)+'</small><strong>'+val(rank)+'</strong><div class="racecard-fuel-transition" data-fuel-reg="'+escapeRaceText(reg)+'" data-fuel-race="'+n+'" aria-live="polite"><span>前節燃料未確認</span></div></td>'+
     '<td>'+age+'歳<br>'+weight+'kg</td>'+
     '<td data-racer-reg="'+escapeRaceText(reg)+'" data-branch="'+branch+'">'+branch+'<br>'+birth+'</td>'+
     '<td>F'+fCount+'<br>L'+lCount+'</td>'+
@@ -7499,7 +7511,7 @@ async function renderVenueRaceCards(){
   }).join('');
   const title=[race.title,race.subtitle].filter(Boolean).map(escapeRaceText).join('｜');
   const cutoff=race.closed_at?escapeRaceText(race.closed_at.slice(11,16)+'締切'):'';
-  return `<article class="panel" id="racecard-${n}"><div class="racecard-heading"><div><h2>${n}R ${title||'出走表'}</h2><div class="racecard-meta">${cutoff}　${race.day_number_source?escapeRaceText(race.day_number_source):''}</div></div><span class="tag">${Object.keys(racers).length||0}艇</span></div><div id="raceEntrySection-${n}" class="hidden"><div class="racecard-scroll-hint">表は左右にスワイプして確認できます　›</div><div class="racecard-wide-scroll" tabindex="0" aria-label="出走表。左右にスクロールできます"><table class="racecard-wide-table"><thead><tr><th class="racecard-sticky-lane">枠</th><th>選手・級別</th><th>年齢／体重</th><th>支部／出身</th><th>F／L</th><th>平均ST／予測ST</th><th>全国勝率<br>2連率<br>3連率</th><th>当地勝率<br>2連率<br>3連率</th><th>モーターNo.<br>過去成績</th><th>ボートNo.<br>過去成績</th><th>体重調整／チルト</th><th>展示タイム／展示ST</th></tr></thead><tbody>${rows||'<tr><td colspan="12">出走表データなし</td></tr>'}</tbody></table></div><div class="racecard-series-wrap"><h3>節間成績</h3><div class="racecard-series-scroll"><table class="racecard-series-table"><thead><tr><th class="racecard-sticky-lane">枠</th><th>選手</th><th>初日</th><th>2日目</th><th>3日目</th><th>4日目</th><th>5日目</th><th>最終日</th><th>早見</th></tr></thead><tbody>${Object.keys(racers).sort((a,b)=>Number(a)-Number(b)).map(k=>{const p=racers[k]||{},lane=Number(p.entry_number||k);return '<tr><td class="racecard-sticky-lane"><span class="racecard-lane l'+lane+'">'+lane+'</span></td><td class="racecard-racer"><b>'+escapeRaceText(p.name||'—')+'</b></td>'+Array.from({length:6},(_,i)=>'<td class="racecard-series-cell" data-series-reg="'+escapeRaceText(p.number||'')+'" data-series-day="'+(i+1)+'">—</td>').join('')+'<td>'+escapeRaceText(p.early_race||p.early_race_no||'—')+'</td></tr>';}).join('')}</tbody></table></div><p class="small muted" id="racecardSeriesStatus-${n}">節間成績を確認しています。</p></div></div><div class="venue-race-menu">
+  return `<article class="panel" id="racecard-${n}"><div class="racecard-heading"><div><h2>${n}R ${title||'出走表'}</h2><div class="racecard-meta">${cutoff}　${race.day_number_source?escapeRaceText(race.day_number_source):''}</div></div><span class="tag">${Object.keys(racers).length||0}艇</span></div><div id="raceEntrySection-${n}" class="hidden"><div class="racecard-scroll-hint">表は左右にスワイプして確認できます　›</div><div class="racecard-wide-scroll" tabindex="0" aria-label="出走表。左右にスクロールできます"><table class="racecard-wide-table"><thead><tr><th class="racecard-sticky-lane">枠</th><th>選手・級別</th><th>年齢／体重</th><th>支部／出身</th><th>F／L</th><th>平均ST／予測ST</th><th>全国勝率<br>2連率<br>3連率</th><th>当地勝率<br>2連率<br>3連率</th><th>モーターNo.<br>過去成績</th><th>ボートNo.<br>過去成績</th><th>体重調整／チルト</th><th>展示タイム／展示ST</th></tr></thead><tbody>${rows||'<tr><td colspan="12">出走表データなし</td></tr>'}</tbody></table></div><p class="small muted fuel-transition-help">燃料履歴（開発検証）：各選手欄に前節→今回の燃料と、このレースを含む今節の出走順を表示。前節は保存済み履歴の直近出走を使用し、履歴欠損時は実際の前節と異なる場合があります。欠場は走数から除き、前走の結果未取得時は未確認とします。</p><div class="racecard-series-wrap"><h3>節間成績</h3><div class="racecard-series-scroll"><table class="racecard-series-table"><thead><tr><th class="racecard-sticky-lane">枠</th><th>選手</th><th>初日</th><th>2日目</th><th>3日目</th><th>4日目</th><th>5日目</th><th>最終日</th><th>早見</th></tr></thead><tbody>${Object.keys(racers).sort((a,b)=>Number(a)-Number(b)).map(k=>{const p=racers[k]||{},lane=Number(p.entry_number||k);return '<tr><td class="racecard-sticky-lane"><span class="racecard-lane l'+lane+'">'+lane+'</span></td><td class="racecard-racer"><b>'+escapeRaceText(p.name||'—')+'</b></td>'+Array.from({length:6},(_,i)=>'<td class="racecard-series-cell" data-series-reg="'+escapeRaceText(p.number||'')+'" data-series-day="'+(i+1)+'">—</td>').join('')+'<td>'+escapeRaceText(p.early_race||p.early_race_no||'—')+'</td></tr>';}).join('')}</tbody></table></div><p class="small muted" id="racecardSeriesStatus-${n}">節間成績を確認しています。</p></div></div><div class="venue-race-menu">
  <button type="button" data-race-menu="entry" data-race-no="${n}" aria-expanded="false">出走表</button>
  <button type="button" data-race-menu="frame" data-race-no="${n}">枠別情報</button>
  <button type="button" data-race-menu="odds" data-race-no="${n}">オッズ</button>
@@ -8479,6 +8491,7 @@ async function renderVenueRaceCards(){
 
  loadRacecardSeriesHistory({date,venue,races:rs,dayNo:seriesDayNo});
  loadSavedRaceResultsForVenue(date,venue);
+ window.SuijinFuelTransition?.mount({container:$('racecardList'),date,venue:Number(venueCodes[venue]),races:rs,session:()=>({client:cloudClient,user:cloudUser?.id||null,ready:cloudInitPromise})});
  $('racecardList').querySelectorAll('[data-entry-race]').forEach(b=>b.onclick=()=>{const n=Number(b.dataset.entryRace);showTab('entry');$('venue').value=homeVenue;$('raceDate').value=date;$('raceNo').value=String(n);$('fetchMsg').textContent='開催一覧で選択したレースです。「選択レースのデータを取得」から出走表を読み込めます。';});
 }
 
