@@ -4535,9 +4535,401 @@ var shobushiPushIndividualEnabled=true,shobushiPushCombinedEnabled=false,shobush
 var shobushiPushIndividualScope='both',shobushiPushCombinedScope='both',shobushiPushState='unknown';
 function shobushiPushThresholdText(t){$('shobushiPushThresholdStatus').textContent=t;}
 function shobushiPushThresholdValid(v){return /^\d+$/.test(v)&&Number(v)>=1&&Number(v)<=99999;}
-function shobushiPushScopeLabel(v){return {pre:'事�
-... 40251 bytes omitted ...
-vestment)+'</b></td><td style="color:'+(profit>=0?'#20c997':'#ff7188')+'">'+yen(profit)+'</td></tr>';
+function shobushiPushScopeLabel(v){return {pre:'事前',post:'展示後',both:'両方'}[v]||'両方';}
+function shobushiPushResetCombined(){
+ shobushiPushIndividualScope=shobushiPushCombinedScope='both';
+ $('shobushiPushIndividualEnabled').checked=true;$('shobushiPushCombinedEnabled').checked=false;$('shobushiPushCombinedThreshold').value='30';
+ $('shobushiPushIndividualScope').value=$('shobushiPushCombinedScope').value='both';
+ $('shobushiPushDetails').open=false;shobushiPushPrefControls(true);
+}
+function shobushiPushBadge(state=shobushiPushState){
+ shobushiPushState=state;const badge=$('shobushiPushBadge');if(!badge)return;
+ badge.dataset.state=state;
+ const known=cloudUser?.id&&shobushiPushPrefOwner===cloudUser.id;
+ badge.textContent=state==='on'?'端末通知ON':state==='off'?'端末通知OFF':state==='unavailable'?'端末通知不可':'通知確認中';
+ $('shobushiPushSummary').textContent=known?('個別：'+(shobushiPushIndividualEnabled?shobushiPushMinOdds+'倍・'+shobushiPushScopeLabel(shobushiPushIndividualScope):'OFF')+' ｜ 合成：'+(shobushiPushCombinedEnabled?shobushiPushCombinedMinOdds+'倍・'+shobushiPushScopeLabel(shobushiPushCombinedScope):'OFF'))+(shobushiPushPrefDirty()?'（未保存）':''):'設定確認中';
+}
+function shobushiPushThresholdLabel(){return '締切5分以内｜設定した基準オッズで通知します。';}
+function shobushiPushPrefControls(disabled){
+ for(const id of ['shobushiPushThreshold','shobushiPushSave','shobushiPushIndividualEnabled','shobushiPushCombinedEnabled','shobushiPushCombinedThreshold','shobushiPushIndividualScope','shobushiPushCombinedScope'])$(id).disabled=disabled;
+}
+function shobushiPushPrefDirty(){
+ return $('shobushiPushThreshold').value!==String(shobushiPushMinOdds)||$('shobushiPushIndividualEnabled').checked!==shobushiPushIndividualEnabled||$('shobushiPushCombinedThreshold').value!==String(shobushiPushCombinedMinOdds)||$('shobushiPushCombinedEnabled').checked!==shobushiPushCombinedEnabled||$('shobushiPushIndividualScope').value!==shobushiPushIndividualScope||$('shobushiPushCombinedScope').value!==shobushiPushCombinedScope;
+}
+function shobushiPushPrefValid(data){
+ return shobushiPushThresholdValid(String(data?.min_odds))&&shobushiPushThresholdValid(String(data?.combined_min_odds))&&typeof data?.individual_enabled==='boolean'&&typeof data?.combined_enabled==='boolean'&&['pre','post','both'].includes(data?.individual_scope)&&['pre','post','both'].includes(data?.combined_scope);
+}
+function shobushiPushPrefRender(data,saved=false){
+ shobushiPushMinOdds=Number(data.min_odds);shobushiPushIndividualEnabled=data.individual_enabled;
+ shobushiPushCombinedMinOdds=Number(data.combined_min_odds);shobushiPushCombinedEnabled=data.combined_enabled;
+ shobushiPushIndividualScope=data.individual_scope;shobushiPushCombinedScope=data.combined_scope;
+ $('shobushiPushThreshold').value=String(shobushiPushMinOdds);$('shobushiPushIndividualEnabled').checked=shobushiPushIndividualEnabled;
+ $('shobushiPushCombinedThreshold').value=String(shobushiPushCombinedMinOdds);$('shobushiPushCombinedEnabled').checked=shobushiPushCombinedEnabled;
+ $('shobushiPushIndividualScope').value=shobushiPushIndividualScope;$('shobushiPushCombinedScope').value=shobushiPushCombinedScope;
+ shobushiPushThresholdText(saved?'保存しました':'');shobushiPushBadge();
+}
+async function shobushiPushLoadThreshold(){
+ if(!shobushiRoomActive()||shobushiPushPrefBusy)return;
+ const owner=cloudUser.id,seq=++shobushiPushPrefSeq;
+ if(shobushiPushPrefOwner!==owner)shobushiPushPrefControls(true);
+ if(shobushiPushPrefOwner===owner&&shobushiPushPrefDirty())return;
+ try{
+  const {data,error}=await cloudClient.rpc('suijin_push_dev_preferences_v3');
+  if(seq!==shobushiPushPrefSeq||!suijinShobushiAllowed()||cloudUser?.id!==owner||shobushiPushPrefBusy)return;
+  if(error||!shobushiPushPrefValid(data))throw error||Error('invalid preferences');
+  if(shobushiPushPrefOwner===owner&&shobushiPushPrefDirty())return;
+  shobushiPushPrefOwner=owner;shobushiPushPrefRender(data);shobushiPushPrefControls(false);
+ }catch(e){if(seq===shobushiPushPrefSeq&&suijinShobushiAllowed()&&cloudUser?.id===owner){shobushiPushThresholdText('設定を取得できません。タブを開き直してください。');$('shobushiPushSummary').textContent='設定取得エラー';}}
+}
+async function shobushiPushPrefSave(){
+ if(!shobushiRoomActive()||shobushiPushPrefBusy||shobushiPushPrefOwner!==cloudUser.id)return;
+ const owner=cloudUser.id,individual=$('shobushiPushThreshold').value,combined=$('shobushiPushCombinedThreshold').value;
+ if(!shobushiPushThresholdValid(individual)||!shobushiPushThresholdValid(combined)){shobushiPushThresholdText('1〜99999の整数を入力してください。');return;}
+ const settings={min_odds:Number(individual),combined_min_odds:Number(combined),individual_enabled:$('shobushiPushIndividualEnabled').checked,combined_enabled:$('shobushiPushCombinedEnabled').checked,individual_scope:$('shobushiPushIndividualScope').value,combined_scope:$('shobushiPushCombinedScope').value};
+ if(!shobushiPushPrefValid(settings))return;
+ shobushiPushPrefBusy=true;const seq=++shobushiPushPrefSeq;shobushiPushPrefControls(true);
+ try{
+  const {data,error}=await cloudClient.rpc('suijin_push_dev_preferences_v3',{p_settings:settings});
+  if(seq!==shobushiPushPrefSeq||!suijinShobushiAllowed()||cloudUser?.id!==owner)return;
+  if(error||!shobushiPushPrefValid(data)||Object.keys(settings).some(k=>settings[k]!==data[k]))throw error||Error('save failed');
+  shobushiPushPrefRender(data,true);
+ }catch(e){if(seq===shobushiPushPrefSeq&&suijinShobushiAllowed()&&cloudUser?.id===owner)shobushiPushThresholdText('保存できませんでした。再試行してください。');}
+ finally{if(seq===shobushiPushPrefSeq){shobushiPushPrefBusy=false;if(suijinShobushiAllowed()&&cloudUser?.id===owner)shobushiPushPrefControls(false);}}
+}
+$('shobushiPushSave').onclick=shobushiPushPrefSave;
+for(const id of ['shobushiPushThreshold','shobushiPushCombinedThreshold','shobushiPushIndividualEnabled','shobushiPushCombinedEnabled','shobushiPushIndividualScope','shobushiPushCombinedScope'])$(id).addEventListener('input',()=>{shobushiPushBadge();shobushiPushThresholdText(shobushiPushPrefDirty()?'一括保存で反映':'');});
+function shobushiPushText(t){$('shobushiPushStatus').textContent=t;}
+function shobushiPushButtons(on,ready){$('shobushiPushOn').disabled=on||!ready;$('shobushiPushOff').disabled=!on;$('shobushiPushTest').disabled=!on;shobushiPushBadge(on?'on':ready?'off':'unknown');}
+async function shobushiPushRpc(action,sub,owner=cloudUser?.id){
+ if(!suijinShobushiAllowed()||cloudUser?.id!==owner)throw Error('本線30日見放題の特別会員・管理者専用です');
+ const j=sub?.toJSON(),keys=j?.keys||{};
+ const {data,error}=await cloudClient.rpc('suijin_push_dev_admin_v1',{p_action:action,p_endpoint:j?.endpoint||null,p_p256dh:keys.p256dh?.replace(/=+$/,'')||null,p_auth:keys.auth?.replace(/=+$/,'')||null});
+ if(error||cloudUser?.id!==owner||!suijinShobushiAllowed())throw error||Error('account changed');return data;
+}
+async function shobushiPushSetup(){
+ if(!suijinShobushiAllowed()||!shobushiRoomActive())return;
+ const owner=cloudUser.id;
+ shobushiPushButtons(false,false);
+ const apple=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ const android=/Android/i.test(navigator.userAgent)&&/Chrome\//i.test(navigator.userAgent)&&!(/; wv\)/i.test(navigator.userAgent));
+ if(!apple&&!android){shobushiPushBadge('unavailable');shobushiPushText('iPhone/iPadはSafari、AndroidはChromeで開いてください。');return;}
+ if(apple&&!(navigator.standalone||matchMedia('(display-mode: standalone)').matches)){shobushiPushBadge('unavailable');shobushiPushText('iPhone/iPadのSafariで開き、ホーム画面に追加して起動してください。');return;}
+ if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){shobushiPushBadge('unavailable');shobushiPushText('この端末は通知に対応していません。');return;}
+ try{
+  if(Notification.permission==='denied'){shobushiPushBadge('off');shobushiPushText(android?'通知が拒否されています。Androidのアプリ通知とChromeのサイト通知設定から許可してください。':'通知が拒否されています。iPhoneの設定から許可してください。');return;}
+  const ownRegistration=await navigator.serviceWorker.register('./shobushi-push-sw.js',{scope:'./'});
+  const registration=ownRegistration.active?ownRegistration:await navigator.serviceWorker.ready;if(registration.scope!==ownRegistration.scope)throw Error('notification scope mismatch');if(cloudUser?.id!==owner||!shobushiRoomActive())return;
+  const key=await shobushiPushRpc('key',null,owner);shobushiPushRegistration=registration;shobushiPushKey=key.public_key;
+  const sub=await shobushiPushRegistration.pushManager.getSubscription();
+  const current=sub?await shobushiPushRpc('status',sub,owner):null;
+  if(cloudUser?.id!==owner||!shobushiRoomActive())return;
+  const on=!!current?.enabled&&Notification.permission==='granted';
+  shobushiPushButtons(on,!!shobushiPushKey);
+  shobushiPushText(on?shobushiPushThresholdLabel():shobushiPushKey?'通知OFF｜必要な場合だけ有効にしてください。':'通知準備中。再度タブを開いてください。');
+ }catch(e){shobushiPushText('通知設定を取得できません。再度タブを開いてください。');}
+}
+function shobushiPushBytes(s){const b=atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4));return Uint8Array.from(b,c=>c.charCodeAt(0));}
+$('shobushiPushOn').onclick=async()=>{
+ if(!shobushiRoomActive()||!shobushiPushKey||!shobushiPushRegistration)return;
+ const owner=cloudUser.id;
+ shobushiPushButtons(false,false);
+ try{
+  if(await Notification.requestPermission()!=='granted')throw Error('通知が許可されませんでした');
+  if(cloudUser?.id!==owner||!shobushiRoomActive())return;
+  let sub=await shobushiPushRegistration.pushManager.getSubscription();
+  if(!sub)sub=await shobushiPushRegistration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:shobushiPushBytes(shobushiPushKey)});
+  await shobushiPushRpc('enable',sub,owner);
+  shobushiPushButtons(true,true);shobushiPushText(shobushiPushThresholdLabel());
+ }catch(e){if(cloudUser?.id!==owner||!shobushiRoomActive())return;shobushiPushText('ONにできませんでした。通知許可を確認し、再度お試しください。');shobushiPushButtons(false,true);shobushiPushBadge('unknown');}
+};
+$('shobushiPushOff').onclick=async()=>{
+ if(!shobushiRoomActive()||!shobushiPushRegistration)return;
+ const owner=cloudUser.id;
+ try{const sub=await shobushiPushRegistration.pushManager.getSubscription();if(sub){await shobushiPushRpc('disable',sub,owner);await sub.unsubscribe();}shobushiPushButtons(false,true);shobushiPushText('通知OFF');}
+ catch(e){if(cloudUser?.id!==owner||!shobushiRoomActive())return;shobushiPushBadge('unknown');shobushiPushText('OFF処理に失敗しました。もう一度お試しください。');}
+};
+$('shobushiPushTest').onclick=async()=>{
+ if(!shobushiRoomActive()||!shobushiPushRegistration)return;
+ const owner=cloudUser.id;
+ try{const sub=await shobushiPushRegistration.pushManager.getSubscription();if(!sub)throw Error();await shobushiPushRpc('test',sub,owner);shobushiPushText('テスト通知を予約しました。約20秒後から受信を確認してください。');}
+ catch(e){if(cloudUser?.id!==owner||!shobushiRoomActive())return;shobushiPushText('送信予約できませんでした。1分後に再試行してください。');}
+};
+function shobushiPushOpen(){
+ if(!suijinShobushiAllowed())return;
+ const u=new URL(location.href);if(u.searchParams.get('room')!=='shobushi')return;
+ u.searchParams.delete('room');history.replaceState(history.state,'',u.href);
+ setTimeout(()=>{if(suijinShobushiAllowed())showTab('shobushiRoom');},300);
+}
+
+var shobushiRoomState;
+var shobushiVirtualPref={owner:null,minimum:null,dirty:false,busy:false,sequence:0};
+function resetShobushiVirtual(){
+ const p=shobushiVirtualPref;p.owner=null;p.minimum=null;p.dirty=false;p.busy=false;++p.sequence;
+ $('shobushiVirtualSettingsPanel').hidden=true;
+ $('shobushiVirtualThreshold').value='80';$('shobushiVirtualThreshold').disabled=true;
+ $('shobushiVirtualSave').disabled=true;$('shobushiVirtualStatus').textContent='設定を取得中…';
+}
+function shobushiVirtualValid(value){return /^\d+(?:\.\d)?$/.test(String(value))&&Number(value)>=1&&Number(value)<=99999.9;}
+function renderShobushiVirtual(data,sequence){
+ const p=shobushiVirtualPref,panel=$('shobushiVirtualSettingsPanel');
+ if(!suijinAdminNavAllowed()||!shobushiRoomActive()||!shobushiVirtualValid(data?.virtual_minimum_odds)){panel.hidden=true;return;}
+ if(sequence!==p.sequence||p.busy)return;
+ panel.hidden=false;
+ if(p.owner!==cloudUser.id){p.owner=cloudUser.id;p.dirty=false;}
+ p.minimum=Number(data.virtual_minimum_odds);
+ if(!p.dirty){$('shobushiVirtualThreshold').value=String(p.minimum);$('shobushiVirtualStatus').textContent='現在の設定：'+p.minimum+'倍以上';}
+ $('shobushiVirtualThreshold').disabled=false;$('shobushiVirtualSave').disabled=false;
+}
+$('shobushiVirtualThreshold').oninput=()=>{shobushiVirtualPref.dirty=true;};
+$('shobushiVirtualSave').onclick=async()=>{
+ const p=shobushiVirtualPref,input=$('shobushiVirtualThreshold'),save=$('shobushiVirtualSave'),status=$('shobushiVirtualStatus');
+ if(!suijinAdminNavAllowed()||!shobushiRoomActive()||p.busy||p.owner!==cloudUser.id)return;
+ if(!shobushiVirtualValid(input.value)){status.textContent='1〜99999.9の数値（小数第1位まで）を入力してください。';return;}
+ const value=Number(input.value),owner=cloudUser.id,seq=++p.sequence;
+ const valid=()=>seq===p.sequence&&cloudUser?.id===owner&&suijinAdminNavAllowed()&&shobushiRoomActive();
+ p.busy=true;input.disabled=save.disabled=true;status.textContent='保存中…';
+ try{
+  const {data,error}=await cloudClient.rpc('suijin_shobushi_virtual_dev_set_v2',{p_min_odds:value});
+  if(!valid())return;
+  if(error||Number(data?.minimum_odds)!==value)throw error||Error('invalid response');
+  p.minimum=value;p.dirty=false;input.value=String(value);status.textContent='保存済み｜'+value+'倍以上';
+  const s=shobushiState();
+  if(s.data&&data.comparison_summary){s.data={...s.data,virtual_minimum_odds:value,comparison_summary:data.comparison_summary,comparison_threshold:data.comparison_threshold,comparison_coverage:data.comparison_coverage};s.mode='comparison';renderShobushiScore();}
+  else {void loadShobushiRoom();}
+ }catch(e){if(valid()){p.dirty=true;status.textContent='保存結果を確認できません。再読み込みで現在の設定を確認してください。';}}
+ finally{if(valid()){p.busy=false;input.disabled=save.disabled=false;}}
+};
+function shobushiState(){return shobushiRoomState||(shobushiRoomState={generation:0,timer:null,tick:null,busy:false,data:null,base:0,scope:'today',mode:'comparison'});}
+function shobushiRoomActive(){return suijinShobushiAllowed()&&!!cloudClient&&!document.hidden&&!$('shobushiRoom')?.classList.contains('hidden');}
+function stopShobushiRoom(){resetShobushiVirtual();const s=shobushiState();s.generation++;clearInterval(s.timer);clearInterval(s.tick);s.timer=s.tick=null;s.busy=false;s.data=null;$('shobushiRoomRows')?.replaceChildren();$('shobushiScoreMetrics')?.replaceChildren();$('shobushiFixedActive')?.replaceChildren();if($('shobushiFixedActivePanel'))$('shobushiFixedActivePanel').hidden=true;if($('shobushiScoreNote'))$('shobushiScoreNote').textContent='集計を取得中…';if($('shobushiScoreCompact'))$('shobushiScoreCompact').textContent='集計を取得中…';const status=$('shobushiRoomStatus');if(status)status.textContent='準備中';}
+function renderShobushiScore(){
+ if(!suijinAdminNavAllowed())return;
+ const s=shobushiState(),comparison=s.mode==='comparison',data=(comparison?s.data?.comparison_summary:s.data?.summary)?.[s.scope],box=$('shobushiScoreMetrics'),note=$('shobushiScoreNote');
+ $('shobushiCompareMode').setAttribute('aria-pressed',String(comparison));$('shobushiActualMode').setAttribute('aria-pressed',String(!comparison));
+ if(!box||!note)return;
+ $('shobushiScoreToday').setAttribute('aria-pressed',String(s.scope==='today'));$('shobushiScoreTotal').setAttribute('aria-pressed',String(s.scope==='total'));
+ if(!shobushiRoomActive()||!data){box.replaceChildren();note.textContent='集計未取得';$('shobushiScoreCompact').textContent='集計未取得';return;}
+ const number=v=>Number(v||0).toLocaleString('ja-JP'),money=v=>number(v)+'円',signed=v=>(Number(v)>0?'+':'')+money(v);
+ $('shobushiScoreCompact').textContent=(s.scope==='today'?'本日':'通算')+ (comparison?'｜'+Number(s.data.comparison_threshold)+'倍以上':'｜固定実績')+'｜'+number(data.points)+'点 ／ 回収率 '+(data.roi==null?'—':Number(data.roi).toFixed(1)+'%');
+ const cell=(label,value,color='')=>'<div class="shobushi-score-cell"><span>'+label+'</span><b'+(color?' style="color:'+color+'"':'')+'>'+value+'</b></div>';
+ box.innerHTML=cell('購入レース',number(data.race_count)+'R')+cell('累計点数',number(data.points)+'点')+cell('的中数',number(data.hits)+'本')+cell('購入金額',money(data.investment))+cell('払戻金額',money(data.returned))+cell('回収率',data.roi==null?'—':Number(data.roi).toFixed(1)+'%',data.roi==null?'':Number(data.roi)>=100?'#43d19e':'#ff7373');
+ note.innerHTML='<div class="shobushi-score-profit"><span>確定 '+number(data.settled_races)+'R ／ 結果待ち '+number(data.pending_races)+'R・'+number(data.pending_points)+'点</span><b style="color:'+(Number(data.profit)>=0?'#43d19e':'#ff7373')+'">収支 '+(data.settled_races?signed(data.profit):'—')+'</b></div>回収率・収支は結果確定分のみ｜1点100円｜締切前の固定オッズ'+(comparison?'<div>条件別再集計：'+Number(s.data.comparison_threshold)+'倍以上｜過去は固定記録のあるレースのみ'+(Number(s.scope==='today'?s.data.comparison_coverage?.today_incomplete:s.data.comparison_coverage?.incomplete)>0?'｜復元不足 '+Number(s.scope==='today'?s.data.comparison_coverage?.today_incomplete:s.data.comparison_coverage?.incomplete)+'R除外':'')+'</div>':'<div>実際に固定した買い目の成績（設定変更前を含む）</div>');
+}
+function renderShobushiFixedActive(){
+ if(!suijinAdminNavAllowed())return;
+ const s=shobushiState(),panel=$('shobushiFixedActivePanel'),box=$('shobushiFixedActive');if(!panel||!box||!s.data||!shobushiRoomActive())return;
+ const now=Date.parse(s.data.server_at)+Math.max(0,performance.now()-s.base),esc=v=>escapeHtml(String(v??''));
+ const rows=(s.data.fixed_active||[]).filter(r=>Date.parse(r.deadline_at)>now);
+ panel.hidden=!rows.length;
+ box.innerHTML=rows.map(r=>'<div style="border-top:1px solid #413357;padding:7px 0"><strong>'+esc(r.venue_name)+' '+Number(r.race_no)+'R ／ '+Number(r.points)+'点</strong><span class="small muted">　固定 '+esc(shobushiClock(r.fixed_at))+' ／ 基準 '+Number(r.minimum_odds??80)+'倍以上</span><div style="font-size:12px;color:#d8b4fe;display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">'+(r.bets||[]).map(b=>'<span style="background:#21182f;border-radius:6px;padding:4px 6px">'+esc(String(b.combo).split('').join('-'))+'　'+Number(b.odds).toFixed(1)+'倍</span>').join('')+'</div></div>').join('');
+}
+$('shobushiScoreToggle').onclick=()=>{
+ if(!suijinAdminNavAllowed())return;
+ const score=$('shobushiRoomScore'),room=$('shobushiRoom'),btn=$('shobushiScoreToggle'),collapsed=score.classList.toggle('shobushi-score-collapsed');
+ room.classList.toggle('shobushi-score-collapsed',collapsed);btn.textContent=collapsed?'集計を表示':'折りたたむ';btn.setAttribute('aria-expanded',String(!collapsed));
+};
+$('shobushiCompareMode').onclick=()=>{if(!suijinAdminNavAllowed())return;shobushiState().mode='comparison';renderShobushiScore();};
+$('shobushiActualMode').onclick=()=>{if(!suijinAdminNavAllowed())return;shobushiState().mode='actual';renderShobushiScore();};
+$('shobushiScoreToday').onclick=()=>{if(!suijinAdminNavAllowed())return;shobushiState().scope='today';renderShobushiScore();};
+$('shobushiScoreTotal').onclick=()=>{if(!suijinAdminNavAllowed())return;shobushiState().scope='total';renderShobushiScore();};
+function shobushiClock(t){return new Date(t).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit',second:'2-digit'});}
+function renderShobushiRoom(){
+ const s=shobushiState(),box=$('shobushiRoomRows');if(!box||!shobushiRoomActive()||!s.data)return;
+ const now=Date.parse(s.data.server_at)+Math.max(0,performance.now()-s.base);
+ const races=(s.data.races||[]).filter(r=>{const cutoff=Date.parse(r.deadline_at),age=now-Date.parse(r.captured_at);return cutoff>now&&cutoff-now<=300000&&age>=0&&age<=180000;});
+ const esc=v=>escapeHtml(String(v??''));
+ box.innerHTML=races.length?races.map(r=>{
+  const remain=Math.max(0,Math.floor((Date.parse(r.deadline_at)-now)/1000));
+  const bets=(r.bets||[]).filter(b=>Number(b.odds)>=80&&/^[1-6]{3}$/.test(b.combo));
+  return '<article class="panel shobushi-compact-race"><div class="shobushi-race-head"><div><strong class="shobushi-race-name">'+esc(r.venue_name)+' '+Number(r.race_no)+'R</strong><span class="shobushi-bet-count">'+bets.length+'点</span></div><strong class="shobushi-time">残り '+Math.floor(remain/60)+'分'+String(remain%60).padStart(2,'0')+'秒</strong></div><p class="shobushi-compact-meta">締切 '+esc(shobushiClock(r.deadline_at))+' ／ オッズ取得 '+esc(shobushiClock(r.captured_at))+'</p><div class="shobushi-bet-line heading"><span>買い目</span><span>予想</span><span>オッズ</span></div>'+bets.map(b=>'<div class="shobushi-bet-line"><strong class="combo">'+esc(b.combo.split('').join('-'))+'</strong><span class="stage">'+esc((b.stages||[]).join('・'))+'</span><strong class="odds">'+Number(b.odds).toFixed(1)+'倍</strong></div>').join('')+'</article>';
+ }).join(''):'<p class="small muted">現在、条件に該当するレースはありません。</p>';
+}
+async function loadShobushiRoom(){
+ const s=shobushiState();if(!shobushiRoomActive()||s.busy)return;
+ s.busy=true;const generation=s.generation,owner=cloudUser.id,base=performance.now(),virtualSequence=shobushiVirtualPref.sequence,status=$('shobushiRoomStatus');
+ const valid=()=>generation===s.generation&&cloudUser?.id===owner&&shobushiRoomActive();
+ if(!s.data)status.textContent='読み込み中…';
+ try{
+  const {data,error}=await cloudClient.rpc('suijin_shobushi_room_dev_v2');
+  if(!valid()||virtualSequence!==shobushiVirtualPref.sequence)return;
+  if(error||!data||!Array.isArray(data.races)||!Number.isFinite(Date.parse(data.server_at)))throw error||new Error('invalid response');
+  s.data=data;s.base=base;status.textContent='最終確認 '+shobushiClock(data.server_at)+' ／ 20秒ごと自動更新';
+  renderShobushiRoom();renderShobushiScore();renderShobushiFixedActive();renderShobushiVirtual(data,virtualSequence);
+ }catch(e){if(valid()&&e?.code==='42501'&&!suijinAdminNavAllowed()){shobushiAccessExpiry=0;suijinApplyShobushiAccess();return;}if(valid()){s.data=null;renderShobushiScore();$('shobushiRoomRows')?.replaceChildren();$('shobushiFixedActive')?.replaceChildren();$('shobushiFixedActivePanel').hidden=true;status.textContent='取得できません。次回更新を待つか、更新ボタンを押してください。';console.warn('勝負師の部屋取得失敗',e);}}
+ finally{if(generation===s.generation)s.busy=false;}
+}
+function startShobushiRoom(){stopShobushiRoom();if(!shobushiRoomActive())return;void shobushiPushLoadThreshold();void shobushiPushSetup();const s=shobushiState();void loadShobushiRoom();s.timer=setInterval(()=>{if(shobushiRoomActive())void loadShobushiRoom();else stopShobushiRoom();},20000);s.tick=setInterval(()=>{if(shobushiRoomActive()){renderShobushiRoom();renderShobushiFixedActive();}else {suijinApplyShobushiAccess();stopShobushiRoom();}},1000);}
+$('shobushiRoomRefresh').onclick=()=>void loadShobushiRoom();
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopShobushiRoom();else {void suijinRefreshShobushiAccess();if(shobushiRoomActive())startShobushiRoom();}});
+
+let oddsReviewData=null, oddsReviewRequest=0, oddsReviewOwner=null;
+function renderCombinedOddsReview(){
+ const status=$('oddsReviewStatus'),table=$('oddsReviewTable'),date=$('oddsReviewDate');
+ if(!cloudUser||oddsReviewOwner!==cloudUser.id||!oddsReviewData){table.replaceChildren();return;}
+ const stage=$('oddsReviewStage').value, engine=$('oddsReviewEngine').value, points=Number($('oddsReviewPoints').value);
+ const previous=date.value;
+ date.replaceChildren(new Option('通算',''));
+ for(let d=stage==='historical'?4:9;d<=(stage==='historical'?8:11);d++){
+  const value='2026-12-'+String(d).padStart(2,'0');date.add(new Option('12/'+d,value));
+ }
+ if([...date.options].some(o=>o.value===previous))date.value=previous;
+ const match=r=>r.stage===stage&&r.engine_version===engine&&Number(r.points)===points&&(!date.value||r.race_date===date.value);
+ const coverage=oddsReviewData.coverage.filter(match).reduce((a,r)=>({total:a.total+Number(r.total),captured:a.captured+Number(r.captured),settled:a.settled+Number(r.settled)}),{total:0,captured:0,settled:0});
+ const bins=new Map();
+ for(const r of oddsReviewData.stats.filter(match)){
+  const b=Number(r.bucket);if(!Number.isFinite(b))continue;
+  const a=bins.get(b)||{races:0,hits:0,investment:0,returned:0};
+  for(const k of Object.keys(a))a[k]+=Number(r[k]);bins.set(b,a);
+ }
+ status.textContent='対象 '+coverage.total+'件 ／ オッズ記録 '+coverage.captured+'件 ／ 集計対象 '+coverage.settled+'件（未確定・欠損は除外）';
+ const pct=(n,d)=>d>0?(100*n/d).toFixed(1)+'%':'—',yen=n=>n.toLocaleString('ja-JP')+'円';
+ const total={races:0,hits:0,investment:0,returned:0};
+ const rows=[...bins].sort((a,b)=>a[0]-b[0]).map(([b,r])=>{for(const k of Object.keys(total))total[k]+=r[k];return [b.toFixed(1)+'〜'+(b+0.5).toFixed(1)+'未満',r]});
+ if(!rows.length){table.textContent='集計できる確定データがありません。';return;}
+ rows.push(['合計',total]);
+ table.innerHTML='<table><thead><tr><th>合成オッズ</th><th>件数</th><th>的中数</th><th>的中率</th><th>仮想投資</th><th>払戻</th><th>回収率</th></tr></thead><tbody>'+rows.map(([label,r])=>'<tr>'+[label,r.races,r.hits,pct(r.hits,r.races),yen(r.investment),yen(r.returned),pct(r.returned,r.investment)].map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+}
+async function loadCombinedOddsReview(){
+ const n=++oddsReviewRequest,status=$('oddsReviewStatus'),table=$('oddsReviewTable');
+ oddsReviewData=null;oddsReviewOwner=null;table.replaceChildren();
+ if(!cloudClient||!cloudUser){status.textContent='ログイン後に集計できます。';return;}
+ const owner=cloudUser.id;status.textContent='集計中…';
+ try{
+  const {data,error}=await cloudClient.rpc('suijin_combined_odds_review');
+  if(n!==oddsReviewRequest||cloudUser?.id!==owner)return;
+  if(error)throw error;
+  if(!Array.isArray(data?.coverage)||!Array.isArray(data?.stats))throw new Error('集計形式エラー');
+  oddsReviewData=data;oddsReviewOwner=owner;renderCombinedOddsReview();
+ }catch(e){if(n===oddsReviewRequest&&cloudUser?.id===owner)status.textContent='集計を取得できませんでした。再度更新してください。';}
+}
+$('oddsReviewReload').addEventListener('click',loadCombinedOddsReview);
+for(const id of ['oddsReviewStage','oddsReviewEngine','oddsReviewPoints','oddsReviewDate'])$(id).addEventListener('change',renderCombinedOddsReview);
+let combinedTodayRequest=0;
+function combinedTodaySummarize(rows,betField){
+ const checked=rows.filter(x=>x.result_status==='checked');
+ return {races:rows.length,checked:checked.length,hits:checked.filter(x=>Array.isArray(x.hit_combinations)&&x.hit_combinations.length>0).length,investment:checked.reduce((n,x)=>n+Number(x.investment_yen??((x[betField]||[]).length*Number(x.unit_stake_yen||100))),0),returned:checked.reduce((n,x)=>n+Number(x.returned_yen||0),0)};
+}
+function combinedTodayDedup(rows,main){
+ const map=new Map();
+ const rank=x=>main?(x.engine_version==='standard_post_exhibition_v1'?2:x.engine_version==='standard_pre_exhibition_v1'?1:0):0;
+ for(const x of rows){
+  const k=[x.venue_code,x.race_no,main?'main':x.method_key].join('|'),old=map.get(k);
+  const score=x=>rank(x)*1e15+(x.result_status==='checked'?1e14:0)+(Date.parse(x.updated_at||'')||0);
+  if(!old||score(x)>score(old))map.set(k,x);
+ }
+ return [...map.values()].filter(x=>x.result_status!=='cancelled');
+}
+async function loadCombinedToday(){
+ const box=$('combinedTodayCards'),status=$('combinedTodayStatus'),request=++combinedTodayRequest;
+ if(!box||!status)return;
+ if(!cloudClient||!cloudUser){box.replaceChildren();status.textContent='ログイン後に集計できます。';return;}
+ const owner=cloudUser.id,date=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ try{
+  const rows=await loadCommonSummaryRows(date,date);
+  const m=rows.filter(x=>x.source==='main'),h=rows.filter(x=>x.source==='method');
+  if(request!==combinedTodayRequest||cloudUser?.id!==owner)return;
+  const a=combinedTodaySummarize(combinedTodayDedup(m,true),'bet_combinations'),b=combinedTodaySummarize(combinedTodayDedup(h,false),'test_bets');
+  const t=Object.fromEntries(Object.keys(a).map(k=>[k,a[k]+b[k]]));
+  const money=n=>n.toLocaleString('ja-JP')+'円',rate=(n,d)=>d?(n/d*100).toFixed(2)+'%':'—',roi=x=>rate(x.returned,x.investment),diff=t.returned-t.investment;
+  const metric=(label,value,color)=>'<div class="main-daily-metric" style="min-width:0;background:#111d2c;padding:10px;border-radius:9px"><span>'+label+'</span><b style="overflow-wrap:anywhere;color:'+(color||'#f1f5f9')+'">'+value+'</b></div>';
+  box.innerHTML='<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">'+[['予想件数',t.races+'件'],['結果確定',t.checked+'件'],['的中件数',t.hits+'件'],['総購入金額',money(t.investment)],['総払戻金額',money(t.returned)],['収支',(diff>0?'+':'')+money(diff),diff>=0?'#4ade80':'#f87171']].map(x=>metric(...x)).join('')+'</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px">'+metric('総合的中率',rate(t.hits,t.checked),'#67e8f9')+metric('総合回収率',roi(t),t.investment&&t.returned>=t.investment?'#4ade80':'#67e8f9')+'</div><p class="small">本線予想 回収率：'+roi(a)+'　｜　ロジック・パターン 回収率：'+roi(b)+'</p>';
+  status.textContent=date+' JST｜金額・率は結果確定分のみ。同一レースの異なる方式は別件。';
+ }catch(e){if(request!==combinedTodayRequest)return;box.replaceChildren();status.textContent='総合成績を読み込めませんでした。';console.warn('combined today',e);}
+}
+async function loadShadowComparison(){
+ void loadCombinedToday();
+ const status=$('shadowStatus'),overall=$('shadowOverall'),venueBox=$('shadowVenueTable'),dailyBox=$('shadowDailyTable');
+ if(!status||!overall||!venueBox||!dailyBox)return;
+ if(!cloudClient||!cloudUser){status.textContent='ログイン後に方式別成績を確認できます。';return}
+ const from=$('shadowFrom')?.value||'2026-12-05',to=$('shadowTo')?.value||'2026-12-07';
+ if(from>to){status.textContent='開始日と終了日の順番を確認してください。';return}
+ status.textContent='A・B4・B1の基本成績と拡張成績を照合しています…';
+ try{
+  const owner=cloudUser.id;
+  const {data:aggregate,error}=await cloudClient.rpc('suijin_shared_shadow_comparison',{p_from:from,p_to:to});
+  if(error)throw error;
+  if(cloudUser?.id!==owner||($('shadowFrom')?.value||'2026-12-05')!==from||($('shadowTo')?.value||'2026-12-07')!==to)return;
+  if(!aggregate?.totals)throw new Error('共通集計データがありません');
+  const venueNames={1:'桐生',2:'戸田',3:'江戸川',4:'平和島',5:'多摩川',6:'浜名湖',7:'蒲郡',8:'常滑',9:'津',10:'三国',11:'びわこ',12:'住之江',13:'尼崎',14:'鳴門',15:'丸亀',16:'児島',17:'宮島',18:'徳山',19:'下関',20:'若松',21:'芦屋',22:'福岡',23:'唐津',24:'大村'};
+  const blank=()=>({races:0,checked:0,hits:0,bets:0,investment:0,returned:0});
+  const variants=['A','B4','B1','A拡張','B4拡張'];
+  const totals=aggregate.totals,byVenue=new Map(Object.entries(aggregate.byVenue||{}).map(([k,v])=>[Number(k),v])),byDay=new Map(Object.entries(aggregate.byDay||{}));
+  const yen=n=>'¥'+Math.round(n||0).toLocaleString('ja-JP'),pct=(a,b)=>b?(a/b*100).toFixed(1)+'%':'—';
+  const card=(v,x,caption='')=>'<div class="panel"><b>'+v+'</b>'+(caption?'<div class="small muted">'+caption+'</div>':'')+'<div class="small muted">対象 '+x.races+'レース／結果確定 '+x.checked+'レース</div><h2>回収率 '+pct(x.returned,x.investment)+'</h2><div class="small">的中 '+x.hits+'レース（'+pct(x.hits,x.checked)+'）</div><div class="small">購入点数 '+x.bets.toLocaleString('ja-JP')+'点</div><div class="small">購入金額 '+yen(x.investment)+'</div><div class="small">払戻金額 '+yen(x.returned)+'</div><div class="small">収支 <b style="color:'+(x.returned-x.investment>=0?'#14865e':'#c64c4c')+'">'+yen(x.returned-x.investment)+'</b></div></div>';
+  overall.innerHTML=variants.map(v=>card(v,totals[v],v==='A拡張'?'A基本＋A追加5の合算':v==='B4拡張'?'B4基本＋B4追加5の合算':'基本パターン')).join('');
+  const cell=(x,highlight=false)=>'<td'+(highlight&&x.investment>0&&x.returned>x.investment?' style="color:#39ff88!important"':'')+'>'+pct(x.returned,x.investment)+'</td><td>'+x.hits+'/'+x.checked+'</td><td>'+yen(x.returned-x.investment)+'</td>';
+  let html='<table><thead><tr><th rowspan="2">競艇場</th>'+variants.map(v=>'<th colspan="3">'+v+'</th>').join('')+'</tr><tr>'+variants.map(()=>'<th>回収率</th><th>的中</th><th>収支</th>').join('')+'</tr></thead><tbody>';
+  for(const [code,group] of [...byVenue.entries()].sort((a,b)=>a[0]-b[0]))html+='<tr><th>'+(venueNames[code]||code)+'</th>'+variants.map(v=>cell(group[v]||blank(),true)).join('')+'</tr>';
+  html+='</tbody></table>';venueBox.innerHTML=byVenue.size?html:'<div class="empty">対象期間の記録はまだありません。</div>';
+  let daily='<table><thead><tr><th>日付</th>'+variants.map(v=>'<th>'+v+' 回収率</th><th>的中</th><th>収支</th>').join('')+'</tr></thead><tbody>';
+  for(const [day,group] of [...byDay.entries()].sort((a,b)=>a[0].localeCompare(b[0])))daily+='<tr><th>'+day+'</th>'+variants.map(v=>cell(group[v]||blank())).join('')+'</tr>';
+  daily+='</tbody></table>';dailyBox.innerHTML=byDay.size?daily:'<div class="empty">対象期間の記録はまだありません。</div>';
+  const missing=variants.filter(v=>!totals[v].races).join('・');
+  const extMissing=[!aggregate.extra_a_count?'A追加5':null,!aggregate.extra_b4_count?'B4追加5':null].filter(Boolean).join('・');
+  status.textContent='読み込み完了：' +aggregate.record_count+'件の方式別記録。払戻データ '+aggregate.payout_count+'レース。'+(missing?' 記録なし：'+missing+'。':'')+(extMissing?' 追加データなし：'+extMissing+'。':'')+'拡張カードは基本＋追加分をレース単位で合算しています。';
+ }catch(e){status.textContent='読み込みエラー：'+(e?.message||String(e));overall.innerHTML='<div class="empty">成績を読み込めませんでした。</div>';}
+}
+$('shadowReload')?.addEventListener('click',loadShadowComparison);
+let shadowAutoRefreshTimer=null;
+let dailyVenueRecoveryTimer=null;
+if(!dailyVenueRecoveryTimer){dailyVenueRecoveryTimer=setInterval(()=>{const panel=$('shadowCompare');if(!document.hidden&&panel&&!panel.classList.contains('hidden')&&cloudClient&&cloudUser&&$('dailyVenueRecoveryPeriod')?.value!=='all'&&($('dailyVenueRecoveryDate')?.value||localDate())===localDate())loadDailyVenueRecovery();},60000);}
+if(!shadowAutoRefreshTimer){
+ shadowAutoRefreshTimer=setInterval(()=>{
+  const panel=$('shadowCompare');
+  if(!document.hidden&&panel&&!panel.classList.contains('hidden')&&cloudClient&&cloudUser){const today=localDate(),from=$('shadowFrom')?.value||'2026-12-05',to=$('shadowTo')?.value||'2026-12-07';if(from<=today&&today<=to)loadShadowComparison();else void loadCombinedToday();}
+ },60000);
+}
+function dailyVenueUniqueRows(rows,mode){
+ const pre='standard_pre_exhibition_v1',post='standard_post_exhibition_v1',legacy='standard_v1';
+ const rank=x=>x.engine_version===post?2:x.engine_version===pre?1:0;
+ const map=new Map();
+ for(const x of rows){
+  if(x.result_status==='cancelled'||!Array.isArray(x.bet_combinations)||!x.bet_combinations.length||![pre,post,legacy].includes(x.engine_version))continue;
+  if(mode==='pre'&&x.engine_version===post||mode==='post'&&x.engine_version!==post)continue;
+  const key=[x.race_date,Number(x.venue_code),Number(x.race_no)].join('|');
+  const old=map.get(key);
+  if(!old||rank(x)>rank(old)||rank(x)===rank(old)&&(Date.parse(x.updated_at||'')||0)>(Date.parse(old.updated_at||'')||0))map.set(key,x);
+ }
+ return [...map.values()];
+}
+let dailyVenueRecoveryRequest=0;
+async function loadDailyVenueRecovery(){
+ const status=$('dailyVenueRecoveryStatus'),box=$('dailyVenueRecoveryTable'),date=$('dailyVenueRecoveryDate')?.value||localDate();
+ if(!status||!box)return;
+ const mode=$('dailyVenueRecoveryMode')?.value||'combined',request=++dailyVenueRecoveryRequest;
+ const all=$('dailyVenueRecoveryPeriod')?.value==='all',periodLabel=all?'全期間通算':date;
+ $('dailyVenueRecoveryDate').disabled=all;
+ box.innerHTML='<div class="empty">集計中…</div>';
+ if(!cloudClient||!cloudUser){status.textContent='ログイン後に通常予想の場別成績を確認できます。';return}
+ status.textContent=periodLabel+'の通常予想と公式払戻を照合しています…';
+ try{
+  const owner=cloudUser.id;
+  // Both environments use the same authenticated, finalized common summary.
+  const rawRows=await loadCommonSummaryRows(all?'2026-12-04':date,all?localDate():date);
+  if(request!==dailyVenueRecoveryRequest||cloudUser?.id!==owner)return;
+  const rows=dailyVenueUniqueRows(rawRows.filter(x=>x.source==='main'),mode);
+  const venueNames={1:'桐生',2:'戸田',3:'江戸川',4:'平和島',5:'多摩川',6:'浜名湖',7:'蒲郡',8:'常滑',9:'津',10:'三国',11:'びわこ',12:'住之江',13:'尼崎',14:'鳴門',15:'丸亀',16:'児島',17:'宮島',18:'徳山',19:'下関',20:'若松',21:'芦屋',22:'福岡',23:'唐津',24:'大村'};
+  const groups=new Map();
+  for(const row of rows||[]){
+   const key=String(Number(row.venue_code));
+   if(!groups.has(key))groups.set(key,{code:Number(row.venue_code),name:row.venue_name||venueNames[Number(row.venue_code)]||key,races:0,checked:0,hits:0,investment:0,returned:0});
+   const g=groups.get(key);g.races++;
+   if(row.result_status!=='checked')continue;
+   g.checked++;
+   const stake=Number(row.investment_yen??Number(row.bet_count||0)*Number(row.unit_stake_yen||100));
+   g.investment+=stake;
+   if(Number(row.hit_count)>0)g.hits++;
+   g.returned+=Number(row.returned_yen)||0;
+  }
+  const yen=n=>'¥'+Math.round(n||0).toLocaleString('ja-JP');
+  const pct=(a,b)=>b?(a/b*100).toFixed(1)+'%':'—';
+  const list=[...groups.values()].filter(g=>g.checked>0).sort((a,b)=>(b.investment?b.returned/b.investment:0)-(a.investment?a.returned/a.investment:0)||a.code-b.code);
+  if(!list.length){box.innerHTML='<div class="empty">'+periodLabel+'の結果確定済み通常予想はありません。</div>';}
+  else{
+   let html='<table><thead><tr><th>順位</th><th>競艇場</th><th>確定R</th><th>的中</th><th>的中率</th><th>投資</th><th>払戻</th><th>回収率</th><th>収支</th></tr></thead><tbody>';
+   list.forEach((g,i)=>{
+    const profit=g.returned-g.investment,rate=g.investment?g.returned/g.investment*100:0;
+    html+='<tr><td>'+(i+1)+'</td><th>'+g.name+'</th><td>'+g.checked+'/'+g.races+'</td><td>'+g.hits+'</td><td>'+pct(g.hits,g.checked)+'</td><td>'+yen(g.investment)+'</td><td>'+yen(g.returned)+'</td><td><b style="color:'+(rate>=100?'#20c997':'#e8faff')+'">'+pct(g.returned,g.investment)+'</b></td><td style="color:'+(profit>=0?'#20c997':'#ff7188')+'">'+yen(profit)+'</td></tr>';
    });
    html+='</tbody></table>';box.innerHTML=html;
   }
