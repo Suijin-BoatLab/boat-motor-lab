@@ -22,6 +22,7 @@ const RULES={
  16:{switch:'2026-12-10',url:'https://www.kojimaboat.jp/00info/2026.htm'},
  17:{switch:'2026-10-20',url:'https://www.boatrace-miyajima.com/news_detail.html?id=763'},
  18:{switch:'2026-04-20',url:'https://www.boatrace-tokuyama.jp/sp/index.php?page=news-information&storyid=1800'},
+ 20:{switch:'2026-11-25',url:'https://www.wmb.jp/sp/index.php?info=all&news_id=006371&page=news-info_detail&page_id=info'},
  23:{switch:'2026-09-16',url:'https://www.boatrace-karatsu.jp/uploads/monthly/monthly_202611.pdf'},
  24:{knownNew:'2026-03-30',url:COMMON,note:'2025年の試験期間は連続使用を確認できないため判定しない'}
 };
